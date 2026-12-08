@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Velvet Rope</string>
+    <string name="guard_channel">The door</string>
+    <string name="alerts_channel">Bouncer alerts</string>
+</resources>
