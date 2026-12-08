@@ -1,0 +1,411 @@
+package com.velvetrope.app.ui.gate
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.velvetrope.app.ui.components.AdmitTicket
+import com.velvetrope.app.ui.components.AppIcon
+import com.velvetrope.app.ui.components.BrassTag
+import com.velvetrope.app.ui.components.GhostButton
+import com.velvetrope.app.ui.components.GlowMeter
+import com.velvetrope.app.ui.components.NeonSign
+import com.velvetrope.app.ui.components.PersonaPortrait
+import com.velvetrope.app.ui.components.PrimaryButton
+import com.velvetrope.app.ui.components.SecondaryButton
+import com.velvetrope.app.ui.components.SpeechBubble
+import com.velvetrope.app.ui.components.SpotlightBackdrop
+import com.velvetrope.app.ui.components.TicketChip
+import com.velvetrope.app.ui.components.TicketShape
+import com.velvetrope.app.ui.components.VelvetRope
+import com.velvetrope.app.ui.components.TierPill
+import com.velvetrope.app.ui.theme.Anton
+import com.velvetrope.app.ui.theme.Velvet
+import com.velvetrope.core.Excuses
+import com.velvetrope.core.Negotiator
+import com.velvetrope.core.ordinal
+
+/** The door itself: the bouncer, the rope, and whatever is being asked right now. */
+@Composable
+fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
+    val glow = when (ui.step) {
+        GateStep.TIMES_UP -> Velvet.Amber
+        GateStep.WALKED_AWAY -> Velvet.Mint
+        GateStep.ADMITTED -> Velvet.Brass
+        GateStep.LEFT -> if (ui.keptWord) Velvet.Mint else Velvet.Danger
+        else -> Velvet.VelvetRed
+    }
+    SpotlightBackdrop(glow = glow) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .imePadding()
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            VenueBar(ui)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.TopCenter) {
+                PersonaPortrait(ui.persona, 128.dp, modifier = Modifier.padding(top = 6.dp), breathe = animate)
+                VelvetRope(
+                    open = ui.step == GateStep.ADMITTED,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(84.dp),
+                )
+            }
+            Text(
+                ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Velvet.Brass,
+                letterSpacing = 2.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            SpeechBubble(
+                ui.line,
+                Modifier.fillMaxWidth(),
+                typewriter = animate,
+                tailCentered = true,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.weight(1f))
+            AnimatedContent(
+                targetState = ui.step,
+                transitionSpec = { (fadeIn(tween(280)) + slideInVertically(tween(320)) { it / 5 }) togetherWith fadeOut(tween(140)) },
+                label = "gateStep",
+            ) { step ->
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    when (step) {
+                        GateStep.EXCUSE -> ExcuseStep(ui, actions)
+                        GateStep.MINUTES -> MinutesStep(ui, actions)
+                        GateStep.OFFER -> OfferStep(ui, actions)
+                        GateStep.WAITING -> WaitingStep(ui, actions)
+                        GateStep.ADMITTED -> AdmittedStep(ui)
+                        GateStep.WALKED_AWAY -> WalkedAwayStep(ui, actions, animate)
+                        GateStep.TIMES_UP -> TimesUpStep(ui, actions, animate)
+                        GateStep.LEFT -> LeftStep(ui, actions, animate)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VenueBar(ui: GateUi) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        AppIcon(ui.appIcon, ui.appLabel, 34.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("TONIGHT AT THE DOOR OF", style = MaterialTheme.typography.labelSmall, color = Velvet.TextFaint, letterSpacing = 1.5.sp)
+            Text(ui.appLabel, style = MaterialTheme.typography.titleMedium, color = Velvet.Text, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        TierPill(ui.tier)
+    }
+}
+
+@Composable
+private fun StepTitle(text: String, sub: String? = null) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, color = Velvet.Text, textAlign = TextAlign.Center)
+    if (sub != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim, textAlign = TextAlign.Center)
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+@Composable
+private fun WalkAway(ui: GateUi, actions: GateActions) {
+    Spacer(Modifier.height(6.dp))
+    GhostButton(
+        if (ui.walkAwayReward > 0) "Never mind, I'll walk away  ·  +${ui.walkAwayReward} trust" else "Never mind, I'll walk away",
+        onClick = actions::walkAway,
+        color = Velvet.Mint,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExcuseStep(ui: GateUi, actions: GateActions) {
+    var writing by remember { mutableStateOf(false) }
+    StepTitle(ui.prompt, "Pick your excuse. ${ui.persona.displayName} remembers every one.")
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ui.excuses.forEach { choice ->
+            TicketChip(
+                choice.excuse.label,
+                selected = false,
+                onClick = { actions.pickExcuse(choice.excuse) },
+                badge = if (choice.todayCount > 0) "×${choice.todayCount}" else null,
+            )
+        }
+        TicketChip("Something else…", selected = writing, onClick = { writing = true })
+    }
+    if (writing) CustomExcuseField(onSubmit = { actions.pickExcuse(Excuses.custom(it)) })
+    WalkAway(ui, actions)
+}
+
+@Composable
+private fun CustomExcuseField(onSubmit: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val shape = RoundedCornerShape(16.dp)
+    val submit = { if (text.isNotBlank()) onSubmit(text) }
+    Row(
+        Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Velvet.Surface2)
+            .border(1.dp, Velvet.Brass.copy(alpha = 0.6f), shape)
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (text.isEmpty()) Text("Be honest…", style = MaterialTheme.typography.bodyLarge, color = Velvet.TextFaint)
+            BasicTextField(
+                value = text,
+                onValueChange = { if (it.length <= 40) text = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Velvet.Text),
+                cursorBrush = SolidColor(Velvet.Brass),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        }
+        Text(
+            "SAY IT",
+            fontFamily = Anton,
+            fontSize = 15.sp,
+            letterSpacing = 1.sp,
+            color = if (text.isBlank()) Velvet.TextFaint else Velvet.Night,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (text.isBlank()) Velvet.Outline else Velvet.Brass)
+                .clickable(enabled = text.isNotBlank()) { submit() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+@Composable
+private fun MinutesStep(ui: GateUi, actions: GateActions) {
+    StepTitle(ui.prompt, ui.excuse?.let { "Reason on file: “${it.label}”" })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Negotiator.CHOICES.forEach { minutes ->
+            MinuteTicket(minutes, Modifier.weight(1f)) { actions.pickMinutes(minutes) }
+        }
+    }
+    WalkAway(ui, actions)
+}
+
+@Composable
+private fun MinuteTicket(minutes: Int, modifier: Modifier, onClick: () -> Unit) {
+    val shape = TicketShape(notch = 7.dp, corner = 12.dp, notchAt = 0.62f)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Velvet.Surface2, Velvet.Surface)))
+            .border(1.5.dp, Brush.verticalGradient(listOf(Velvet.BrassLight, Velvet.BrassDark)), shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("$minutes", fontFamily = Anton, fontSize = 34.sp, color = Velvet.BrassLight)
+        Text("MIN", style = MaterialTheme.typography.labelSmall, color = Velvet.TextDim, letterSpacing = 2.sp)
+    }
+}
+
+@Composable
+private fun OfferStep(ui: GateUi, actions: GateActions) {
+    Text("COUNTER-OFFER", style = MaterialTheme.typography.labelLarge, color = Velvet.Brass, letterSpacing = 3.sp)
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            "${ui.requested}",
+            fontFamily = Anton,
+            fontSize = 40.sp,
+            color = Velvet.TextFaint,
+            textDecoration = TextDecoration.LineThrough,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        Spacer(Modifier.width(16.dp))
+        Text("${ui.offer}", fontFamily = Anton, fontSize = 76.sp, color = Velvet.BrassLight)
+        Text(" MIN", fontFamily = Anton, fontSize = 24.sp, color = Velvet.Brass, modifier = Modifier.padding(bottom = 14.dp))
+    }
+    Spacer(Modifier.height(8.dp))
+    PrimaryButton("Deal · ${ui.offer} min", onClick = actions::acceptOffer, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton("Push for ${ui.requested} min", onClick = actions::push, modifier = Modifier.fillMaxWidth(), color = Velvet.NeonPink)
+    Spacer(Modifier.height(6.dp))
+    Text("Pushing costs 2 trust and a longer wait.", style = MaterialTheme.typography.bodySmall, color = Velvet.TextFaint)
+    WalkAway(ui, actions)
+}
+
+@Composable
+private fun WaitingStep(ui: GateUi, actions: GateActions) {
+    CountdownRing(ui.waitLeft, ui.waitTotal, Modifier.size(150.dp))
+    Spacer(Modifier.height(12.dp))
+    Text("THE ROPE OPENS IN ${ui.waitLeft}s", style = MaterialTheme.typography.labelLarge, color = Velvet.TextDim, letterSpacing = 2.sp)
+    Spacer(Modifier.height(4.dp))
+    Text(
+        "Visit ${ui.entriesToday + 1} today. Every visit makes the line longer.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Velvet.TextFaint,
+        textAlign = TextAlign.Center,
+    )
+    WalkAway(ui, actions)
+}
+
+@Composable
+fun CountdownRing(left: Int, total: Int, modifier: Modifier = Modifier) {
+    val target = if (total <= 0) 0f else left.toFloat() / total
+    val fraction by animateFloatAsState(target, tween(950, easing = LinearEasing), label = "ring")
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = size.minDimension * 0.07f
+            val inset = stroke / 2f + 4f
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            drawCircle(Velvet.Brass.copy(alpha = 0.08f), radius = size.minDimension / 2f - inset)
+            drawArc(Velvet.Outline, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            drawArc(
+                Brush.sweepGradient(listOf(Velvet.BrassDark, Velvet.BrassLight, Velvet.NeonPink, Velvet.BrassDark)),
+                -90f, 360f * fraction, false, Offset(inset, inset), arcSize,
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$left", fontFamily = Anton, fontSize = 54.sp, color = Velvet.Text)
+            Text("SECONDS", style = MaterialTheme.typography.labelSmall, color = Velvet.TextDim, letterSpacing = 2.sp)
+        }
+    }
+}
+
+@Composable
+private fun AdmittedStep(ui: GateUi) {
+    AdmitTicket(ui.appLabel, ui.ticketMinutes, ui.validUntil, ui.serial, Modifier.fillMaxWidth())
+    Spacer(Modifier.height(14.dp))
+    Text("Opening ${ui.appLabel}…", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim)
+    Spacer(Modifier.height(18.dp))
+}
+
+@Composable
+private fun WalkedAwayStep(ui: GateUi, actions: GateActions, animate: Boolean) {
+    NeonSign("WALKED AWAY", color = Velvet.Mint, fontSize = 46.sp, flicker = animate)
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ui.trustDelta > 0) BrassTag("+${ui.trustDelta} TRUST")
+        if (ui.walkAwaysToday > 0) BrassTag("${ordinal(ui.walkAwaysToday).uppercase()} TODAY")
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "${ui.appLabel} will still be there. Go be somewhere else.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = Velvet.TextDim,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(18.dp))
+    PrimaryButton("Back to my life", onClick = actions::done, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun TimesUpStep(ui: GateUi, actions: GateActions, animate: Boolean) {
+    NeonSign("TIME'S UP", color = Velvet.Amber, fontSize = 54.sp, flicker = animate)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "You promised ${ui.promisedMinutes} min" + (ui.promisedExcuse?.let { " for “$it”" } ?: "") + ".",
+        style = MaterialTheme.typography.bodyLarge,
+        color = Velvet.Text,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(14.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Leave in time to keep your word", style = MaterialTheme.typography.labelLarge, color = Velvet.TextDim, modifier = Modifier.weight(1f))
+        Text("0:%02d".format(ui.graceLeft.coerceIn(0, 59)), fontFamily = Anton, fontSize = 22.sp, color = Velvet.Amber)
+    }
+    Spacer(Modifier.height(6.dp))
+    GlowMeter(
+        progress = if (ui.graceTotal == 0) 0f else ui.graceLeft.toFloat() / ui.graceTotal,
+        color = Velvet.Amber,
+        modifier = Modifier.fillMaxWidth().height(8.dp),
+    )
+    Spacer(Modifier.height(18.dp))
+    PrimaryButton("I'm out", onClick = actions::leaveNow, modifier = Modifier.fillMaxWidth())
+    if (ui.canExtend) {
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton("2 more minutes · −3 trust", onClick = actions::extend, modifier = Modifier.fillMaxWidth(), color = Velvet.Amber)
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun LeftStep(ui: GateUi, actions: GateActions, animate: Boolean) {
+    NeonSign(
+        if (ui.keptWord) "KEPT YOUR WORD" else "TOO LATE",
+        color = if (ui.keptWord) Velvet.Mint else Velvet.Danger,
+        fontSize = 40.sp,
+        flicker = animate,
+    )
+    Spacer(Modifier.height(10.dp))
+    if (ui.trustDelta != 0) BrassTag((if (ui.trustDelta > 0) "+" else "−") + "${kotlin.math.abs(ui.trustDelta)} TRUST")
+    Spacer(Modifier.height(18.dp))
+    PrimaryButton("Done", onClick = actions::done, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(12.dp))
+}

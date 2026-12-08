@@ -62,11 +62,12 @@ class DoorEngine(
         return record(state.copy(passes = state.passes + (app to pass)), event, now)
     }
 
-    fun walkAway(state: DoorState, app: String, excuse: Excuse?, now: Long): DoorState = record(
-        state,
-        DoorEvent(now, EventType.WALKED_AWAY, app, excuse?.key, excuse?.label, trustDelta = TrustEvent.WALKED_AWAY.delta),
-        now,
-    )
+    /** Walking away earns trust, but only the first [WALK_AWAY_REWARDS_PER_DAY] times a day, so it can't be farmed. */
+    fun walkAway(state: DoorState, app: String, excuse: Excuse?, now: Long): DoorState {
+        val rewarded = state.events.count { it.type == EventType.WALKED_AWAY && it.trustDelta > 0 && sameDay(it.at, now) }
+        val delta = if (rewarded < WALK_AWAY_REWARDS_PER_DAY) TrustEvent.WALKED_AWAY.delta else 0
+        return record(state, DoorEvent(now, EventType.WALKED_AWAY, app, excuse?.key, excuse?.label, trustDelta = delta), now)
+    }
 
     /** Call once when a pass reaches its expiry time. */
     fun onExpiry(state: DoorState, app: String, stillInside: Boolean, now: Long): ExpiryOutcome {
@@ -127,5 +128,6 @@ class DoorEngine(
     companion object {
         const val MINUTE = 60_000L
         const val RETENTION = 35L * 24 * 60 * MINUTE
+        const val WALK_AWAY_REWARDS_PER_DAY = 5
     }
 }

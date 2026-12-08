@@ -56,6 +56,15 @@ class DoorEngineTest {
         assertEquals(1, engine.walkAwaysToday(s, at(8, 22)))
     }
 
+    @Test fun walkAwayRewardsAreCappedPerDay() {
+        var s = start
+        repeat(7) { i -> s = engine.walkAway(s, tiktok, null, at(8, 10, i)) }
+        assertEquals(60 + 5 * 4, s.trust)
+        assertEquals(0, s.events.last().trustDelta)
+        s = engine.walkAway(s, tiktok, null, at(9, 10))
+        assertEquals(60 + 6 * 4, s.trust)
+    }
+
     @Test fun expiryWhileOutsideKeepsThePromise() {
         var s = engine.enter(start, tiktok, Excuses.JUST_FIVE, 5, 5, false, at(8, 21))
         val outcome = engine.onExpiry(s, tiktok, stillInside = false, now = at(8, 21, 5))

@@ -1,0 +1,192 @@
+package com.velvetrope.app.guard
+
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.velvetrope.app.data.DoorRepository
+import com.velvetrope.app.gate.GateActivity
+import com.velvetrope.app.velvet
+import com.velvetrope.core.DoorMode
+import com.velvetrope.core.DoorState
+import com.velvetrope.core.ExpiryOutcome
+import com.velvetrope.core.Situation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * The bouncer's shift. Watches which app is on screen (about once a second, only while the screen
+ * is on), sends people to the door, and keeps track of passes running out.
+ */
+class GuardService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var loop: Job? = null
+    private lateinit var repo: DoorRepository
+    private lateinit var detector: ForegroundDetector
+    private var lastGateAt = 0L
+    private var lastGateApp: String? = null
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> stopLoop()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> startLoop()
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        repo = velvet.door
+        detector = ForegroundDetector(this)
+        goForeground(repo.value)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, screen, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Keep the ongoing notification in step with the persona, mode and tier.
+        scope.launch {
+            repo.state
+                .distinctUntilChangedBy { Triple(it.persona, it.doorMode, it.tier) to it.guestList.size }
+                .collect { goForeground(it) }
+        }
+        if (getSystemService(PowerManager::class.java)?.isInteractive != false) startLoop()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground(repo.value)
+        if (!repo.value.onboarded) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(screen) }
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun goForeground(state: DoorState) {
+        runCatching {
+            ServiceCompat.startForeground(
+                this, Notifier.GUARD_ID, Notifier.guard(this, state),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        }
+    }
+
+    private fun startLoop() {
+        if (loop?.isActive == true) return
+        loop = scope.launch {
+            while (isActive) {
+                runCatching { tick(System.currentTimeMillis()) }
+                delay(TICK_MILLIS)
+            }
+        }
+    }
+
+    private fun stopLoop() {
+        loop?.cancel()
+        loop = null
+    }
+
+    private fun tick(now: Long) {
+        val state = repo.value
+        if (!state.onboarded) return
+        if (!Permissions.hasUsageAccess(this)) return
+        val fg = detector.poll(now) ?: return
+        val engine = repo.engine
+
+        // 1. Passes that ran out, and people who stayed after "time's up".
+        for ((app, pass) in state.passes) {
+            val inside = fg == app
+            if (pass.timesUpShown) {
+                if (!inside && fg != packageName) {
+                    repo.edit { engine.leaveAfterTimesUp(it, app, now) }
+                    Notifier.clear(this, app)
+                } else if (inside) {
+                    val before = repo.value
+                    val broken = engine.checkBroken(before, app, now)
+                    if (broken != null) {
+                        repo.edit { engine.checkBroken(it, app, now) ?: it }
+                        Notifier.alert(this, repo.value, app, velvet.catalog.label(app), Situation.PROMISE_BROKEN)
+                    }
+                }
+            } else if (now >= pass.expiresAt) {
+                var outcome: ExpiryOutcome? = null
+                repo.edit { current ->
+                    engine.onExpiry(current, app, stillInside = inside, now = now).also { outcome = it }.state
+                }
+                when (outcome?.kind) {
+                    ExpiryOutcome.Kind.TIMES_UP -> timesUp(app, pass.minutes)
+                    ExpiryOutcome.Kind.BACK_DOOR_AGAIN ->
+                        Notifier.alert(this, repo.value, app, velvet.catalog.label(app), Situation.BACK_DOOR_AGAIN)
+                    else -> Unit
+                }
+            }
+        }
+
+        // 2. Someone walked up to a guarded app without a ticket.
+        val latest = repo.value
+        if (fg in latest.guestList && !engine.hasValidPass(latest, fg, now) && latest.passes[fg]?.timesUpShown != true) {
+            if (canUseMainDoor(latest)) {
+                showGate(fg, timesUp = false, now = now)
+            } else {
+                repo.edit { engine.backDoor(it, fg, now) }
+                Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.BACK_DOOR)
+            }
+        }
+    }
+
+    private fun timesUp(app: String, minutes: Int) {
+        val state = repo.value
+        if (canUseMainDoor(state)) {
+            showGate(app, timesUp = true, now = System.currentTimeMillis(), force = true)
+        } else {
+            Notifier.alert(this, state, app, velvet.catalog.label(app), Situation.TIMES_UP, minutes)
+        }
+    }
+
+    private fun canUseMainDoor(state: DoorState) = state.doorMode == DoorMode.MAIN && Permissions.canOverlay(this)
+
+    private fun showGate(app: String, timesUp: Boolean, now: Long, force: Boolean = false) {
+        if (!force && GateActivity.showing) return
+        if (!force && app == lastGateApp && now - lastGateAt < GATE_THROTTLE) return
+        lastGateApp = app
+        lastGateAt = now
+        runCatching { startActivity(GateActivity.gateIntent(this, app, timesUp)) }
+    }
+
+    companion object {
+        private const val TICK_MILLIS = 700L
+        private const val GATE_THROTTLE = 2_500L
+
+        fun start(context: Context) {
+            if (!context.velvet.door.value.onboarded) return
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, GuardService::class.java)) }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, GuardService::class.java))
+        }
+    }
+}
