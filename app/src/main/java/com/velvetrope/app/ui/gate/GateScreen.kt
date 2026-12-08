@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,7 +80,6 @@ import com.velvetrope.core.Negotiator
 import com.velvetrope.core.ordinal
 
 /** The door itself: the bouncer, the rope, and whatever is being asked right now. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
     val glow = when (ui.step) {
@@ -92,6 +89,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
         GateStep.LEFT -> if (ui.keptWord) Velvet.Mint else Velvet.Danger
         else -> Velvet.VelvetRed
     }
+    var writing by remember { mutableStateOf(false) }
     SpotlightBackdrop(glow = glow) {
         Column(
             Modifier
@@ -104,7 +102,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
             VenueBar(ui)
             Spacer(Modifier.weight(0.35f))
             // While typing a custom excuse the keyboard needs the room, so the bouncer steps aside.
-            AnimatedVisibility(visible = !WindowInsets.isImeVisible) {
+            AnimatedVisibility(visible = !(writing && ui.step == GateStep.EXCUSE)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(222.dp), contentAlignment = Alignment.TopCenter) {
                         PersonaPortrait(ui.persona, 160.dp, breathe = animate)
@@ -137,7 +135,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
             ) { step ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     when (step) {
-                        GateStep.EXCUSE -> ExcuseStep(ui, actions)
+                        GateStep.EXCUSE -> ExcuseStep(ui, actions, writing) { writing = it }
                         GateStep.MINUTES -> MinutesStep(ui, actions)
                         GateStep.OFFER -> OfferStep(ui, actions)
                         GateStep.WAITING -> WaitingStep(ui, actions)
@@ -187,12 +185,11 @@ private fun WalkAway(ui: GateUi, actions: GateActions) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExcuseStep(ui: GateUi, actions: GateActions) {
-    var writing by remember { mutableStateOf(false) }
+private fun ExcuseStep(ui: GateUi, actions: GateActions, writing: Boolean, onWriting: (Boolean) -> Unit) {
     if (writing) {
         StepTitle("In your own words", "Short and honest. ${ui.persona.displayName} will remember it.")
         CustomExcuseField(onSubmit = { actions.pickExcuse(Excuses.custom(it)) })
-        GhostButton("Back to the usual excuses", onClick = { writing = false })
+        GhostButton("Back to the usual excuses", onClick = { onWriting(false) })
         return
     }
     StepTitle(ui.prompt, "Pick your excuse. ${ui.persona.displayName} remembers every one.")
@@ -209,7 +206,7 @@ private fun ExcuseStep(ui: GateUi, actions: GateActions) {
                 badge = if (choice.todayCount > 0) "×${choice.todayCount}" else null,
             )
         }
-        TicketChip("Something else…", selected = writing, onClick = { writing = true })
+        TicketChip("Something else…", selected = false, onClick = { onWriting(true) })
     }
     WalkAway(ui, actions)
 }
