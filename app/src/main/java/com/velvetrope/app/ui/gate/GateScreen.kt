@@ -1,6 +1,7 @@
 package com.velvetrope.app.ui.gate
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,6 +82,7 @@ import com.velvetrope.core.Negotiator
 import com.velvetrope.core.ordinal
 
 /** The door itself: the bouncer, the rope, and whatever is being asked right now. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
     val glow = when (ui.step) {
@@ -98,20 +102,25 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             VenueBar(ui)
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.TopCenter) {
-                PersonaPortrait(ui.persona, 128.dp, modifier = Modifier.padding(top = 6.dp), breathe = animate)
-                VelvetRope(
-                    open = ui.step == GateStep.ADMITTED,
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(84.dp),
-                )
+            Spacer(Modifier.weight(0.35f))
+            // While typing a custom excuse the keyboard needs the room, so the bouncer steps aside.
+            AnimatedVisibility(visible = !WindowInsets.isImeVisible) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(222.dp), contentAlignment = Alignment.TopCenter) {
+                        PersonaPortrait(ui.persona, 160.dp, breathe = animate)
+                        VelvetRope(
+                            open = ui.step == GateStep.ADMITTED,
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
+                        )
+                    }
+                    Text(
+                        ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Velvet.Brass,
+                        letterSpacing = 2.sp,
+                    )
+                }
             }
-            Text(
-                ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = Velvet.Brass,
-                letterSpacing = 2.sp,
-            )
             Spacer(Modifier.height(10.dp))
             SpeechBubble(
                 ui.line,
@@ -120,7 +129,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
                 tailCentered = true,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(0.65f))
             AnimatedContent(
                 targetState = ui.step,
                 transitionSpec = { (fadeIn(tween(280)) + slideInVertically(tween(320)) { it / 5 }) togetherWith fadeOut(tween(140)) },
@@ -180,6 +189,12 @@ private fun WalkAway(ui: GateUi, actions: GateActions) {
 @Composable
 private fun ExcuseStep(ui: GateUi, actions: GateActions) {
     var writing by remember { mutableStateOf(false) }
+    if (writing) {
+        StepTitle("In your own words", "Short and honest. ${ui.persona.displayName} will remember it.")
+        CustomExcuseField(onSubmit = { actions.pickExcuse(Excuses.custom(it)) })
+        GhostButton("Back to the usual excuses", onClick = { writing = false })
+        return
+    }
     StepTitle(ui.prompt, "Pick your excuse. ${ui.persona.displayName} remembers every one.")
     FlowRow(
         Modifier.fillMaxWidth(),
@@ -196,7 +211,6 @@ private fun ExcuseStep(ui: GateUi, actions: GateActions) {
         }
         TicketChip("Something else…", selected = writing, onClick = { writing = true })
     }
-    if (writing) CustomExcuseField(onSubmit = { actions.pickExcuse(Excuses.custom(it)) })
     WalkAway(ui, actions)
 }
 

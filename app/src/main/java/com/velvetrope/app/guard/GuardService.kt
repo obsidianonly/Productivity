@@ -39,10 +39,19 @@ class GuardService : Service() {
     private var lastGateAt = 0L
     private var lastGateApp: String? = null
 
+    /** When the screen last went dark. Passes that run out while it's dark were kept, not broken. */
+    @Volatile
+    private var screenOffAt = 0L
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> stopLoop()
+                Intent.ACTION_SCREEN_OFF -> {
+                    stopLoop()
+                    val now = System.currentTimeMillis()
+                    screenOffAt = now
+                    scope.launch { runCatching { leftBySleeping(now) } }
+                }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> startLoop()
             }
         }
@@ -97,6 +106,7 @@ class GuardService : Service() {
     private fun startLoop() {
         if (loop?.isActive == true) return
         loop = scope.launch {
+            runCatching { settleAfterSleep(System.currentTimeMillis()) }
             while (isActive) {
                 runCatching { tick(System.currentTimeMillis()) }
                 delay(TICK_MILLIS)
@@ -153,6 +163,27 @@ class GuardService : Service() {
             } else {
                 repo.edit { engine.backDoor(it, fg, now) }
                 Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.BACK_DOOR)
+            }
+        }
+    }
+
+    /** Locking the phone after "time's up" counts as walking out. */
+    private fun leftBySleeping(now: Long) {
+        val engine = repo.engine
+        for ((app, pass) in repo.value.passes) {
+            if (pass.timesUpShown) {
+                repo.edit { engine.leaveAfterTimesUp(it, app, now) }
+                Notifier.clear(this, app)
+            }
+        }
+    }
+
+    /** Passes that ran out while the screen was off: nobody was inside, so the promise was kept. */
+    private fun settleAfterSleep(now: Long) {
+        val engine = repo.engine
+        for ((app, pass) in repo.value.passes) {
+            if (!pass.timesUpShown && now >= pass.expiresAt && pass.expiresAt >= screenOffAt) {
+                repo.edit { engine.onExpiry(it, app, stillInside = false, now = now).state }
             }
         }
     }

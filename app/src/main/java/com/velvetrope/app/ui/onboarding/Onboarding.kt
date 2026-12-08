@@ -271,9 +271,8 @@ private fun ColumnScope.DoorPage(
         )
     }
     Spacer(Modifier.height(12.dp))
-    val ready = perms.doorReady(doorMode)
     PrimaryButton(
-        if (ready) "Open the door" else "Allow usage access first",
+        if (perms.usage) "Open the door" else "Allow usage access first",
         onClick = onFinish,
         enabled = perms.usage,
         modifier = Modifier.fillMaxWidth(),

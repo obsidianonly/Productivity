@@ -203,7 +203,7 @@ private fun GuestListCard(state: DoorState, appLabel: (String) -> String, appIco
         Spacer(Modifier.height(12.dp))
         Text(
             if (state.doorMode == DoorMode.MAIN) "Main door: the bouncer steps in the moment one of these opens."
-            else "Bank-safe door: open these from their door icons on your home screen. Sneaking in costs 5 trust.",
+            else "Bank-safe door: open these from their door icons. Tap Edit to add the icons to your home screen. Sneaking in costs 5 trust.",
             style = MaterialTheme.typography.bodySmall,
             color = Velvet.TextDim,
         )

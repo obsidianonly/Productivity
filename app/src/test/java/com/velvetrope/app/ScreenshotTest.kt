@@ -239,7 +239,8 @@ class ScreenshotTest {
                 Persona.entries.forEach {
                     Text("${it.displayName} · ${it.title}", style = MaterialTheme.typography.titleMedium, color = Velvet.Text)
                 }
-                Tier.entries.forEach { tier -> StatusCard(tier.minScore + 5, Modifier.padding(horizontal = 30.dp)) }
+                StatusCard(Tier.THIN_ICE.minScore + 5)
+                StatusCard(Tier.VIP.minScore + 5)
             }
         }
     }

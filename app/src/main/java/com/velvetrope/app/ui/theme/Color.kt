@@ -35,7 +35,7 @@ fun Tier.color(): Color = when (this) {
     Tier.LEGEND -> Velvet.NeonCyan
     Tier.VIP -> Velvet.Brass
     Tier.REGULAR -> Velvet.TextDim
-    Tier.THIN_ICE -> Velvet.Amber
+    Tier.THIN_ICE -> Color(0xFF9FDCF5)
     Tier.BLACKLISTED -> Velvet.Danger
 }
 
@@ -44,12 +44,13 @@ fun Tier.cardBrush(): Brush = when (this) {
     Tier.LEGEND -> Brush.linearGradient(listOf(Color(0xFF3DF2FF), Color(0xFFB57BFF), Color(0xFFFF3D8B)))
     Tier.VIP -> Brush.linearGradient(listOf(Color(0xFFF6D9A5), Color(0xFFE9B872), Color(0xFF9C6B2F)))
     Tier.REGULAR -> Brush.linearGradient(listOf(Color(0xFF4A3D5C), Color(0xFF2B2238), Color(0xFF3E3350)))
-    Tier.THIN_ICE -> Brush.linearGradient(listOf(Color(0xFFFFD08A), Color(0xFFB8731F), Color(0xFF6B3D0F)))
+    Tier.THIN_ICE -> Brush.linearGradient(listOf(Color(0xFFF1FBFF), Color(0xFFA9DDF2), Color(0xFF5E93B3)))
     Tier.BLACKLISTED -> Brush.linearGradient(listOf(Color(0xFF3A0A12), Color(0xFF1A0508), Color(0xFF4D0C18)))
 }
 
 /** Readable ink on top of [cardBrush]. */
 fun Tier.cardInk(): Color = when (this) {
-    Tier.LEGEND, Tier.VIP, Tier.THIN_ICE -> Color(0xFF1A0F05)
+    Tier.LEGEND, Tier.VIP -> Color(0xFF1A0F05)
+    Tier.THIN_ICE -> Color(0xFF0D2233)
     Tier.REGULAR, Tier.BLACKLISTED -> Velvet.Text
 }
