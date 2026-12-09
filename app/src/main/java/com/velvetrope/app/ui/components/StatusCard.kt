@@ -308,7 +308,7 @@ private fun CardBack(tier: Tier) {
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
             val next = tier.next
             Text(
-                if (tier.previous != null) "LOST BELOW ${tier.minScore}" else "CLIMB OUT AT ${next?.minScore ?: 0}",
+                if (tier.previous != null) "LOSE IT BELOW ${tier.minScore}" else "CLIMB OUT AT ${next?.minScore ?: 0}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = ink.copy(alpha = 0.8f),

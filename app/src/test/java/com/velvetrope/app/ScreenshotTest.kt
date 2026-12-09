@@ -401,14 +401,17 @@ class ScreenshotTest {
     @Test fun onboarding_door() = onboarding(3, perms = PermissionStatus(usage = true))
     @Test fun onboarding_door_ready() = onboarding(3, PermissionStatus(usage = true, overlay = true, notifications = true), "_ready")
 
-    @Test fun settings() = shot("settings") {
-        SettingsScreen(
-            state = history,
-            perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-            version = "0.4.0",
-            onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
-            dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
-        )
+    @Test fun settings() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+        shot("settings") {
+            SettingsScreen(
+                state = history,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
+                version = "0.4.0",
+                onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
+                dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
+            )
+        }
     }
 
     /** At risk (cracked, warning pill), the back of a VIP card, and a Legend catching the light. */

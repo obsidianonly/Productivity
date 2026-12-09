@@ -96,13 +96,15 @@ fun TierCeremony(change: TierChange, persona: Persona, line: String, animate: Bo
                 letterSpacing = 2.sp,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                Perks.of(if (promoted) change.to else change.from).joinToString("  ·  "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (promoted) Velvet.Text else Velvet.TextDim,
-                textDecoration = if (promoted) null else TextDecoration.LineThrough,
-                textAlign = TextAlign.Center,
-            )
+            Perks.of(if (promoted) change.to else change.from).forEach { perk ->
+                Text(
+                    (if (promoted) "✓  " else "✕  ") + perk,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (promoted) Velvet.Text else Velvet.TextDim,
+                    textDecoration = if (promoted) null else TextDecoration.LineThrough,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.Top) {
                 PersonaPortrait(persona, 56.dp)
