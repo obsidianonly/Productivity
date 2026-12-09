@@ -20,26 +20,20 @@ import com.velvetrope.app.ui.components.PillButton
 import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.theme.Velvet
-import com.velvetrope.core.DoorMode
 
 @Composable
 fun GuestListScreen(
     apps: List<AppItem>,
     guestList: Set<String>,
-    doorMode: DoorMode,
-    canPinDoors: Boolean,
     onToggle: (String) -> Unit,
-    onPinDoor: (AppItem) -> Unit,
     onBack: () -> Unit,
 ) {
-    val bankSafe = doorMode == DoorMode.BANK_SAFE && canPinDoors
     SpotlightBackdrop(curtains = false) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             TopBar("Guest list", onBack)
             Spacer(Modifier.height(8.dp))
             Text(
-                if (bankSafe) "Ticked apps need a reason to open. Tap “Door” to put a door icon on your home screen, then use it instead of the app's own icon."
-                else "Ticked apps need a reason to open. Untick to let them walk straight in.",
+                "Ticked apps need a reason to open. Untick to let them walk straight in.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Velvet.TextDim,
             )
@@ -47,13 +41,7 @@ fun GuestListScreen(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(apps, key = { it.pkg }) { app ->
                     val checked = app.pkg in guestList
-                    AppRow(
-                        app.label, app.icon, checked,
-                        onToggle = { onToggle(app.pkg) },
-                        trailing = if (bankSafe && checked) {
-                            { PillButton("+ Door", onClick = { onPinDoor(app) }, color = Velvet.NeonCyan, filled = false) }
-                        } else null,
-                    )
+                    AppRow(app.label, app.icon, checked, onToggle = { onToggle(app.pkg) })
                 }
             }
         }

@@ -2,6 +2,7 @@ package com.velvetrope.app.data
 
 import com.velvetrope.core.DoorCodec
 import com.velvetrope.core.DoorEngine
+import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExcuseBook
 import kotlinx.coroutines.CoroutineScope
@@ -47,9 +48,16 @@ class DoorRepository(private val file: File, zone: ZoneId = ZoneId.systemDefault
 
     private fun load(): DoorState = upgrade(read(file) ?: read(backup) ?: DoorState())
 
-    /** People coming from the first version get an Excuse Book filled from their history, once. */
-    private fun upgrade(state: DoorState): DoorState =
-        if (state.bookSeeded) state else state.copy(excuseBook = ExcuseBook.seed(state.events), bookSeeded = true)
+    /**
+     * Brings older saved states up to date: the Excuse Book is filled from history once, and the
+     * retired bank-safe door becomes the main door.
+     */
+    private fun upgrade(state: DoorState): DoorState {
+        var s = state
+        if (!s.bookSeeded) s = s.copy(excuseBook = ExcuseBook.seed(s.events), bookSeeded = true)
+        if (s.doorMode != DoorMode.MAIN) s = s.copy(doorMode = DoorMode.MAIN)
+        return s
+    }
 
     private fun read(f: File): DoorState? =
         runCatching { if (f.exists()) DoorCodec.decode(f.readText()) else null }.getOrNull()

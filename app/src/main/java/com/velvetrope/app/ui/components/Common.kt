@@ -137,6 +137,7 @@ fun StatTile(value: String, label: String, accent: Color, modifier: Modifier = M
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
             .padding(vertical = 14.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(value, fontFamily = Anton, fontSize = 34.sp, color = accent, lineHeight = 36.sp)
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Velvet.TextDim, textAlign = TextAlign.Center)

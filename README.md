@@ -7,9 +7,9 @@ negotiates, makes you wait in line, and remembers whether you kept your word.
 - **No AI, no account, no internet permission.** Everything stays on the phone.
 - **No Accessibility service.** App opens are detected with usage access, so banking
   apps that block Accessibility-based blockers keep working.
-- **Two doors.** *Main door* steps in front of the app (needs “Display over other apps”).
-  *Bank-safe door* uses home-screen door icons and no overlay at all, for banking apps
-  that also block overlays.
+- **One door.** The bouncer steps in front of a guarded app the moment it opens
+  (needs usage access and “Display over other apps”). Apps that aren't on the guest list,
+  such as your bank, are never touched.
 - **Door hours.** The bouncer can work around the clock or only on the shifts you set.
 - **Excuse Book.** Your own excuses, three at most; the one you used longest ago gets torn out.
 - **Excuse Wrapped.** A weekly story poster: which apps you knocked on and how often.
@@ -27,5 +27,5 @@ Every push builds a debug APK and screenshots in GitHub Actions and publishes th
 
 - `core/` — pure Kotlin rules: trust, tiers, sticky wait, negotiation, persona scripts,
   door hours, excuse book, weekly wrap. Run `./gradlew -p core test`.
-- `app/` — Jetpack Compose app, guard service and door shortcuts.
+- `app/` — Jetpack Compose app and the guard service.
 - `docs/superpowers/specs/` — the design spec.

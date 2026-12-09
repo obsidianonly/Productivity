@@ -1,6 +1,7 @@
 package com.velvetrope.app
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -42,7 +44,6 @@ import com.velvetrope.app.data.AppCatalog
 import com.velvetrope.app.data.AppItem
 import com.velvetrope.app.data.Duty
 import com.velvetrope.app.data.clockFormatter
-import com.velvetrope.app.guard.DoorShortcuts
 import com.velvetrope.app.guard.GuardService
 import com.velvetrope.app.guard.Permissions
 import com.velvetrope.app.ui.PermissionKind
@@ -64,6 +65,7 @@ import com.velvetrope.core.Situation
 import com.velvetrope.core.WeeklyWrap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -144,8 +146,6 @@ private fun VelvetRoot(app: VelvetApp) {
             apps = apps,
             guestList = state.guestList,
             onToggleApp = toggleApp,
-            doorMode = state.doorMode,
-            onDoorMode = { m -> repo.edit { it.copy(doorMode = m) } },
             perms = perms,
             onGrant = grant,
             onFinish = {
@@ -168,6 +168,7 @@ private fun VelvetRoot(app: VelvetApp) {
     val timeFormat = remember { DateFormat.getTimeFormat(context) }
     val clock = remember { context.clockFormatter() }
     val catalog = app.catalog
+    val scope = rememberCoroutineScope()
     val localNow = remember(now) { LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()) }
     val duty = remember(state.schedule, localNow) { Duty.of(state.schedule, localNow) }
     val dutyText = remember(duty, localNow) { duty.headline(localNow, clock) }
@@ -205,14 +206,7 @@ private fun VelvetRoot(app: VelvetApp) {
             Screen.GUESTS -> GuestListScreen(
                 apps = apps,
                 guestList = state.guestList,
-                doorMode = state.doorMode,
-                canPinDoors = remember { DoorShortcuts.supported(context) },
                 onToggle = toggleApp,
-                onPinDoor = { item ->
-                    if (!DoorShortcuts.pin(context, item.pkg, item.label)) {
-                        Toast.makeText(context, "Your launcher didn't accept the door icon.", Toast.LENGTH_SHORT).show()
-                    }
-                },
                 onBack = { screen = Screen.HOME },
             )
             Screen.SETTINGS -> SettingsScreen(
@@ -221,7 +215,6 @@ private fun VelvetRoot(app: VelvetApp) {
                 version = BuildConfig.VERSION_NAME,
                 onBack = { screen = Screen.HOME },
                 onPersona = { p -> repo.edit { it.copy(persona = p) } },
-                onDoorMode = { m -> repo.edit { it.copy(doorMode = m) } },
                 onGrant = grant,
                 onGuests = { screen = Screen.GUESTS },
                 dutyText = dutyText,
@@ -267,19 +260,23 @@ private fun VelvetRoot(app: VelvetApp) {
                     appLabel = catalog::label,
                     appIcon = catalog::icon,
                     onBack = { screen = Screen.HOME },
-                    onShare = { shareImage(context, it) },
+                    onShare = { image -> scope.launch { shareStory(context, image) } },
                 )
             }
         }
     }
 }
 
-/** The poster at story size (1080×1920), on the night background so the rounded corners don't show. */
+/**
+ * The poster at story size (1080×1920), on the night background so the rounded corners don't show.
+ * On Android 9+ the screen snapshot is a HARDWARE bitmap, which a normal Canvas can't draw, so it is
+ * copied into ordinary memory first.
+ */
 private fun story(image: ImageBitmap): Bitmap {
     val out = Bitmap.createBitmap(STORY_W, STORY_H, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(0xFF0B0710.toInt())
-    val src = image.asAndroidBitmap()
+    val src = image.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
     val scale = minOf(STORY_W.toFloat() / src.width, STORY_H.toFloat() / src.height)
     val w = src.width * scale
     val h = src.height * scale
@@ -292,19 +289,23 @@ private fun story(image: ImageBitmap): Bitmap {
 private const val STORY_W = 1080
 private const val STORY_H = 1920
 
-private fun shareImage(context: Context, image: ImageBitmap) {
+/** Saves the poster as a story-sized PNG and opens the share sheet. [image] is null if the snapshot failed. */
+private suspend fun shareStory(context: Context, image: ImageBitmap?) {
     runCatching {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(dir, "excuse-wrapped.png")
-        file.outputStream().use { story(image).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        checkNotNull(image) { "No snapshot" }
+        val file = withContext(Dispatchers.Default) {
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            File(dir, "excuse-wrapped.png").also { f -> f.outputStream().use { story(image).compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val send = Intent(Intent.ACTION_SEND)
             .setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_TEXT, "My week at the door, according to my bouncer. #ExcuseWrapped")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri("Excuse Wrapped", uri)
         context.startActivity(Intent.createChooser(send, "Share your Excuse Wrapped"))
     }.onFailure {
-        Toast.makeText(context, "Couldn't share the poster.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Couldn't share the poster. Please try again.", Toast.LENGTH_SHORT).show()
     }
 }

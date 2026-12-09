@@ -44,7 +44,6 @@ import com.velvetrope.app.data.AppItem
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
 import com.velvetrope.app.ui.components.AppRow
-import com.velvetrope.app.ui.components.DoorModeCard
 import com.velvetrope.app.ui.components.NeonSign
 import com.velvetrope.app.ui.components.PermissionChecklist
 import com.velvetrope.app.ui.components.PersonaPortrait
@@ -54,7 +53,6 @@ import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Persona
@@ -71,8 +69,6 @@ fun OnboardingFlow(
     apps: List<AppItem>,
     guestList: Set<String>,
     onToggleApp: (String) -> Unit,
-    doorMode: DoorMode,
-    onDoorMode: (DoorMode) -> Unit,
     perms: PermissionStatus,
     onGrant: (PermissionKind) -> Unit,
     onFinish: () -> Unit,
@@ -96,7 +92,7 @@ fun OnboardingFlow(
                         0 -> IntroPage(animate) { onPage(1) }
                         1 -> PersonaPage(persona, onPersona, animate) { onPage(2) }
                         2 -> GuestPage(apps, guestList, onToggleApp) { onPage(3) }
-                        else -> DoorPage(doorMode, onDoorMode, perms, onGrant, onFinish)
+                        else -> DoorPage(perms, onGrant, onFinish)
                     }
                 }
             }
@@ -248,21 +244,15 @@ private fun ColumnScope.GuestPage(apps: List<AppItem>, guestList: Set<String>, o
 
 @Composable
 private fun ColumnScope.DoorPage(
-    doorMode: DoorMode,
-    onDoorMode: (DoorMode) -> Unit,
     perms: PermissionStatus,
     onGrant: (PermissionKind) -> Unit,
     onFinish: () -> Unit,
 ) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        PageTitle("How should the door work?", "Pick the main door unless your banking app complains.")
-        DoorModeCard(DoorMode.MAIN, doorMode == DoorMode.MAIN, onClick = { onDoorMode(DoorMode.MAIN) })
-        Spacer(Modifier.height(10.dp))
-        DoorModeCard(DoorMode.BANK_SAFE, doorMode == DoorMode.BANK_SAFE, onClick = { onDoorMode(DoorMode.BANK_SAFE) })
-        Spacer(Modifier.height(22.dp))
+        PageTitle("Staff the door", "Two switches and the bouncer can do the job: see who's coming, and step in front of them.")
         Text("WHAT THE BOUNCER NEEDS", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(12.dp))
-        PermissionChecklist(perms, doorMode, onGrant)
+        PermissionChecklist(perms, onGrant)
         Spacer(Modifier.height(16.dp))
         Text(
             "No Accessibility service, ever. That's the part that makes banking apps refuse to open with other blockers.",
@@ -272,9 +262,13 @@ private fun ColumnScope.DoorPage(
     }
     Spacer(Modifier.height(12.dp))
     PrimaryButton(
-        if (perms.usage) "Open the door" else "Allow usage access first",
+        when {
+            !perms.usage -> "Allow usage access first"
+            !perms.overlay -> "Allow “Display over other apps”"
+            else -> "Open the door"
+        },
         onClick = onFinish,
-        enabled = perms.usage,
+        enabled = perms.doorReady,
         modifier = Modifier.fillMaxWidth(),
     )
 }

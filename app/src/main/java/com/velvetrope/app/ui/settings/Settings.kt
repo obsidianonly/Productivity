@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
-import com.velvetrope.app.ui.components.DoorModeCard
 import com.velvetrope.app.ui.components.PermissionChecklist
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
@@ -36,7 +35,6 @@ import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Persona
@@ -48,7 +46,6 @@ fun SettingsScreen(
     version: String,
     onBack: () -> Unit,
     onPersona: (Persona) -> Unit,
-    onDoorMode: (DoorMode) -> Unit,
     onGrant: (PermissionKind) -> Unit,
     onGuests: () -> Unit,
     dutyText: String,
@@ -87,11 +84,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 Text("${state.persona.title}. ${state.persona.tagline}", style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
             }
-            SectionCard(title = "The door") {
-                DoorModeCard(DoorMode.MAIN, state.doorMode == DoorMode.MAIN, onClick = { onDoorMode(DoorMode.MAIN) })
-                Spacer(Modifier.height(10.dp))
-                DoorModeCard(DoorMode.BANK_SAFE, state.doorMode == DoorMode.BANK_SAFE, onClick = { onDoorMode(DoorMode.BANK_SAFE) })
-            }
             SectionCard(
                 title = "Door hours",
                 trailing = { PillButton("Edit", onClick = onHours, filled = false) },
@@ -116,15 +108,14 @@ fun SettingsScreen(
                 )
             }
             SectionCard(title = "What the bouncer needs") {
-                PermissionChecklist(perms, state.doorMode, onGrant)
+                PermissionChecklist(perms, onGrant)
             }
             SectionCard(
                 title = "Guest list",
                 trailing = { PillButton("Edit", onClick = onGuests, filled = false) },
             ) {
                 Text(
-                    "${state.guestList.size} apps need a reason to open." +
-                        if (state.doorMode == DoorMode.BANK_SAFE) " Add their door icons to your home screen from the guest list." else "",
+                    "${state.guestList.size} apps need a reason to open.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Velvet.TextDim,
                 )
@@ -135,7 +126,6 @@ fun SettingsScreen(
                 Rule("+1", "Leave within a minute of “time's up”", Velvet.Mint)
                 Rule("−2", "Push for more minutes than offered", Velvet.Amber)
                 Rule("−3", "Beg for two more minutes", Velvet.Amber)
-                Rule("−5", "Sneak in through the back door", Velvet.Danger)
                 Rule("−8", "Break your promise", Velvet.Danger)
                 Spacer(Modifier.height(6.dp))
                 Text(

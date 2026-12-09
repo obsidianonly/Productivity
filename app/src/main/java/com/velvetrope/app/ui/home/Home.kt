@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,7 +55,6 @@ import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorEvent
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
 import com.velvetrope.core.ExcuseBook
@@ -132,8 +133,8 @@ fun HomeScreen(
                     }
                 }
             }
-            if (!perms.doorReady(state.doorMode)) {
-                item { UnstaffedCard(perms, state.doorMode, onFix) }
+            if (!perms.doorReady) {
+                item { UnstaffedCard(perms, onFix) }
             }
             item { DutyCard(duty, dutyDetail, state.persona.displayName, onHours) }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST") }
@@ -156,7 +157,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun UnstaffedCard(perms: PermissionStatus, mode: DoorMode, onFix: (PermissionKind) -> Unit) {
+private fun UnstaffedCard(perms: PermissionStatus, onFix: (PermissionKind) -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     val missingUsage = !perms.usage
     Row(
@@ -172,8 +173,7 @@ private fun UnstaffedCard(perms: PermissionStatus, mode: DoorMode, onFix: (Permi
             Text("THE DOOR IS UNSTAFFED", fontFamily = Anton, fontSize = 18.sp, color = Velvet.Text, letterSpacing = 1.sp)
             Text(
                 if (missingUsage) "Usage access is off, so the bouncer can't see who's coming in."
-                else if (mode == DoorMode.MAIN) "“Display over other apps” is off, so the bouncer can't step in front."
-                else "Something's missing.",
+                else "“Display over other apps” is off, so the bouncer can't step in front.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Velvet.TextDim,
             )
@@ -243,10 +243,11 @@ private fun Tonight(today: TodayStats) {
     Column {
         Text("TODAY AT THE DOOR", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass)
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("${today.walkAways}", "Walked away", Velvet.Mint, Modifier.weight(1f))
-            StatTile("${today.visits}", "Let in", Velvet.NeonPink, Modifier.weight(1f))
-            StatTile("${today.kept}", "Kept word", Velvet.BrassLight, Modifier.weight(1f))
+        // Same height for every tile, even when one label wraps onto two lines.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("${today.walkAways}", "Walked away", Velvet.Mint, Modifier.weight(1f).fillMaxHeight())
+            StatTile("${today.visits}", "Let in", Velvet.NeonPink, Modifier.weight(1f).fillMaxHeight())
+            StatTile("${today.kept}", "Kept word", Velvet.BrassLight, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -266,8 +267,7 @@ private fun GuestListCard(state: DoorState, appLabel: (String) -> String, appIco
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            if (state.doorMode == DoorMode.MAIN) "Main door: the bouncer steps in the moment one of these opens."
-            else "Bank-safe door: open these from their door icons. Tap Edit to add the icons to your home screen. Sneaking in costs 5 trust.",
+            "The bouncer steps in the moment one of these opens.",
             style = MaterialTheme.typography.bodySmall,
             color = Velvet.TextDim,
         )

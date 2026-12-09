@@ -48,7 +48,6 @@ import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrapPoster
 import com.velvetrope.core.DoorEngine
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
@@ -213,6 +212,27 @@ class ScreenshotTest {
         )
     }
 
+    /** Large system font: the three "today" tiles must stay the same height. */
+    @Test fun home_large_font() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(fontScale = 1.3f))
+        shot("home_large_font") {
+            HomeScreen(
+                state = history,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = false),
+                greeting = "Quiet night so far.",
+                today = TodayStats.of(engine, history, now),
+                wrap = WeeklyWrap.compute(history, now, history.persona),
+                appLabel = { labels[it] ?: it },
+                appIcon = { null },
+                formatTime = ::fmt,
+                duty = duty,
+                dutyDetail = duty.detail(localNow, clock),
+                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                animate = false,
+            )
+        }
+    }
+
     @Test fun home_unstaffed() = shot("home_unstaffed") {
         HomeScreen(
             state = DoorState(onboarded = true, persona = Persona.AMBROSE, guestList = setOf(tiktok, insta)),
@@ -349,12 +369,11 @@ class ScreenshotTest {
         AppItem("com.spotify.music", "Spotify", null), AppItem("com.whatsapp", "WhatsApp", null),
     )
 
-    private fun onboarding(page: Int, mode: DoorMode = DoorMode.MAIN, perms: PermissionStatus = PermissionStatus()) = shot("onboarding_$page" + if (mode == DoorMode.BANK_SAFE) "_bank" else "") {
+    private fun onboarding(page: Int, perms: PermissionStatus = PermissionStatus(), suffix: String = "") = shot("onboarding_$page$suffix") {
         OnboardingFlow(
             page = page, onPage = {},
             persona = Persona.NANA, onPersona = {},
             apps = sampleApps, guestList = setOf(insta, tiktok, youtube, "com.reddit.frontpage"), onToggleApp = {},
-            doorMode = mode, onDoorMode = {},
             perms = perms, onGrant = {}, onFinish = {},
             animate = false,
         )
@@ -364,14 +383,14 @@ class ScreenshotTest {
     @Test fun onboarding_persona() = onboarding(1)
     @Test fun onboarding_guests() = onboarding(2)
     @Test fun onboarding_door() = onboarding(3, perms = PermissionStatus(usage = true))
-    @Test fun onboarding_door_bank() = onboarding(3, DoorMode.BANK_SAFE, PermissionStatus(usage = true, overlay = true, notifications = true))
+    @Test fun onboarding_door_ready() = onboarding(3, PermissionStatus(usage = true, overlay = true, notifications = true), "_ready")
 
     @Test fun settings() = shot("settings") {
         SettingsScreen(
             state = history,
             perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-            version = "0.1.0",
-            onBack = {}, onPersona = {}, onDoorMode = {}, onGrant = {}, onGuests = {},
+            version = "0.3.0",
+            onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
             dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
         )
     }

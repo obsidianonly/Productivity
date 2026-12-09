@@ -7,8 +7,6 @@ enum class Situation {
     OFFER_SAME, COUNTER_OFFER, PUSHED, WAITING, ADMIT, WALK_AWAY,
     TIMES_UP, LEFT_ON_TIME, EXTENDED, PROMISE_BROKEN, BACK_DOOR, BACK_DOOR_AGAIN,
     VIP_WELCOME, BLACKLIST_WELCOME, HOME_GREETING, WRAP_GOOD, WRAP_MEH, WRAP_BAD,
-    /** A shift started while the user was already inside a guarded app (bank-safe door). */
-    SHIFT_START,
 }
 
 /** Values a line template can mention. `{nth}` is the ordinal of [count]. */

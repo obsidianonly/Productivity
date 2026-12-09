@@ -20,8 +20,8 @@ import java.time.LocalDateTime
 import java.util.Date
 
 /**
- * The door. Opened by the guard when a guarded app comes to the front (main door),
- * by a home-screen door shortcut (bank-safe door), or from a notification.
+ * The door. Opened by the guard when a guarded app comes to the front,
+ * or from a notification.
  */
 class GateActivity : ComponentActivity(), GateModel.Nav {
     private var model by mutableStateOf<GateModel?>(null)
@@ -67,7 +67,7 @@ class GateActivity : ComponentActivity(), GateModel.Nav {
             return false
         }
         if (!timesUp && !repo.value.schedule.isOnDuty(LocalDateTime.now())) {
-            // Off duty: the rope is down, so a door icon just opens the app.
+            // Off duty: the rope is down, so the app just opens.
             openApp(app)
             return false
         }

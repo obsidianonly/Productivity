@@ -74,7 +74,7 @@ class DoorEngine(
         val pass = state.passes[app] ?: return ExpiryOutcome(ExpiryOutcome.Kind.QUIET, state)
         if (pass.backDoor) {
             if (!stillInside) return ExpiryOutcome(ExpiryOutcome.Kind.QUIET, state.copy(passes = state.passes - app))
-            return ExpiryOutcome(ExpiryOutcome.Kind.BACK_DOOR_AGAIN, backDoor(state, app, now, again = !pass.quiet))
+            return ExpiryOutcome(ExpiryOutcome.Kind.BACK_DOOR_AGAIN, backDoor(state, app, now, again = true))
         }
         if (!stillInside) {
             val event = DoorEvent(now, EventType.PROMISE_KEPT, app, pass.excuseKey, minutes = pass.minutes, trustDelta = TrustEvent.PROMISE_KEPT.delta)
@@ -114,15 +114,6 @@ class DoorEngine(
         val window = Pass(app, now, now + backDoorWindowMillis, minutes = 0, backDoor = true)
         val event = DoorEvent(now, EventType.BACK_DOOR, app, trustDelta = TrustEvent.BACK_DOOR.delta, again = again)
         return record(state.copy(passes = state.passes + (app to window)), event, now)
-    }
-
-    /**
-     * A shift started while the user was already inside [app] (bank-safe door): a few minutes to
-     * finish up, with no penalty. Staying past it counts as a normal back-door entry.
-     */
-    fun quietWindow(state: DoorState, app: String, now: Long): DoorState {
-        val window = Pass(app, now, now + backDoorWindowMillis, minutes = 0, backDoor = true, quiet = true)
-        return state.copy(passes = state.passes + (app to window))
     }
 
     fun sameDay(a: Long, b: Long): Boolean = localDate(a) == localDate(b)

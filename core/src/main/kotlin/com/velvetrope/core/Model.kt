@@ -11,13 +11,16 @@ enum class Persona(val displayName: String, val title: String, val emoji: String
     AMBROSE("Ambrose", "The Butler", "🎩", "Impeccably polite. Devastatingly dry."),
 }
 
-/** How the bouncer gets in front of a guarded app. */
+/**
+ * How the bouncer gets in front of a guarded app. Only [MAIN] is used now; [BANK_SAFE] stays so
+ * that phones which saved it can still read their state (it is switched to [MAIN] on load).
+ */
 @Serializable
 enum class DoorMode {
     /** Uses "Display over other apps" to put the gate on top of the app the moment it opens. */
     MAIN,
 
-    /** No overlay at all: home-screen door shortcuts, and back-door entries are caught after the fact. */
+    /** Retired: home-screen door shortcuts with no overlay. */
     BANK_SAFE,
 }
 
@@ -72,8 +75,6 @@ data class Pass(
     val timesUpShown: Boolean = false,
     /** Not a real pass: a quiet window after a back-door entry so the user isn't penalised every second. */
     val backDoor: Boolean = false,
-    /** A back-door window given when a shift started with the user already inside: no penalty for it. */
-    val quiet: Boolean = false,
 )
 
 @Serializable

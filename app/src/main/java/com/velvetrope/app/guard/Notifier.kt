@@ -14,7 +14,6 @@ import com.velvetrope.app.R
 import com.velvetrope.app.data.Duty
 import com.velvetrope.app.data.clockFormatter
 import com.velvetrope.app.gate.GateActivity
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
@@ -26,6 +25,7 @@ object Notifier {
     private const val GUARD_CHANNEL = "guard"
     private const val ALERTS_CHANNEL = "alerts"
     const val GUARD_ID = 7
+    private const val UNSTAFFED_ID = 8
 
     private const val BRASS = 0xFFE9B872.toInt()
 
@@ -39,13 +39,12 @@ object Notifier {
         )
         manager.createNotificationChannel(
             NotificationChannel(ALERTS_CHANNEL, context.getString(R.string.alerts_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Time's up, back doors and broken promises."
+                description = "Time's up and broken promises."
             },
         )
     }
 
     fun guard(context: Context, state: DoorState): Notification {
-        val mode = if (state.doorMode == DoorMode.MAIN) "Main door" else "Bank-safe door"
         val now = LocalDateTime.now()
         val duty = Duty.of(state.schedule, now)
         val title = if (duty.onDuty) "${state.persona.displayName} is on the door" else "${state.persona.displayName} is off duty"
@@ -53,7 +52,7 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_stat_door)
             .setColor(BRASS)
             .setContentTitle(title)
-            .setContentText("${duty.headline(now, context.clockFormatter())} · $mode · ${state.guestList.size} apps")
+            .setContentText("${duty.headline(now, context.clockFormatter())} · ${state.guestList.size} apps · ${state.tier.label}")
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .setSilent(true)
@@ -71,7 +70,6 @@ object Notifier {
             Situation.BACK_DOOR -> "Snuck into $appLabel? −5 trust"
             Situation.BACK_DOOR_AGAIN -> "Still in $appLabel without a ticket. −5"
             Situation.PROMISE_BROKEN -> "Promise broken on $appLabel. −8 trust"
-            Situation.SHIFT_START -> "Shift started · $appLabel closes in 5 min"
             else -> appLabel
         }
         val tap = if (situation == Situation.PROMISE_BROKEN) openApp(context) else openDoor(context, app)
@@ -87,6 +85,20 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
         post(context, app.hashCode(), notification)
+    }
+
+    /** The bouncer can't step in front of apps: "Display over other apps" is off. Tapping opens the app. */
+    fun unstaffed(context: Context, state: DoorState) {
+        val notification = NotificationCompat.Builder(context, ALERTS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_door)
+            .setColor(BRASS)
+            .setContentTitle("The door is unstaffed")
+            .setContentText("${state.persona.displayName} needs “Display over other apps” to step in. Tap to fix.")
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        post(context, UNSTAFFED_ID, notification)
     }
 
     fun clear(context: Context, app: String) {

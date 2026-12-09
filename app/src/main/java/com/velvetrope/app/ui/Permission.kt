@@ -3,7 +3,6 @@ package com.velvetrope.app.ui
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.velvetrope.app.guard.Permissions
-import com.velvetrope.core.DoorMode
 
 enum class PermissionKind { USAGE, OVERLAY, NOTIFICATIONS, BATTERY }
 
@@ -14,8 +13,8 @@ data class PermissionStatus(
     val notifications: Boolean = false,
     val battery: Boolean = false,
 ) {
-    /** Can the bouncer actually do its job in [mode]? */
-    fun doorReady(mode: DoorMode): Boolean = usage && (mode == DoorMode.BANK_SAFE || overlay)
+    /** Can the bouncer actually do its job? It needs to see apps open and to step in front of them. */
+    val doorReady: Boolean get() = usage && overlay
 
     companion object {
         fun check(context: Context) = PermissionStatus(

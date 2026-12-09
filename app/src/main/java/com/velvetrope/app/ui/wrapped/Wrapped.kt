@@ -68,7 +68,8 @@ fun WrappedScreen(
     appLabel: (String) -> String,
     appIcon: (String) -> ImageBitmap?,
     onBack: () -> Unit,
-    onShare: (ImageBitmap) -> Unit,
+    /** Gets the poster snapshot, or null if it couldn't be taken. */
+    onShare: (ImageBitmap?) -> Unit,
 ) {
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
@@ -93,7 +94,7 @@ fun WrappedScreen(
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
                 "Share to your story",
-                onClick = { scope.launch { runCatching { layer.toImageBitmap() }.getOrNull()?.let(onShare) } },
+                onClick = { scope.launch { onShare(runCatching { layer.toImageBitmap() }.getOrNull()) } },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))

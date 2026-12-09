@@ -35,7 +35,6 @@ import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
-import com.velvetrope.core.DoorMode
 
 /** Screen header with a back arrow. */
 @Composable
@@ -74,64 +73,6 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     )
 }
 
-/** One of the two ways the door can work. */
-@Composable
-fun DoorModeCard(
-    mode: DoorMode,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(22.dp)
-    val (title, badge, body) = when (mode) {
-        DoorMode.MAIN -> Triple(
-            "Main door",
-            "RECOMMENDED",
-            "The bouncer steps in the moment a guarded app opens. Uses “Display over other apps”.",
-        )
-        DoorMode.BANK_SAFE -> Triple(
-            "Bank-safe door",
-            "FOR BANKING APPS",
-            "No overlay, so banking apps that block overlays keep working. Open guarded apps from their door icons; sneaking in costs trust.",
-        )
-    }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                if (selected) Brush.linearGradient(listOf(Velvet.VelvetDeep.copy(alpha = 0.9f), Velvet.Surface2))
-                else Brush.linearGradient(listOf(Velvet.Surface2, Velvet.Surface)),
-            )
-            .border(if (selected) 2.dp else 1.dp, if (selected) Velvet.Brass else Velvet.Outline, shape)
-            .clickable(onClick = onClick)
-            .padding(18.dp),
-    ) {
-        RadioDot(selected, Modifier.padding(top = 3.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Velvet.Text, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (mode == DoorMode.MAIN) Velvet.Night else Velvet.NeonCyan,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .then(
-                            if (mode == DoorMode.MAIN) Modifier.background(Velvet.Brass)
-                            else Modifier.border(1.dp, Velvet.NeonCyan, RoundedCornerShape(6.dp)),
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(body, style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
-        }
-    }
-}
-
 @Composable
 fun RadioDot(selected: Boolean, modifier: Modifier = Modifier) {
     Box(
@@ -161,7 +102,7 @@ fun CheckBox(checked: Boolean, modifier: Modifier = Modifier) {
 
 /** What the door needs, with a button next to each missing piece. */
 @Composable
-fun PermissionChecklist(perms: PermissionStatus, mode: DoorMode, onGrant: (PermissionKind) -> Unit, modifier: Modifier = Modifier) {
+fun PermissionChecklist(perms: PermissionStatus, onGrant: (PermissionKind) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PermissionRow(
             ok = perms.usage,
@@ -170,27 +111,17 @@ fun PermissionChecklist(perms: PermissionStatus, mode: DoorMode, onGrant: (Permi
             action = "Allow",
             onClick = { onGrant(PermissionKind.USAGE) },
         )
-        if (mode == DoorMode.MAIN) {
-            PermissionRow(
-                ok = perms.overlay,
-                title = "Display over other apps",
-                body = "Lets the bouncer step in front of the app. Required for the main door.",
-                action = "Allow",
-                onClick = { onGrant(PermissionKind.OVERLAY) },
-            )
-        } else {
-            PermissionRow(
-                ok = !perms.overlay,
-                title = "Display over other apps: off",
-                body = if (perms.overlay) "Turn this OFF. Some banking apps refuse to open while any app has it." else "Off, as it should be. Banking apps stay happy.",
-                action = "Turn off",
-                onClick = { onGrant(PermissionKind.OVERLAY) },
-            )
-        }
+        PermissionRow(
+            ok = perms.overlay,
+            title = "Display over other apps",
+            body = "Lets the bouncer step in front of the app the moment it opens. Required.",
+            action = "Allow",
+            onClick = { onGrant(PermissionKind.OVERLAY) },
+        )
         PermissionRow(
             ok = perms.notifications,
             title = "Notifications",
-            body = "For “time's up” and “caught you sneaking in”.",
+            body = "For “time's up” when you're over your minutes.",
             action = "Allow",
             onClick = { onGrant(PermissionKind.NOTIFICATIONS) },
         )

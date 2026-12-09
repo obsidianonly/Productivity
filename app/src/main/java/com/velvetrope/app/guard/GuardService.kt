@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import com.velvetrope.app.data.DoorRepository
 import com.velvetrope.app.gate.GateActivity
 import com.velvetrope.app.velvet
-import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExpiryOutcome
 import com.velvetrope.core.Situation
@@ -42,6 +41,9 @@ class GuardService : Service() {
 
     /** Whether the bouncer was on duty at the last tick (null before the first one). */
     private var wasOnDuty: Boolean? = null
+
+    /** When we last said the door can't be staffed, so the nudge doesn't repeat every second. */
+    private var lastUnstaffedAt = 0L
 
     /** When the screen last went dark. Passes that run out while it's dark were kept, not broken. */
     @Volatile
@@ -77,7 +79,7 @@ class GuardService : Service() {
         // Keep the ongoing notification in step with the persona, mode and tier.
         scope.launch {
             repo.state
-                .distinctUntilChangedBy { Triple(it.persona, it.doorMode, it.tier) to (it.guestList.size to it.schedule) }
+                .distinctUntilChangedBy { Triple(it.persona, it.tier, it.guestList.size) to it.schedule }
                 .collect { goForeground(it) }
         }
         if (getSystemService(PowerManager::class.java)?.isInteractive != false) startLoop()
@@ -127,7 +129,6 @@ class GuardService : Service() {
         val state = repo.value
         if (!state.onboarded) return
         val onDuty = state.schedule.isOnDuty(LocalDateTime.now())
-        val shiftStarted = wasOnDuty == false && onDuty
         if (wasOnDuty != null && wasOnDuty != onDuty) goForeground(state)
         wasOnDuty = onDuty
         if (!Permissions.hasUsageAccess(this)) return
@@ -136,8 +137,8 @@ class GuardService : Service() {
 
         // 1. Passes that ran out, and people who stayed after "time's up".
         for ((app, pass) in state.passes) {
-            // Off duty, a back-door window just closes quietly: no penalties off the clock.
-            val inside = fg == app && (onDuty || !pass.backDoor)
+            // Old back-door windows (from the retired bank-safe door) just close quietly.
+            val inside = fg == app && !pass.backDoor
             if (pass.timesUpShown) {
                 if (!inside && fg != packageName) {
                     repo.edit { engine.leaveAfterTimesUp(it, app, now) }
@@ -168,15 +169,12 @@ class GuardService : Service() {
         val latest = repo.value
         if (!onDuty) return
         if (fg in latest.guestList && !engine.hasValidPass(latest, fg, now) && latest.passes[fg]?.timesUpShown != true) {
-            if (canUseMainDoor(latest)) {
+            if (canShowGate()) {
                 showGate(fg, timesUp = false, now = now)
-            } else if (shiftStarted) {
-                // The shift began while they were already inside: a few minutes to finish up, no penalty.
-                repo.edit { engine.quietWindow(it, fg, now) }
-                Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.SHIFT_START)
-            } else {
-                repo.edit { engine.backDoor(it, fg, now) }
-                Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.BACK_DOOR)
+            } else if (now - lastUnstaffedAt > UNSTAFFED_NOTICE_EVERY) {
+                // Without "Display over other apps" the bouncer can't step in: no penalty, just a nudge.
+                lastUnstaffedAt = now
+                Notifier.unstaffed(this, repo.value)
             }
         }
     }
@@ -204,14 +202,14 @@ class GuardService : Service() {
 
     private fun timesUp(app: String, minutes: Int) {
         val state = repo.value
-        if (canUseMainDoor(state)) {
+        if (canShowGate()) {
             showGate(app, timesUp = true, now = System.currentTimeMillis(), force = true)
         } else {
             Notifier.alert(this, state, app, velvet.catalog.label(app), Situation.TIMES_UP, minutes)
         }
     }
 
-    private fun canUseMainDoor(state: DoorState) = state.doorMode == DoorMode.MAIN && Permissions.canOverlay(this)
+    private fun canShowGate() = Permissions.canOverlay(this)
 
     private fun showGate(app: String, timesUp: Boolean, now: Long, force: Boolean = false) {
         if (!force && GateActivity.showing) return
@@ -224,6 +222,7 @@ class GuardService : Service() {
     companion object {
         private const val TICK_MILLIS = 700L
         private const val GATE_THROTTLE = 2_500L
+        private const val UNSTAFFED_NOTICE_EVERY = 30 * 60_000L
 
         fun start(context: Context) {
             if (!context.velvet.door.value.onboarded) return
