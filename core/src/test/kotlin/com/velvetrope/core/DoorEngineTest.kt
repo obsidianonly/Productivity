@@ -112,6 +112,29 @@ class DoorEngineTest {
         assertEquals(57, s.trust)
     }
 
+    @Test fun shiftStartGivesAQuietWindowWithoutPenalty() {
+        val s = engine.quietWindow(start, tiktok, at(8, 21))
+        assertEquals(60, s.trust)
+        assertTrue(s.events.isEmpty())
+        assertTrue(engine.hasValidPass(s, tiktok, at(8, 21, 4)))
+        // Still inside when it runs out: now it's a normal back-door entry.
+        val outcome = engine.onExpiry(s, tiktok, stillInside = true, now = at(8, 21, 5))
+        assertEquals(ExpiryOutcome.Kind.BACK_DOOR_AGAIN, outcome.kind)
+        assertEquals(55, outcome.state.trust)
+        assertFalse(outcome.state.events.last().again)
+        // Left in time: nothing happens.
+        val left = engine.onExpiry(s, tiktok, stillInside = false, now = at(8, 21, 5))
+        assertEquals(ExpiryOutcome.Kind.QUIET, left.kind)
+        assertTrue(left.state.passes.isEmpty())
+    }
+
+    @Test fun stayingAfterABackDoorIsMarkedAsAgain() {
+        val s = engine.backDoor(start, tiktok, at(8, 21))
+        assertFalse(s.events.last().again)
+        val outcome = engine.onExpiry(s, tiktok, stillInside = true, now = at(8, 21, 5))
+        assertTrue(outcome.state.events.last().again)
+    }
+
     @Test fun backDoorCostsTrustAndGivesAQuietWindow() {
         var s = engine.backDoor(start, tiktok, at(8, 21))
         assertEquals(55, s.trust)

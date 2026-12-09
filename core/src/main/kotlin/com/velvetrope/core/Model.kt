@@ -55,6 +55,8 @@ data class DoorEvent(
     val requested: Int? = null,
     val pushed: Boolean = false,
     val trustDelta: Int = 0,
+    /** BACK_DOOR only: still inside after the last back-door window, not a new sneak. */
+    val again: Boolean = false,
 )
 
 /** Permission to be inside one guarded app until [expiresAt]. */
@@ -70,6 +72,8 @@ data class Pass(
     val timesUpShown: Boolean = false,
     /** Not a real pass: a quiet window after a back-door entry so the user isn't penalised every second. */
     val backDoor: Boolean = false,
+    /** A back-door window given when a shift started with the user already inside: no penalty for it. */
+    val quiet: Boolean = false,
 )
 
 @Serializable
