@@ -16,10 +16,16 @@ data class Duty(val onDuty: Boolean, val alwaysOn: Boolean, val change: LocalDat
     /** "On duty 24/7", "On duty · until 23:00", "Off duty · back at 21:00", "Off duty · back Mon 09:00". */
     fun headline(now: LocalDateTime, clock: (LocalTime) -> String = { clock24(it) }): String = when {
         alwaysOn -> "On duty 24/7"
-        onDuty && change == null -> "On duty all week"
-        onDuty -> "On duty · until ${moment(change!!, now, clock, at = false)}"
-        change == null -> "Off duty · no shifts set"
-        else -> "Off duty · back ${moment(change, now, clock, at = true)}"
+        else -> (if (onDuty) "On duty · " else "Off duty · ") + detail(now, clock).replaceFirstChar { it.lowercase() }
+    }
+
+    /** The part after "on duty": "Until 23:00", "Back at 21:00", "Around the clock". */
+    fun detail(now: LocalDateTime, clock: (LocalTime) -> String = { clock24(it) }): String = when {
+        alwaysOn -> "Around the clock, every day"
+        onDuty && change == null -> "All week"
+        onDuty -> "Until ${moment(change!!, now, clock, at = false)}"
+        change == null -> "No shifts set"
+        else -> "Back ${moment(change, now, clock, at = true)}"
     }
 
     companion object {

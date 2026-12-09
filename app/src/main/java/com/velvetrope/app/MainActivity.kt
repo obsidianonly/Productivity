@@ -193,7 +193,7 @@ private fun VelvetRoot(app: VelvetApp) {
                     appIcon = catalog::icon,
                     formatTime = { timeFormat.format(Date(it)) },
                     duty = duty,
-                    dutyText = dutyText,
+                    dutyDetail = remember(duty, localNow) { duty.detail(localNow, clock) },
                     onWrapped = { now = System.currentTimeMillis(); screen = Screen.WRAPPED },
                     onGuests = { screen = Screen.GUESTS },
                     onSettings = { screen = Screen.SETTINGS },

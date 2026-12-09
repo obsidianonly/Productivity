@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -131,7 +132,7 @@ fun WrapPoster(
                 Text(dateRange.uppercase(), style = MaterialTheme.typography.labelSmall, color = Velvet.TextDim, letterSpacing = 1.sp)
             }
             Spacer(Modifier.height(4.dp))
-            NeonSign("EXCUSE WRAPPED", fontSize = 38.sp, flicker = false, modifier = Modifier.fillMaxWidth())
+            NeonSign("EXCUSE WRAPPED", fontSize = 34.sp, flicker = false, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.weight(0.5f))
 
             Knocks(wrap)
@@ -198,8 +199,8 @@ private fun Knocks(wrap: WeeklyWrap) {
         Text(
             "${wrap.knocks}",
             fontFamily = Anton,
-            fontSize = 84.sp,
-            lineHeight = 84.sp,
+            fontSize = 72.sp,
+            lineHeight = 72.sp,
             color = Velvet.Text,
             style = MaterialTheme.typography.displayLarge.copy(
                 shadow = androidx.compose.ui.graphics.Shadow(Velvet.NeonPink, Offset.Zero, 28f),
@@ -234,14 +235,14 @@ private fun DoorLog(doors: List<DoorTally>, appLabel: (String) -> String, appIco
             Spacer(Modifier.width(8.dp))
             Text("KNOCKS", style = MaterialTheme.typography.labelSmall, color = Velvet.TextFaint, letterSpacing = 2.sp)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         if (doors.isEmpty()) {
             Text("Nobody came to the door this week. Legendary.", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim)
             return
         }
         val top = doors.first().knocks.coerceAtLeast(1)
         doors.forEachIndexed { i, door ->
-            if (i > 0) Spacer(Modifier.height(9.dp))
+            if (i > 0) Spacer(Modifier.height(8.dp))
             DoorRow(i + 1, door, appLabel(door.app), appIcon(door.app), door.knocks.toFloat() / top)
         }
     }
@@ -259,10 +260,10 @@ private fun DoorRow(rank: Int, door: DoorTally, label: String, icon: ImageBitmap
             modifier = Modifier.width(18.dp),
         )
         Spacer(Modifier.width(8.dp))
-        AppIcon(icon, label, 34.dp)
+        AppIcon(icon, label, 30.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     label,
                     style = MaterialTheme.typography.bodyMedium,
@@ -270,14 +271,22 @@ private fun DoorRow(rank: Int, door: DoorTally, label: String, icon: ImageBitmap
                     color = Velvet.Text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.widthIn(max = 110.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    split(door),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    color = Velvet.TextDim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(bottom = 2.dp),
                 )
                 Text("${door.knocks}", fontFamily = Anton, fontSize = 20.sp, lineHeight = 22.sp, color = if (rank == 1) Velvet.NeonPink else Velvet.Text)
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             NeonBar(share, rank == 1)
-            Spacer(Modifier.height(3.dp))
-            Text(split(door), fontSize = 10.sp, lineHeight = 12.sp, color = Velvet.TextDim, maxLines = 1)
         }
     }
 }
@@ -297,12 +306,12 @@ private fun NeonBar(share: Float, leader: Boolean) {
 /** "4 let in · 2 walked away · 1 snuck in", each number in its colour. */
 private fun split(door: DoorTally) = buildAnnotatedString {
     val parts = listOfNotNull(
-        if (door.entered > 0) Triple(door.entered, "let in", Velvet.NeonPink) else null,
-        if (door.walkedAway > 0) Triple(door.walkedAway, "walked away", Velvet.Mint) else null,
-        if (door.backDoors > 0) Triple(door.backDoors, "snuck in", Velvet.Danger) else null,
+        if (door.entered > 0) Triple(door.entered, "in", Velvet.NeonPink) else null,
+        if (door.walkedAway > 0) Triple(door.walkedAway, "walked", Velvet.Mint) else null,
+        if (door.backDoors > 0) Triple(door.backDoors, "snuck", Velvet.Danger) else null,
     )
     parts.forEachIndexed { i, (n, what, color) ->
-        if (i > 0) append("  ·  ")
+        if (i > 0) append(" · ")
         withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) { append("$n") }
         append(" $what")
     }

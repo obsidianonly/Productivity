@@ -260,46 +260,48 @@ private fun WriteAhead(nextToGo: SavedExcuse?, onWrite: (String) -> Unit) {
             text = ""
         }
     }
-    Text("WRITE ONE IN ADVANCE", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass)
-    Spacer(Modifier.height(8.dp))
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Velvet.Surface2)
-            .border(1.dp, Velvet.Brass.copy(alpha = 0.6f), shape)
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (text.isEmpty()) Text("e.g. Checking the group chat", style = MaterialTheme.typography.bodyLarge, color = Velvet.TextFaint)
-            BasicTextField(
-                value = text,
-                onValueChange = { if (it.length <= 40) text = it },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Velvet.Text),
-                cursorBrush = SolidColor(Velvet.Brass),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth(),
+    Column {
+        Text("WRITE ONE IN ADVANCE", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Velvet.Surface2)
+                .border(1.dp, Velvet.Brass.copy(alpha = 0.6f), shape)
+                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) Text("e.g. Checking the group chat", style = MaterialTheme.typography.bodyLarge, color = Velvet.TextFaint)
+                BasicTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= 40) text = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Velvet.Text),
+                    cursorBrush = SolidColor(Velvet.Brass),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Text(
+                "ADD",
+                fontFamily = Anton,
+                fontSize = 15.sp,
+                letterSpacing = 1.sp,
+                color = if (text.isBlank()) Velvet.TextFaint else Velvet.Night,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (text.isBlank()) Velvet.Outline else Velvet.Brass)
+                    .clickable(enabled = text.isNotBlank()) { submit() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
-        Text(
-            "ADD",
-            fontFamily = Anton,
-            fontSize = 15.sp,
-            letterSpacing = 1.sp,
-            color = if (text.isBlank()) Velvet.TextFaint else Velvet.Night,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (text.isBlank()) Velvet.Outline else Velvet.Brass)
-                .clickable(enabled = text.isNotBlank()) { submit() }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-    }
-    if (nextToGo != null) {
-        Spacer(Modifier.height(6.dp))
-        Text("The book is full: adding one tears out “${nextToGo.label}”.", style = MaterialTheme.typography.bodySmall, color = Velvet.Amber)
+        if (nextToGo != null) {
+            Spacer(Modifier.height(6.dp))
+            Text("The book is full: adding one tears out “${nextToGo.label}”.", style = MaterialTheme.typography.bodySmall, color = Velvet.Amber)
+        }
     }
 }
 

@@ -207,7 +207,7 @@ class ScreenshotTest {
             appIcon = { null },
             formatTime = ::fmt,
             duty = duty,
-            dutyText = duty.headline(localNow, clock),
+            dutyDetail = duty.detail(localNow, clock),
             onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
             animate = false,
         )
@@ -224,7 +224,7 @@ class ScreenshotTest {
             appIcon = { null },
             formatTime = ::fmt,
             duty = Duty.of(Schedule(), localNow),
-            dutyText = "On duty 24/7",
+            dutyDetail = Duty.of(Schedule(), localNow).detail(localNow),
             onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
             animate = false,
         )
@@ -255,6 +255,25 @@ class ScreenshotTest {
             clock = clock,
             onChange = {}, onBack = {},
         )
+    }
+
+    /** The whole scrolling page, to check the shift cards and presets below the fold. */
+    @Test fun door_hours_full() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 5200))
+        shot("door_hours_full") {
+            DoorHoursScreen(
+                schedule = Schedule(alwaysOn = false, shifts = listOf(ShiftPresets.EVENINGS, Shift(setOf(5), 21 * 60, 60), ShiftPresets.WEEKENDS)),
+                persona = Persona.BIG_MO,
+                now = localNow,
+                is24h = true,
+                clock = { Duty.clock24(it) },
+                onChange = {}, onBack = {},
+            )
+        }
+    }
+
+    @Test fun excuse_book_empty() = shot("excuse_book_empty") {
+        ExcuseBookScreen(book = emptyList(), persona = Persona.AMBROSE, now = now, onForget = {}, onRestore = {}, onWrite = {}, onBack = {}, zone = zone)
     }
 
     @Test fun door_hours_always() = shot("door_hours_always") {

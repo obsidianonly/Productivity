@@ -86,7 +86,7 @@ fun HomeScreen(
     appIcon: (String) -> ImageBitmap?,
     formatTime: (Long) -> String,
     duty: Duty,
-    dutyText: String,
+    dutyDetail: String,
     onWrapped: () -> Unit,
     onGuests: () -> Unit,
     onSettings: () -> Unit,
@@ -135,7 +135,7 @@ fun HomeScreen(
             if (!perms.doorReady(state.doorMode)) {
                 item { UnstaffedCard(perms, state.doorMode, onFix) }
             }
-            item { DutyCard(duty, dutyText, state.persona.displayName, onHours) }
+            item { DutyCard(duty, dutyDetail, state.persona.displayName, onHours) }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST") }
             item { Tonight(today) }
             item { GuestListCard(state, appLabel, appIcon, onGuests) }
