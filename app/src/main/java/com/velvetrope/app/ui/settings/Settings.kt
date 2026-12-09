@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,10 @@ import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Persona
+import com.velvetrope.core.Tier
+import com.velvetrope.core.Trust
+import com.velvetrope.core.TrustEvent
+import com.velvetrope.core.ordinal
 
 @Composable
 fun SettingsScreen(
@@ -121,15 +126,24 @@ fun SettingsScreen(
                 )
             }
             SectionCard(title = "House rules") {
-                Rule("+4", "Walk away from the door (first 5 a day)", Velvet.Mint)
-                Rule("+3", "Leave before your time runs out", Velvet.Mint)
-                Rule("+1", "Leave within a minute of “time's up”", Velvet.Mint)
-                Rule("−2", "Push for more minutes than offered", Velvet.Amber)
-                Rule("−3", "Beg for two more minutes", Velvet.Amber)
-                Rule("−8", "Break your promise", Velvet.Danger)
+                Rule(TrustEvent.WALKED_AWAY, "Walk away from the door", Velvet.Mint)
+                Rule(TrustEvent.PROMISE_KEPT, "Leave before your time runs out", Velvet.Mint)
+                Rule(TrustEvent.LEFT_IN_GRACE, "Leave within a minute of “time's up”", Velvet.TextDim)
+                Rule(TrustEvent.BUSY_DAY, "Go in a ${ordinal(Trust.FREE_VISITS_PER_DAY + 1)} time (or more) in one day", Velvet.Amber)
+                Rule(TrustEvent.PUSHED, "Push for more minutes than offered", Velvet.Amber)
+                Rule(TrustEvent.EXTENDED, "Beg for two more minutes", Velvet.Amber)
+                Rule(TrustEvent.PROMISE_BROKEN, "Break your promise", Velvet.Danger)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Every visit today makes the line longer: 0, 5, 15, 30, 45, then 60 seconds. VIPs skip a step; Thin Ice adds one.",
+                    "Good moves earn ${Trust.DAILY_GAIN_CAP} points a day at most. Losses have no limit. " +
+                        "VIP starts at ${Tier.VIP.minScore}, Legend at ${Tier.LEGEND.minScore}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Velvet.TextDim,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Every visit today makes the line longer: 0, 5, 15, 30, 45, then 60 seconds. " +
+                        "VIPs skip a step, Legends skip two; Thin Ice and Blacklisted add one.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Velvet.TextFaint,
                 )
@@ -153,9 +167,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Rule(delta: String, text: String, color: Color) {
+private fun Rule(event: TrustEvent, text: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(delta, fontFamily = Anton, fontSize = 17.sp, color = color, modifier = Modifier.padding(end = 12.dp))
+        Text(Trust.signed(event.delta), fontFamily = Anton, fontSize = 17.sp, color = color, modifier = Modifier.width(44.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text)
     }
 }

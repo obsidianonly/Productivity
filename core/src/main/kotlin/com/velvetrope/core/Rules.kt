@@ -7,7 +7,8 @@ object StickyDoor {
     fun waitSeconds(entriesToday: Int, tier: Tier, pushed: Boolean = false): Int {
         var step = entriesToday
         step += when (tier) {
-            Tier.VIP, Tier.LEGEND -> -1
+            Tier.LEGEND -> -2
+            Tier.VIP -> -1
             Tier.THIN_ICE, Tier.BLACKLISTED -> 1
             Tier.REGULAR -> 0
         }

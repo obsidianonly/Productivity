@@ -2,18 +2,48 @@ package com.velvetrope.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrustTest {
     @Test fun startsAtSixty() = assertEquals(60, Trust.START)
 
     @Test fun appliesDeltas() {
-        assertEquals(64, Trust.apply(60, TrustEvent.WALKED_AWAY))
-        assertEquals(63, Trust.apply(60, TrustEvent.PROMISE_KEPT))
-        assertEquals(61, Trust.apply(60, TrustEvent.LEFT_IN_GRACE))
-        assertEquals(58, Trust.apply(60, TrustEvent.PUSHED))
-        assertEquals(57, Trust.apply(60, TrustEvent.EXTENDED))
-        assertEquals(55, Trust.apply(60, TrustEvent.BACK_DOOR))
-        assertEquals(52, Trust.apply(60, TrustEvent.PROMISE_BROKEN))
+        assertEquals(63, Trust.apply(60, TrustEvent.WALKED_AWAY))
+        assertEquals(61, Trust.apply(60, TrustEvent.PROMISE_KEPT))
+        assertEquals(60, Trust.apply(60, TrustEvent.LEFT_IN_GRACE))
+        assertEquals(58, Trust.apply(60, TrustEvent.BUSY_DAY))
+        assertEquals(57, Trust.apply(60, TrustEvent.PUSHED))
+        assertEquals(56, Trust.apply(60, TrustEvent.EXTENDED))
+        assertEquals(54, Trust.apply(60, TrustEvent.BACK_DOOR))
+        assertEquals(50, Trust.apply(60, TrustEvent.PROMISE_BROKEN))
+    }
+
+    @Test fun signedPointsUseARealMinus() {
+        assertEquals("+3", Trust.signed(3))
+        assertEquals("−10", Trust.signed(-10))
+        assertEquals("0", Trust.signed(0))
+    }
+
+    @Test fun atRiskWithinFivePointsOfTheTierBelow() {
+        assertTrue(Trust.atRisk(70))
+        assertTrue(Trust.atRisk(74))
+        assertFalse(Trust.atRisk(75))
+        assertTrue(Trust.atRisk(90))
+        assertFalse(Trust.atRisk(95))
+        assertTrue(Trust.atRisk(44))
+        assertFalse(Trust.atRisk(60))
+        assertTrue(Trust.atRisk(20))
+        // Nothing below Blacklisted to fall to.
+        assertFalse(Trust.atRisk(0))
+        assertFalse(Trust.atRisk(19))
+    }
+
+    @Test fun pointsBeforeTheDrop() {
+        assertEquals(3, Trust.pointsToDrop(72))
+        assertEquals(1, Trust.pointsToDrop(70))
+        assertNull(Trust.pointsToDrop(10))
     }
 
     @Test fun clampsToRange() {
@@ -47,10 +77,16 @@ class StickyDoorTest {
         assertEquals(listOf(0, 5, 15, 30, 45, 60, 60, 60), waits)
     }
 
-    @Test fun vipAndLegendGetOneStepLower() {
+    @Test fun vipGetsOneStepLower() {
         assertEquals(0, StickyDoor.waitSeconds(0, Tier.VIP))
         assertEquals(0, StickyDoor.waitSeconds(1, Tier.VIP))
-        assertEquals(5, StickyDoor.waitSeconds(2, Tier.LEGEND))
+        assertEquals(5, StickyDoor.waitSeconds(2, Tier.VIP))
+    }
+
+    @Test fun legendGetsTwoStepsLower() {
+        assertEquals(0, StickyDoor.waitSeconds(2, Tier.LEGEND))
+        assertEquals(5, StickyDoor.waitSeconds(3, Tier.LEGEND))
+        assertEquals(60, StickyDoor.waitSeconds(9, Tier.LEGEND))
     }
 
     @Test fun thinIceAndBlacklistedGetOneStepHigher() {

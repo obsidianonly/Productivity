@@ -59,6 +59,8 @@ import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.SavedExcuse
+import com.velvetrope.core.TierChange
+import com.velvetrope.core.Trust
 import com.velvetrope.core.WeeklyWrap
 
 @Immutable
@@ -95,6 +97,35 @@ fun HomeScreen(
     onHours: () -> Unit,
     onBook: () -> Unit,
     animate: Boolean = true,
+    ceremony: TierChange? = null,
+    ceremonyLine: String = "",
+    onCeremonyDone: () -> Unit = {},
+) {
+    Box(Modifier.fillMaxSize()) {
+        HomeList(state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail, onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate)
+        if (ceremony != null) TierCeremony(ceremony, state.persona, ceremonyLine, animate, onCeremonyDone)
+    }
+}
+
+@Composable
+private fun HomeList(
+    state: DoorState,
+    perms: PermissionStatus,
+    greeting: String,
+    today: TodayStats,
+    wrap: WeeklyWrap,
+    appLabel: (String) -> String,
+    appIcon: (String) -> ImageBitmap?,
+    formatTime: (Long) -> String,
+    duty: Duty,
+    dutyDetail: String,
+    onWrapped: () -> Unit,
+    onGuests: () -> Unit,
+    onSettings: () -> Unit,
+    onFix: (PermissionKind) -> Unit,
+    onHours: () -> Unit,
+    onBook: () -> Unit,
+    animate: Boolean,
 ) {
     SpotlightBackdrop(curtains = false) {
         LazyColumn(
@@ -137,7 +168,7 @@ fun HomeScreen(
                 item { UnstaffedCard(perms, onFix) }
             }
             item { DutyCard(duty, dutyDetail, state.persona.displayName, onHours) }
-            item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST") }
+            item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST", animate = animate) }
             item { Tonight(today) }
             item { GuestListCard(state, appLabel, appIcon, onGuests) }
             item { WrappedTeaser(wrap, onWrapped) }
@@ -326,7 +357,7 @@ private fun LogRow(event: DoorEvent, label: String, time: String) {
         }
         if (event.trustDelta != 0) {
             Text(
-                (if (event.trustDelta > 0) "+" else "−") + kotlin.math.abs(event.trustDelta),
+                Trust.signed(event.trustDelta),
                 fontFamily = Anton,
                 fontSize = 18.sp,
                 color = if (event.trustDelta > 0) Velvet.Mint else Velvet.Danger,
@@ -336,7 +367,10 @@ private fun LogRow(event: DoorEvent, label: String, time: String) {
 }
 
 private fun describe(e: DoorEvent, app: String): Pair<String, Color> = when (e.type) {
-    EventType.ENTERED -> "Let into $app for ${e.minutes ?: 0} min" + (if (e.pushed) " (pushed)" else "") to Velvet.NeonPink
+    EventType.ENTERED -> {
+        val notes = listOfNotNull("pushed".takeIf { e.pushed }, "one visit too many".takeIf { e.busy })
+        "Let into $app for ${e.minutes ?: 0} min" + (if (notes.isEmpty()) "" else notes.joinToString(", ", " (", ")")) to Velvet.NeonPink
+    }
     EventType.WALKED_AWAY -> "Walked away from $app" to Velvet.Mint
     EventType.PROMISE_KEPT -> "Left $app on time" to Velvet.Mint
     EventType.LEFT_IN_GRACE -> "Left $app when asked" to Velvet.Mint

@@ -25,7 +25,7 @@ data class ExpiryOutcome(val kind: Kind, val state: DoorState) {
  * Times are epoch milliseconds; "today" is the local date in [zone].
  */
 class DoorEngine(
-    private val zone: ZoneId,
+    val zone: ZoneId,
     private val graceMillis: Long = 60_000,
     private val backDoorWindowMillis: Long = 5 * 60_000,
 ) {
@@ -43,6 +43,18 @@ class DoorEngine(
 
     fun eventsToday(state: DoorState, now: Long): List<DoorEvent> = state.events.filter { sameDay(it.at, now) }
 
+    /** Trust earned today so far (losses don't count against it). */
+    fun gainedToday(state: DoorState, now: Long): Int =
+        state.events.filter { it.trustDelta > 0 && sameDay(it.at, now) }.sumOf { it.trustDelta }
+
+    fun gainLeftToday(state: DoorState, now: Long): Int = (Trust.DAILY_GAIN_CAP - gainedToday(state, now)).coerceAtLeast(0)
+
+    /** What walking away would earn right now. */
+    fun walkAwayReward(state: DoorState, now: Long): Int = minOf(TrustEvent.WALKED_AWAY.delta, gainLeftToday(state, now))
+
+    /** Going in now would be one visit too many today. */
+    fun nextVisitIsBusy(state: DoorState, now: Long): Boolean = entriesToday(state, now) >= Trust.FREE_VISITS_PER_DAY
+
     fun enter(
         state: DoorState,
         app: String,
@@ -53,21 +65,20 @@ class DoorEngine(
         now: Long,
     ): DoorState {
         val pass = Pass(app, now, now + granted * MINUTE, granted, excuse.key)
+        val busy = nextVisitIsBusy(state, now)
         val event = DoorEvent(
             at = now, type = EventType.ENTERED, app = app,
             excuseKey = excuse.key, excuseLabel = excuse.label,
             minutes = granted, requested = requested, pushed = pushed,
-            trustDelta = if (pushed) TrustEvent.PUSHED.delta else 0,
+            trustDelta = (if (pushed) TrustEvent.PUSHED.delta else 0) + (if (busy) TrustEvent.BUSY_DAY.delta else 0),
+            busy = busy,
         )
         return record(state.copy(passes = state.passes + (app to pass)), event, now)
     }
 
-    /** Walking away earns trust, but only the first [WALK_AWAY_REWARDS_PER_DAY] times a day, so it can't be farmed. */
-    fun walkAway(state: DoorState, app: String, excuse: Excuse?, now: Long): DoorState {
-        val rewarded = state.events.count { it.type == EventType.WALKED_AWAY && it.trustDelta > 0 && sameDay(it.at, now) }
-        val delta = if (rewarded < WALK_AWAY_REWARDS_PER_DAY) TrustEvent.WALKED_AWAY.delta else 0
-        return record(state, DoorEvent(now, EventType.WALKED_AWAY, app, excuse?.key, excuse?.label, trustDelta = delta), now)
-    }
+    /** Walking away earns trust, within the daily cap, so it can't be farmed. */
+    fun walkAway(state: DoorState, app: String, excuse: Excuse?, now: Long): DoorState =
+        record(state, DoorEvent(now, EventType.WALKED_AWAY, app, excuse?.key, excuse?.label, trustDelta = TrustEvent.WALKED_AWAY.delta), now)
 
     /** Call once when a pass reaches its expiry time. */
     fun onExpiry(state: DoorState, app: String, stillInside: Boolean, now: Long): ExpiryOutcome {
@@ -109,7 +120,7 @@ class DoorEngine(
         return record(state.copy(passes = state.passes + (app to renewed)), event, now)
     }
 
-    /** Opened a guarded app without going through the door (bank-safe mode). */
+    /** Opened a guarded app without going through the door. */
     fun backDoor(state: DoorState, app: String, now: Long, again: Boolean = false): DoorState {
         val window = Pass(app, now, now + backDoorWindowMillis, minutes = 0, backDoor = true)
         val event = DoorEvent(now, EventType.BACK_DOOR, app, trustDelta = TrustEvent.BACK_DOOR.delta, again = again)
@@ -120,14 +131,17 @@ class DoorEngine(
 
     fun localDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
-    private fun record(state: DoorState, event: DoorEvent, now: Long): DoorState = state.copy(
-        trust = Trust.clamp(state.trust + event.trustDelta),
-        events = state.events.filter { now - it.at <= RETENTION } + event,
-    )
+    /** Adds [event], trimming any gain to what's left of today's cap; the event keeps the delta actually applied. */
+    private fun record(state: DoorState, event: DoorEvent, now: Long): DoorState {
+        val applied = if (event.trustDelta > 0) event.copy(trustDelta = minOf(event.trustDelta, gainLeftToday(state, now))) else event
+        return state.copy(
+            trust = Trust.clamp(state.trust + applied.trustDelta),
+            events = state.events.filter { now - it.at <= RETENTION } + applied,
+        )
+    }
 
     companion object {
         const val MINUTE = 60_000L
         const val RETENTION = 35L * 24 * 60 * MINUTE
-        const val WALK_AWAY_REWARDS_PER_DAY = 5
     }
 }

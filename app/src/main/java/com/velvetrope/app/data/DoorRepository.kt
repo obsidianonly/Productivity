@@ -49,13 +49,15 @@ class DoorRepository(private val file: File, zone: ZoneId = ZoneId.systemDefault
     private fun load(): DoorState = upgrade(read(file) ?: read(backup) ?: DoorState())
 
     /**
-     * Brings older saved states up to date: the Excuse Book is filled from history once, and the
-     * retired bank-safe door becomes the main door.
+     * Brings older saved states up to date: the Excuse Book is filled from history once, the
+     * retired bank-safe door becomes the main door, and the card on file is the current tier.
      */
     private fun upgrade(state: DoorState): DoorState {
         var s = state
         if (!s.bookSeeded) s = s.copy(excuseBook = ExcuseBook.seed(s.events), bookSeeded = true)
         if (s.doorMode != DoorMode.MAIN) s = s.copy(doorMode = DoorMode.MAIN)
+        // Start from the card the user already holds, so an upgrade doesn't stage a ceremony.
+        if (s.cardTier == null) s = s.copy(cardTier = s.tier)
         return s
     }
 

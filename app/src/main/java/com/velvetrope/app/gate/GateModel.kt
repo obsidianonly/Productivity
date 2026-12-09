@@ -17,11 +17,11 @@ import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
+import com.velvetrope.core.Moments
 import com.velvetrope.core.Negotiator
 import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.Situation
 import com.velvetrope.core.StickyDoor
-import com.velvetrope.core.Tier
 import com.velvetrope.core.TrustEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -83,7 +83,8 @@ class GateModel(
             excuses = excuseChoices(state, now),
             entriesToday = engine.entriesToday(state, now),
             walkAwaysToday = engine.walkAwaysToday(state, now),
-            walkAwayReward = walkAwayReward(state, now),
+            walkAwayReward = engine.walkAwayReward(state, now),
+            busyVisit = engine.nextVisitIsBusy(state, now),
         )
         val pass = state.passes[app]
         if (timesUp && pass != null && pass.timesUpShown) {
@@ -96,11 +97,7 @@ class GateModel(
                 graceLeft = graceLeft(pass.expiresAt, now),
             )
         }
-        val greeting = when (state.tier) {
-            Tier.VIP, Tier.LEGEND -> Situation.VIP_WELCOME
-            Tier.BLACKLISTED -> Situation.BLACKLIST_WELCOME
-            else -> Situation.GREETING
-        }
+        val greeting = Moments.greeting(state, now, engine.zone)
         return base.copy(step = GateStep.EXCUSE, line = say(greeting), prompt = say(Situation.ASK_EXCUSE))
     }
 
@@ -115,11 +112,6 @@ class GateModel(
         Excuses.presets.firstOrNull { it.key == key }?.label
             ?: state.excuseBook.firstOrNull { it.key == key }?.label
             ?: state.events.lastOrNull { it.excuseKey == key && it.excuseLabel != null }?.excuseLabel
-
-    private fun walkAwayReward(state: DoorState, now: Long): Int {
-        val rewarded = state.events.count { it.type == EventType.WALKED_AWAY && it.trustDelta > 0 && engine.sameDay(it.at, now) }
-        return if (rewarded < DoorEngine.WALK_AWAY_REWARDS_PER_DAY) TrustEvent.WALKED_AWAY.delta else 0
-    }
 
     private fun graceLeft(expiresAt: Long, now: Long): Int =
         ((expiresAt + GRACE_MILLIS - now + 999) / 1000).toInt().coerceIn(0, (GRACE_MILLIS / 1000).toInt())
@@ -217,11 +209,12 @@ class GateModel(
         val now = clock()
         val before = repo.value.trust
         val after = repo.edit { engine.walkAway(it, app, ui.excuse, now) }
+        val walkAways = engine.walkAwaysToday(after, now)
         ui = ui.copy(
             step = GateStep.WALKED_AWAY,
-            line = say(Situation.WALK_AWAY),
+            line = say(Moments.walkAway(walkAways), LineVars(count = walkAways)),
             trustDelta = after.trust - before,
-            walkAwaysToday = engine.walkAwaysToday(after, now),
+            walkAwaysToday = walkAways,
             tier = after.tier,
         )
     }

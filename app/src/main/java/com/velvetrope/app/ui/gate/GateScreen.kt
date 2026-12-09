@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -85,6 +86,8 @@ import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.Negotiator
 import com.velvetrope.core.Persona
+import com.velvetrope.core.Trust
+import com.velvetrope.core.TrustEvent
 import com.velvetrope.core.ordinal
 
 /** The door itself: the bouncer, the rope, and whatever is being asked right now. */
@@ -300,23 +303,26 @@ private fun MinutesStep(ui: GateUi, actions: GateActions) {
             MinuteTicket(minutes, Modifier.weight(1f)) { actions.pickMinutes(minutes) }
         }
     }
-    ui.bookNote?.let { BookNote(it) }
+    if (ui.busyVisit) {
+        DoorNote("!", "${ordinal(ui.entriesToday + 1)} visit today · going in costs ${Trust.signed(TrustEvent.BUSY_DAY.delta)} trust", Velvet.Amber)
+    }
+    ui.bookNote?.let { DoorNote("✂", it, Velvet.Brass) }
 }
 
-/** "Big Mo tore out “X” to make room." */
+/** A small aside under the choices, such as "Big Mo tore out “X” to make room." */
 @Composable
-private fun BookNote(text: String) {
+private fun DoorNote(mark: String, text: String, color: Color) {
     Spacer(Modifier.height(12.dp))
     Row(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Velvet.Brass.copy(alpha = 0.12f))
+            .background(color.copy(alpha = 0.12f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("✂", color = Velvet.Brass, fontSize = 15.sp)
+        Text(mark, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = Velvet.BrassLight)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 
@@ -355,7 +361,7 @@ private fun OfferStep(ui: GateUi, actions: GateActions) {
     }
     Spacer(Modifier.height(8.dp))
     SecondaryButton("Deal · ${ui.offer} min", onClick = actions::acceptOffer, modifier = Modifier.fillMaxWidth())
-    GhostButton("Push for ${ui.requested} min  ·  −2 trust, longer wait", onClick = actions::push, color = Velvet.TextFaint)
+    GhostButton("Push for ${ui.requested} min  ·  ${Trust.signed(TrustEvent.PUSHED.delta)} trust, longer wait", onClick = actions::push, color = Velvet.TextFaint)
 }
 
 @Composable
@@ -409,7 +415,7 @@ private fun WalkedAwayStep(ui: GateUi, actions: GateActions, animate: Boolean) {
     NeonSign("WALKED AWAY", color = Velvet.Mint, fontSize = 46.sp, flicker = animate)
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ui.trustDelta > 0) BrassTag("+${ui.trustDelta} TRUST")
+        BrassTag(if (ui.trustDelta > 0) "+${ui.trustDelta} TRUST" else "TODAY'S TRUST MAXED")
         if (ui.walkAwaysToday > 0) BrassTag("${ordinal(ui.walkAwaysToday).uppercase()} TODAY")
     }
     Spacer(Modifier.height(12.dp))
@@ -448,13 +454,13 @@ private fun TimesUpStep(ui: GateUi, actions: GateActions, animate: Boolean) {
     Spacer(Modifier.height(22.dp))
     HeroExitButton(
         title = "I'm out",
-        subtitle = if (ui.graceLeft > 0) "Keep your word · +1 trust" else "Better late than never",
+        subtitle = if (ui.graceLeft > 0) "Keep your word · skip the ${Trust.signed(TrustEvent.PROMISE_BROKEN.delta)}" else "Better late than never",
         onClick = actions::leaveNow,
         animate = animate,
     )
     if (ui.canExtend) {
         Spacer(Modifier.height(4.dp))
-        GhostButton("2 more minutes  ·  −3 trust", onClick = actions::extend, color = Velvet.Amber)
+        GhostButton("2 more minutes  ·  ${Trust.signed(TrustEvent.EXTENDED.delta)} trust", onClick = actions::extend, color = Velvet.Amber)
     }
     Spacer(Modifier.height(12.dp))
 }
@@ -468,7 +474,7 @@ private fun LeftStep(ui: GateUi, actions: GateActions, animate: Boolean) {
         flicker = animate,
     )
     Spacer(Modifier.height(10.dp))
-    if (ui.trustDelta != 0) BrassTag((if (ui.trustDelta > 0) "+" else "−") + "${kotlin.math.abs(ui.trustDelta)} TRUST")
+    if (ui.trustDelta != 0) BrassTag("${Trust.signed(ui.trustDelta)} TRUST")
     Spacer(Modifier.height(18.dp))
     PrimaryButton("Done", onClick = actions::done, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))

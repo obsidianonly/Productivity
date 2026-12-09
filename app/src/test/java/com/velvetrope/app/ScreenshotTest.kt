@@ -41,6 +41,7 @@ import com.velvetrope.app.ui.gate.GateScreen
 import com.velvetrope.app.ui.gate.GateStep
 import com.velvetrope.app.ui.gate.GateUi
 import com.velvetrope.app.ui.home.HomeScreen
+import com.velvetrope.app.ui.home.TierCeremony
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
 import com.velvetrope.app.ui.settings.SettingsScreen
@@ -57,6 +58,7 @@ import com.velvetrope.core.Shift
 import com.velvetrope.core.ShiftPresets
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
+import com.velvetrope.core.TierChange
 import com.velvetrope.core.WeeklyWrap
 import org.junit.Rule
 import org.junit.Test
@@ -146,6 +148,20 @@ class ScreenshotTest {
         )
     }
 
+    @Test fun gate_minutes_busy() = shot("gate_minutes_busy") {
+        GateScreen(
+            gateBase.copy(
+                step = GateStep.MINUTES,
+                excuse = Excuses.BORED,
+                entriesToday = 4,
+                busyVisit = true,
+                line = "\"I'm bored\" again? That's the 5th time today.",
+                prompt = "How many minutes are we talking?",
+            ),
+            GateActions.None, animate = false,
+        )
+    }
+
     @Test fun gate_offer() = shot("gate_offer") {
         GateScreen(
             gateBase.copy(step = GateStep.OFFER, excuse = Excuses.BORED, requested = 20, offer = 5, line = "20? Nah. I'll give you 5."),
@@ -169,7 +185,7 @@ class ScreenshotTest {
 
     @Test fun gate_walked_away() = shot("gate_walked_away") {
         GateScreen(
-            gateBase.copy(step = GateStep.WALKED_AWAY, trustDelta = 4, walkAwaysToday = 2, line = "Respect. Not everybody walks away."),
+            gateBase.copy(step = GateStep.WALKED_AWAY, trustDelta = 3, walkAwaysToday = 2, line = "Respect. Not everybody walks away."),
             GateActions.None, animate = false,
         )
     }
@@ -389,10 +405,39 @@ class ScreenshotTest {
         SettingsScreen(
             state = history,
             perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-            version = "0.3.0",
+            version = "0.4.0",
             onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
             dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
         )
+    }
+
+    /** At risk (cracked, warning pill), the back of a VIP card, and a Legend catching the light. */
+    @Test fun cards() = shot("cards") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                StatusCard(72, memberName = "BIG MO'S GUEST", animate = false)
+                StatusCard(78, memberName = "BIG MO'S GUEST", animate = false, initiallyFlipped = true)
+                StatusCard(96, memberName = "BIG MO'S GUEST", animate = false)
+            }
+        }
+    }
+
+    @Test fun card_backs() = shot("card_backs") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                StatusCard(96, animate = false, initiallyFlipped = true)
+                StatusCard(55, animate = false, initiallyFlipped = true)
+                StatusCard(10, animate = false, initiallyFlipped = true)
+            }
+        }
+    }
+
+    @Test fun ceremony_promoted() = shot("ceremony_promoted") {
+        TierCeremony(TierChange(Tier.REGULAR, Tier.VIP), Persona.BIG_MO, "Moving up. Card says VIP now. Don't lose it.", animate = false, onDone = {})
+    }
+
+    @Test fun ceremony_demoted() = shot("ceremony_demoted") {
+        TierCeremony(TierChange(Tier.VIP, Tier.REGULAR), Persona.NANA, "Oh, love. Your card says Regular now. We'll fix it together.", animate = false, onDone = {})
     }
 
     @Test fun cast() = shot("cast") {

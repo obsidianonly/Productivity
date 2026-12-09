@@ -18,6 +18,8 @@ import com.velvetrope.core.DoorState
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Situation
+import com.velvetrope.core.Trust
+import com.velvetrope.core.TrustEvent
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -67,9 +69,9 @@ object Notifier {
         val line = LineBook.pick(state.persona, situation, LineVars(app = appLabel, minutes = minutes, tier = state.tier.label), Random.Default).text
         val title = when (situation) {
             Situation.TIMES_UP -> "Time's up on $appLabel"
-            Situation.BACK_DOOR -> "Snuck into $appLabel? −5 trust"
-            Situation.BACK_DOOR_AGAIN -> "Still in $appLabel without a ticket. −5"
-            Situation.PROMISE_BROKEN -> "Promise broken on $appLabel. −8 trust"
+            Situation.BACK_DOOR -> "Snuck into $appLabel? ${Trust.signed(TrustEvent.BACK_DOOR.delta)} trust"
+            Situation.BACK_DOOR_AGAIN -> "Still in $appLabel without a ticket. ${Trust.signed(TrustEvent.BACK_DOOR.delta)}"
+            Situation.PROMISE_BROKEN -> "Promise broken on $appLabel. ${Trust.signed(TrustEvent.PROMISE_BROKEN.delta)} trust"
             else -> appLabel
         }
         val tap = if (situation == Situation.PROMISE_BROKEN) openApp(context) else openDoor(context, app)

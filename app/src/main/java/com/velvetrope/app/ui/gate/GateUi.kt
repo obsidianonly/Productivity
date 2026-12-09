@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.velvetrope.core.Excuse
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
+import com.velvetrope.core.TrustEvent
 
 enum class GateStep { EXCUSE, MINUTES, OFFER, WAITING, ADMITTED, WALKED_AWAY, TIMES_UP, LEFT }
 
@@ -34,7 +35,9 @@ data class GateUi(
     val serial: String = "",
     val trustDelta: Int = 0,
     /** Trust a walk-away would earn now (0 once the daily cap is reached). */
-    val walkAwayReward: Int = 4,
+    val walkAwayReward: Int = TrustEvent.WALKED_AWAY.delta,
+    /** Going in now would be one visit too many today, so it costs trust. */
+    val busyVisit: Boolean = false,
     val walkAwaysToday: Int = 0,
     val entriesToday: Int = 0,
     val promisedMinutes: Int = 0,

@@ -60,6 +60,8 @@ data class DoorEvent(
     val trustDelta: Int = 0,
     /** BACK_DOOR only: still inside after the last back-door window, not a new sneak. */
     val again: Boolean = false,
+    /** ENTERED only: one visit too many today, so it cost trust. */
+    val busy: Boolean = false,
 )
 
 /** Permission to be inside one guarded app until [expiresAt]. */
@@ -93,6 +95,8 @@ data class DoorState(
     val excuseBook: List<SavedExcuse> = emptyList(),
     /** The book was filled from history once (for people upgrading from the first version). */
     val bookSeeded: Boolean = false,
+    /** The tier on the card the user last saw; a different [tier] means a promotion or demotion to show. */
+    val cardTier: Tier? = null,
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
@@ -105,6 +109,7 @@ enum class Tier(val label: String, val minScore: Int) {
     LEGEND("Legend", 90);
 
     val next: Tier? get() = entries.getOrNull(ordinal + 1)
+    val previous: Tier? get() = entries.getOrNull(ordinal - 1)
 
     companion object {
         fun of(score: Int): Tier = entries.last { score >= it.minScore }
@@ -120,17 +125,45 @@ enum class Tier(val label: String, val minScore: Int) {
 }
 
 enum class TrustEvent(val delta: Int) {
-    WALKED_AWAY(4),
-    PROMISE_KEPT(3),
-    LEFT_IN_GRACE(1),
-    PUSHED(-2),
-    EXTENDED(-3),
-    BACK_DOOR(-5),
-    PROMISE_BROKEN(-8),
+    WALKED_AWAY(3),
+    PROMISE_KEPT(1),
+    LEFT_IN_GRACE(0),
+    /** Going in again after [Trust.FREE_VISITS_PER_DAY] visits in one day. */
+    BUSY_DAY(-2),
+    PUSHED(-3),
+    EXTENDED(-4),
+    BACK_DOOR(-6),
+    PROMISE_BROKEN(-10),
 }
 
+/**
+ * Trust is slow to earn and quick to lose: good moves add up to [DAILY_GAIN_CAP] a day at most,
+ * while losses are never capped.
+ */
 object Trust {
     const val START = 60
+    const val DAILY_GAIN_CAP = 5
+    const val FREE_VISITS_PER_DAY = 4
+    /** Within this many points of the tier below, the card is at risk. */
+    const val AT_RISK_MARGIN = 5
+
     fun apply(score: Int, event: TrustEvent): Int = clamp(score + event.delta)
+
+    /** "+3", "−10" (with a real minus sign), "0". */
+    fun signed(delta: Int): String = when {
+        delta > 0 -> "+$delta"
+        delta < 0 -> "−${-delta}"
+        else -> "0"
+    }
+
+    /** Losing this many points drops the card a tier; null when there is no tier below. */
+    fun pointsToDrop(score: Int): Int? {
+        val tier = Tier.of(score)
+        if (tier.previous == null) return null
+        return score - tier.minScore + 1
+    }
+
+    fun atRisk(score: Int): Boolean = pointsToDrop(score)?.let { it <= AT_RISK_MARGIN } ?: false
+
     fun clamp(score: Int): Int = score.coerceIn(0, 100)
 }

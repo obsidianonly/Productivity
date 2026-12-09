@@ -61,7 +61,9 @@ import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.LineVars
+import com.velvetrope.core.Moments
 import com.velvetrope.core.Situation
+import com.velvetrope.core.TierChange
 import com.velvetrope.core.WeeklyWrap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -180,8 +182,16 @@ private fun VelvetRoot(app: VelvetApp) {
     ) { current ->
         when (current) {
             Screen.HOME -> {
-                val greeting = remember(state.persona, state.tier) {
-                    LineBook.pick(state.persona, Situation.HOME_GREETING, LineVars(tier = state.tier.label), Random.Default).text
+                val homeMoment = Moments.home(state)
+                val greeting = remember(state.persona, state.tier, homeMoment) {
+                    LineBook.pick(state.persona, homeMoment, LineVars(tier = state.tier.label), Random.Default).text
+                }
+                val ceremony = TierChange.pending(state)
+                val ceremonyLine = remember(ceremony, state.persona) {
+                    ceremony?.let {
+                        val moment = if (it.promoted) Situation.PROMOTED else Situation.DEMOTED
+                        LineBook.pick(state.persona, moment, LineVars(tier = it.to.label), Random.Default).text
+                    }.orEmpty()
                 }
                 val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
                 HomeScreen(
@@ -201,7 +211,11 @@ private fun VelvetRoot(app: VelvetApp) {
                     onFix = grant,
                     onHours = { open(Screen.HOURS) },
                     onBook = { open(Screen.BOOK) },
+                    ceremony = ceremony,
+                    ceremonyLine = ceremonyLine,
+                    onCeremonyDone = { repo.edit { it.copy(cardTier = it.tier) } },
                 )
+                BackHandler(enabled = ceremony != null) { repo.edit { it.copy(cardTier = it.tier) } }
             }
             Screen.GUESTS -> GuestListScreen(
                 apps = apps,

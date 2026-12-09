@@ -120,18 +120,18 @@ private fun PageDots(page: Int) {
 private fun ColumnScope.IntroPage(animate: Boolean, onNext: () -> Unit) {
     Spacer(Modifier.weight(0.6f))
     Text(
-        "THE APP WITH A BOUNCER",
+        "THE APP WITH A",
         style = MaterialTheme.typography.labelLarge,
         color = Velvet.Brass,
         letterSpacing = 4.sp,
         modifier = Modifier.align(Alignment.CenterHorizontally),
     )
     Spacer(Modifier.height(6.dp))
-    NeonSign("VELVET\nROPE", fontSize = 74.sp, flicker = animate, modifier = Modifier.fillMaxWidth())
+    NeonSign("BOUNCER", fontSize = 74.sp, flicker = animate, modifier = Modifier.fillMaxWidth())
     VelvetRope(open = false, modifier = Modifier.fillMaxWidth().height(96.dp))
     Spacer(Modifier.height(18.dp))
     HouseRule("1", "Give a reason", "Before TikTok or Instagram opens, the bouncer wants an excuse. He remembers every one.")
-    HouseRule("2", "Keep your word", "Ask for 5 minutes, leave in 5. Earn trust, climb from Regular to VIP to Legend.")
+    HouseRule("2", "Keep your word", "Ask for 5 minutes, leave in 5. VIP takes days to earn and one broken promise to lose.")
     HouseRule("3", "Earn the short line", "Sneak in, overstay or keep coming back, and the line gets longer.")
     Spacer(Modifier.weight(1f))
     PrimaryButton("Get in line", onClick = onNext, modifier = Modifier.fillMaxWidth())
