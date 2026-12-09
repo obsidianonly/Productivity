@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
@@ -15,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,15 +25,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +68,7 @@ import com.velvetrope.app.ui.components.AppIcon
 import com.velvetrope.app.ui.components.BrassTag
 import com.velvetrope.app.ui.components.GhostButton
 import com.velvetrope.app.ui.components.GlowMeter
+import com.velvetrope.app.ui.components.HeroExitButton
 import com.velvetrope.app.ui.components.NeonSign
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PrimaryButton
@@ -75,8 +81,10 @@ import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.components.TierPill
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
+import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.Negotiator
+import com.velvetrope.core.Persona
 import com.velvetrope.core.ordinal
 
 /** The door itself: the bouncer, the rope, and whatever is being asked right now. */
@@ -100,54 +108,92 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             VenueBar(ui)
-            Spacer(Modifier.weight(0.35f))
-            // While typing a custom excuse the keyboard needs the room, so the bouncer steps aside.
-            AnimatedVisibility(visible = !(writing && ui.step == GateStep.EXCUSE)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(222.dp), contentAlignment = Alignment.TopCenter) {
-                        PersonaPortrait(ui.persona, 160.dp, breathe = animate)
-                        VelvetRope(
-                            open = ui.step == GateStep.ADMITTED,
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
+            // The middle scrolls if it has to, so the way out at the bottom is never pushed off screen.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // While typing a custom excuse the keyboard needs the room, so the bouncer steps aside.
+                        AnimatedVisibility(visible = !(writing && ui.step == GateStep.EXCUSE)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.fillMaxWidth().height(222.dp), contentAlignment = Alignment.TopCenter) {
+                                    PersonaPortrait(ui.persona, 160.dp, breathe = animate)
+                                    VelvetRope(
+                                        open = ui.step == GateStep.ADMITTED,
+                                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
+                                    )
+                                }
+                                Text(
+                                    ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Velvet.Brass,
+                                    letterSpacing = 2.sp,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SpeechBubble(
+                            ui.line,
+                            Modifier.fillMaxWidth(),
+                            typewriter = animate,
+                            tailCentered = true,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                    Text(
-                        ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Velvet.Brass,
-                        letterSpacing = 2.sp,
-                    )
+                    AnimatedContent(
+                        targetState = ui.step,
+                        transitionSpec = { (fadeIn(tween(280)) + slideInVertically(tween(320)) { it / 5 }) togetherWith fadeOut(tween(140)) },
+                        label = "gateStep",
+                    ) { step ->
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            when (step) {
+                                GateStep.EXCUSE -> ExcuseStep(ui, actions, writing) { writing = it }
+                                GateStep.MINUTES -> MinutesStep(ui, actions)
+                                GateStep.OFFER -> OfferStep(ui, actions)
+                                GateStep.WAITING -> WaitingStep(ui, actions)
+                                GateStep.ADMITTED -> AdmittedStep(ui)
+                                GateStep.WALKED_AWAY -> WalkedAwayStep(ui, actions, animate)
+                                GateStep.TIMES_UP -> TimesUpStep(ui, actions, animate)
+                                GateStep.LEFT -> LeftStep(ui, actions, animate)
+                            }
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            SpeechBubble(
-                ui.line,
-                Modifier.fillMaxWidth(),
-                typewriter = animate,
-                tailCentered = true,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.weight(0.65f))
-            AnimatedContent(
-                targetState = ui.step,
-                transitionSpec = { (fadeIn(tween(280)) + slideInVertically(tween(320)) { it / 5 }) togetherWith fadeOut(tween(140)) },
-                label = "gateStep",
-            ) { step ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    when (step) {
-                        GateStep.EXCUSE -> ExcuseStep(ui, actions, writing) { writing = it }
-                        GateStep.MINUTES -> MinutesStep(ui, actions)
-                        GateStep.OFFER -> OfferStep(ui, actions)
-                        GateStep.WAITING -> WaitingStep(ui, actions)
-                        GateStep.ADMITTED -> AdmittedStep(ui)
-                        GateStep.WALKED_AWAY -> WalkedAwayStep(ui, actions, animate)
-                        GateStep.TIMES_UP -> TimesUpStep(ui, actions, animate)
-                        GateStep.LEFT -> LeftStep(ui, actions, animate)
-                    }
+            AnimatedVisibility(
+                visible = ui.step in WALKABLE,
+                enter = fadeIn(tween(240)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(200)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp)) {
+                    HeroExitButton(
+                        title = "Walk away",
+                        subtitle = walkAwaySubtitle(ui),
+                        onClick = actions::walkAway,
+                        animate = animate,
+                    )
                 }
             }
         }
     }
+}
+
+private val WALKABLE = setOf(GateStep.EXCUSE, GateStep.MINUTES, GateStep.OFFER, GateStep.WAITING)
+
+private fun walkAwaySubtitle(ui: GateUi): String {
+    val nod = when (ui.persona) {
+        Persona.BIG_MO -> "Big Mo respects that"
+        Persona.NANA -> "Nana's proud of you"
+        Persona.SARGE -> "Sarge approves"
+        Persona.AMBROSE -> "Ambrose approves"
+    }
+    return if (ui.walkAwayReward > 0) "+${ui.walkAwayReward} trust · $nod" else "Never mind. $nod"
 }
 
 @Composable
@@ -173,21 +219,11 @@ private fun StepTitle(text: String, sub: String? = null) {
     Spacer(Modifier.height(14.dp))
 }
 
-@Composable
-private fun WalkAway(ui: GateUi, actions: GateActions) {
-    Spacer(Modifier.height(6.dp))
-    GhostButton(
-        if (ui.walkAwayReward > 0) "Never mind, I'll walk away  ·  +${ui.walkAwayReward} trust" else "Never mind, I'll walk away",
-        onClick = actions::walkAway,
-        color = Velvet.Mint,
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExcuseStep(ui: GateUi, actions: GateActions, writing: Boolean, onWriting: (Boolean) -> Unit) {
     if (writing) {
-        StepTitle("In your own words", "Short and honest. ${ui.persona.displayName} will remember it.")
+        StepTitle("In your own words", "Short and honest. It goes in your Excuse Book: ${ExcuseBook.CAPACITY} fit, the oldest gets torn out.")
         CustomExcuseField(onSubmit = { actions.pickExcuse(Excuses.custom(it)) })
         GhostButton("Back to the usual excuses", onClick = { onWriting(false) })
         return
@@ -204,11 +240,11 @@ private fun ExcuseStep(ui: GateUi, actions: GateActions, writing: Boolean, onWri
                 selected = false,
                 onClick = { actions.pickExcuse(choice.excuse) },
                 badge = if (choice.todayCount > 0) "×${choice.todayCount}" else null,
+                dashed = choice.saved,
             )
         }
         TicketChip("Something else…", selected = false, onClick = { onWriting(true) })
     }
-    WalkAway(ui, actions)
 }
 
 @Composable
@@ -264,7 +300,24 @@ private fun MinutesStep(ui: GateUi, actions: GateActions) {
             MinuteTicket(minutes, Modifier.weight(1f)) { actions.pickMinutes(minutes) }
         }
     }
-    WalkAway(ui, actions)
+    ui.bookNote?.let { BookNote(it) }
+}
+
+/** "Big Mo tore out “X” to make room." */
+@Composable
+private fun BookNote(text: String) {
+    Spacer(Modifier.height(12.dp))
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Velvet.Brass.copy(alpha = 0.12f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("✂", color = Velvet.Brass, fontSize = 15.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Velvet.BrassLight)
+    }
 }
 
 @Composable
@@ -301,12 +354,8 @@ private fun OfferStep(ui: GateUi, actions: GateActions) {
         Text(" MIN", fontFamily = Anton, fontSize = 24.sp, color = Velvet.Brass, modifier = Modifier.padding(bottom = 14.dp))
     }
     Spacer(Modifier.height(8.dp))
-    PrimaryButton("Deal · ${ui.offer} min", onClick = actions::acceptOffer, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(10.dp))
-    SecondaryButton("Push for ${ui.requested} min", onClick = actions::push, modifier = Modifier.fillMaxWidth(), color = Velvet.NeonPink)
-    Spacer(Modifier.height(6.dp))
-    Text("Pushing costs 2 trust and a longer wait.", style = MaterialTheme.typography.bodySmall, color = Velvet.TextFaint)
-    WalkAway(ui, actions)
+    SecondaryButton("Deal · ${ui.offer} min", onClick = actions::acceptOffer, modifier = Modifier.fillMaxWidth())
+    GhostButton("Push for ${ui.requested} min  ·  −2 trust, longer wait", onClick = actions::push, color = Velvet.TextFaint)
 }
 
 @Composable
@@ -321,7 +370,6 @@ private fun WaitingStep(ui: GateUi, actions: GateActions) {
         color = Velvet.TextFaint,
         textAlign = TextAlign.Center,
     )
-    WalkAway(ui, actions)
 }
 
 @Composable
@@ -397,11 +445,16 @@ private fun TimesUpStep(ui: GateUi, actions: GateActions, animate: Boolean) {
         color = Velvet.Amber,
         modifier = Modifier.fillMaxWidth().height(8.dp),
     )
-    Spacer(Modifier.height(18.dp))
-    PrimaryButton("I'm out", onClick = actions::leaveNow, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(22.dp))
+    HeroExitButton(
+        title = "I'm out",
+        subtitle = if (ui.graceLeft > 0) "Keep your word · +1 trust" else "Better late than never",
+        onClick = actions::leaveNow,
+        animate = animate,
+    )
     if (ui.canExtend) {
-        Spacer(Modifier.height(10.dp))
-        SecondaryButton("2 more minutes · −3 trust", onClick = actions::extend, modifier = Modifier.fillMaxWidth(), color = Velvet.Amber)
+        Spacer(Modifier.height(4.dp))
+        GhostButton("2 more minutes  ·  −3 trust", onClick = actions::extend, color = Velvet.Amber)
     }
     Spacer(Modifier.height(12.dp))
 }

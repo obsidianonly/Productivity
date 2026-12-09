@@ -11,12 +11,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.velvetrope.app.MainActivity
 import com.velvetrope.app.R
+import com.velvetrope.app.data.Duty
+import com.velvetrope.app.data.clockFormatter
 import com.velvetrope.app.gate.GateActivity
 import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Situation
+import java.time.LocalDateTime
 import kotlin.random.Random
 
 object Notifier {
@@ -43,11 +46,14 @@ object Notifier {
 
     fun guard(context: Context, state: DoorState): Notification {
         val mode = if (state.doorMode == DoorMode.MAIN) "Main door" else "Bank-safe door"
+        val now = LocalDateTime.now()
+        val duty = Duty.of(state.schedule, now)
+        val title = if (duty.onDuty) "${state.persona.displayName} is on the door" else "${state.persona.displayName} is off duty"
         return NotificationCompat.Builder(context, GUARD_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_door)
             .setColor(BRASS)
-            .setContentTitle("${state.persona.displayName} is on the door")
-            .setContentText("$mode · ${state.guestList.size} apps on the list · ${state.tier.label}")
+            .setContentTitle(title)
+            .setContentText("${duty.headline(now, context.clockFormatter())} · $mode · ${state.guestList.size} apps")
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .setSilent(true)
@@ -65,6 +71,7 @@ object Notifier {
             Situation.BACK_DOOR -> "Snuck into $appLabel? −5 trust"
             Situation.BACK_DOOR_AGAIN -> "Still in $appLabel without a ticket. −5"
             Situation.PROMISE_BROKEN -> "Promise broken on $appLabel. −8 trust"
+            Situation.SHIFT_START -> "Shift started · $appLabel closes in 5 min"
             else -> appLabel
         }
         val tap = if (situation == Situation.PROMISE_BROKEN) openApp(context) else openDoor(context, app)

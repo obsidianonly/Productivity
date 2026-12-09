@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 /**
  * The bouncer's shift. Watches which app is on screen (about once a second, only while the screen
@@ -38,6 +39,9 @@ class GuardService : Service() {
     private lateinit var detector: ForegroundDetector
     private var lastGateAt = 0L
     private var lastGateApp: String? = null
+
+    /** Whether the bouncer was on duty at the last tick (null before the first one). */
+    private var wasOnDuty: Boolean? = null
 
     /** When the screen last went dark. Passes that run out while it's dark were kept, not broken. */
     @Volatile
@@ -73,7 +77,7 @@ class GuardService : Service() {
         // Keep the ongoing notification in step with the persona, mode and tier.
         scope.launch {
             repo.state
-                .distinctUntilChangedBy { Triple(it.persona, it.doorMode, it.tier) to it.guestList.size }
+                .distinctUntilChangedBy { Triple(it.persona, it.doorMode, it.tier) to (it.guestList.size to it.schedule) }
                 .collect { goForeground(it) }
         }
         if (getSystemService(PowerManager::class.java)?.isInteractive != false) startLoop()
@@ -122,13 +126,18 @@ class GuardService : Service() {
     private fun tick(now: Long) {
         val state = repo.value
         if (!state.onboarded) return
+        val onDuty = state.schedule.isOnDuty(LocalDateTime.now())
+        val shiftStarted = wasOnDuty == false && onDuty
+        if (wasOnDuty != null && wasOnDuty != onDuty) goForeground(state)
+        wasOnDuty = onDuty
         if (!Permissions.hasUsageAccess(this)) return
         val fg = detector.poll(now) ?: return
         val engine = repo.engine
 
         // 1. Passes that ran out, and people who stayed after "time's up".
         for ((app, pass) in state.passes) {
-            val inside = fg == app
+            // Off duty, a back-door window just closes quietly: no penalties off the clock.
+            val inside = fg == app && (onDuty || !pass.backDoor)
             if (pass.timesUpShown) {
                 if (!inside && fg != packageName) {
                     repo.edit { engine.leaveAfterTimesUp(it, app, now) }
@@ -155,11 +164,16 @@ class GuardService : Service() {
             }
         }
 
-        // 2. Someone walked up to a guarded app without a ticket.
+        // 2. Someone walked up to a guarded app without a ticket. Off duty, the rope is down.
         val latest = repo.value
+        if (!onDuty) return
         if (fg in latest.guestList && !engine.hasValidPass(latest, fg, now) && latest.passes[fg]?.timesUpShown != true) {
             if (canUseMainDoor(latest)) {
                 showGate(fg, timesUp = false, now = now)
+            } else if (shiftStarted) {
+                // The shift began while they were already inside: a few minutes to finish up, no penalty.
+                repo.edit { engine.quietWindow(it, fg, now) }
+                Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.SHIFT_START)
             } else {
                 repo.edit { engine.backDoor(it, fg, now) }
                 Notifier.alert(this, repo.value, fg, velvet.catalog.label(fg), Situation.BACK_DOOR)

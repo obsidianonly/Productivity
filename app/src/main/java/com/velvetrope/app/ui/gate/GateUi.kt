@@ -9,7 +9,7 @@ import com.velvetrope.core.Tier
 enum class GateStep { EXCUSE, MINUTES, OFFER, WAITING, ADMITTED, WALKED_AWAY, TIMES_UP, LEFT }
 
 @Immutable
-data class ExcuseChoice(val excuse: Excuse, val todayCount: Int)
+data class ExcuseChoice(val excuse: Excuse, val todayCount: Int, val saved: Boolean = false)
 
 /** Everything the gate screen shows. The screen itself holds no logic. */
 @Immutable
@@ -43,6 +43,8 @@ data class GateUi(
     val graceLeft: Int = 0,
     val canExtend: Boolean = true,
     val keptWord: Boolean = false,
+    /** Set when a new excuse pushed an old one out of the Excuse Book. */
+    val bookNote: String? = null,
 )
 
 interface GateActions {

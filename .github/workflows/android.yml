@@ -60,10 +60,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk VelvetRope.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Bouncer.apk
           (cd app/src/test/snapshots/images && zip -q -r "$GITHUB_WORKSPACE/screenshots.zip" .)
           gh release delete latest-build --yes --cleanup-tag || true
-          gh release create latest-build VelvetRope.apk screenshots.zip \
+          gh release create latest-build Bouncer.apk screenshots.zip \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Velvet Rope — latest build" \
-            --notes "Debug build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Download VelvetRope.apk on your Android phone to install."
+            --title "Bouncer — latest build" \
+            --notes "Debug build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Download Bouncer.apk on your Android phone to install."

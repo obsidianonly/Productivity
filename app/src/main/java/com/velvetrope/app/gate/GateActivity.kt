@@ -16,6 +16,7 @@ import com.velvetrope.app.guard.Notifier
 import com.velvetrope.app.ui.gate.GateScreen
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.velvet
+import java.time.LocalDateTime
 import java.util.Date
 
 /**
@@ -62,6 +63,11 @@ class GateActivity : ComponentActivity(), GateModel.Nav {
         val pass = repo.value.passes[app]
         if (!timesUp && pass != null && !pass.backDoor && System.currentTimeMillis() < pass.expiresAt) {
             // Already holding a ticket: straight through.
+            openApp(app)
+            return false
+        }
+        if (!timesUp && !repo.value.schedule.isOnDuty(LocalDateTime.now())) {
+            // Off duty: the rope is down, so a door icon just opens the app.
             openApp(app)
             return false
         }

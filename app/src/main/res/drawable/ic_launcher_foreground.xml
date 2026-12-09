@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Bouncer icon "Roped Phone": a velvet rope across your phone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- brass stanchions -->
-    <path android:fillColor="#E9B872" android:pathData="M32.5,47h4v29h-4z" />
-    <path android:fillColor="#E9B872" android:pathData="M30.5,43.5a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
-    <path android:fillColor="#E9B872" android:pathData="M27.5,76h14a2,2 0 0,1 2,2v1.5h-18v-1.5a2,2 0 0,1 2,-2z" />
-    <path android:fillColor="#E9B872" android:pathData="M71.5,47h4v29h-4z" />
-    <path android:fillColor="#E9B872" android:pathData="M69.5,43.5a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
-    <path android:fillColor="#E9B872" android:pathData="M66.5,76h14a2,2 0 0,1 2,2v1.5h-18v-1.5a2,2 0 0,1 2,-2z" />
-    <!-- velvet rope -->
-    <path android:strokeColor="#FF3D8B" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M37,51.5Q54,75 71,51.5" />
+    <group android:pivotX="54" android:pivotY="53" android:scaleX="0.9" android:scaleY="0.9">
+        <!-- the phone -->
+        <path android:strokeColor="#5A4A6A" android:strokeWidth="4"
+            android:pathData="M47,26h14a7,7 0 0,1 7,7v36a7,7 0 0,1 -7,7h-14a7,7 0 0,1 -7,-7v-36a7,7 0 0,1 7,-7z" />
+        <!-- brass stanchions -->
+        <path android:fillColor="#E9B872"
+            android:pathData="M29.5,52a2.5,2.5 0 0,1 2.5,2.5v23a2.5,2.5 0 0,1 -2.5,2.5a2.5,2.5 0 0,1 -2.5,-2.5v-23a2.5,2.5 0 0,1 2.5,-2.5z" />
+        <path android:fillColor="#E9B872" android:pathData="M25,50a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0z" />
+        <path android:fillColor="#E9B872"
+            android:pathData="M78.5,52a2.5,2.5 0 0,1 2.5,2.5v23a2.5,2.5 0 0,1 -2.5,2.5a2.5,2.5 0 0,1 -2.5,-2.5v-23a2.5,2.5 0 0,1 2.5,-2.5z" />
+        <path android:fillColor="#E9B872" android:pathData="M74,50a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0z" />
+        <!-- velvet rope -->
+        <path android:strokeColor="#FF3D8B" android:strokeWidth="6" android:strokeLineCap="round"
+            android:pathData="M31,56Q54,68 77,56" />
+    </group>
 </vector>

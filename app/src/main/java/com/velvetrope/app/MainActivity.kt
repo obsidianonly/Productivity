@@ -3,6 +3,10 @@ package com.velvetrope.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -36,26 +40,36 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velvetrope.app.data.AppCatalog
 import com.velvetrope.app.data.AppItem
+import com.velvetrope.app.data.Duty
+import com.velvetrope.app.data.clockFormatter
 import com.velvetrope.app.guard.DoorShortcuts
 import com.velvetrope.app.guard.GuardService
 import com.velvetrope.app.guard.Permissions
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
+import com.velvetrope.app.ui.book.ExcuseBookScreen
 import com.velvetrope.app.ui.guests.GuestListScreen
+import com.velvetrope.app.ui.hours.DoorHoursScreen
 import com.velvetrope.app.ui.home.HomeScreen
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
 import com.velvetrope.app.ui.settings.SettingsScreen
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrappedScreen
+import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.LineBook
+import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Situation
 import com.velvetrope.core.WeeklyWrap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
@@ -68,7 +82,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED }
+private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED, HOURS, BOOK }
 
 @Composable
 private fun VelvetRoot(app: VelvetApp) {
@@ -83,6 +97,13 @@ private fun VelvetRoot(app: VelvetApp) {
         perms = PermissionStatus.check(context)
         now = System.currentTimeMillis()
         if (repo.value.onboarded) GuardService.start(context)
+    }
+    // Keep "on duty until …" fresh while the app is open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
     }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { app.catalog.launchable() }
@@ -136,9 +157,20 @@ private fun VelvetRoot(app: VelvetApp) {
     }
 
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+    // Door hours and the Excuse Book can be opened from Home or Settings; back returns there.
+    var parent by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val open: (Screen) -> Unit = { target ->
+        if (target == Screen.HOURS || target == Screen.BOOK) parent = screen
+        screen = target
+    }
+    val back: () -> Unit = { screen = if (screen == Screen.HOURS || screen == Screen.BOOK) parent else Screen.HOME }
+    BackHandler(enabled = screen != Screen.HOME) { back() }
     val timeFormat = remember { DateFormat.getTimeFormat(context) }
+    val clock = remember { context.clockFormatter() }
     val catalog = app.catalog
+    val localNow = remember(now) { LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()) }
+    val duty = remember(state.schedule, localNow) { Duty.of(state.schedule, localNow) }
+    val dutyText = remember(duty, localNow) { duty.headline(localNow, clock) }
 
     AnimatedContent(
         targetState = screen,
@@ -160,10 +192,14 @@ private fun VelvetRoot(app: VelvetApp) {
                     appLabel = catalog::label,
                     appIcon = catalog::icon,
                     formatTime = { timeFormat.format(Date(it)) },
+                    duty = duty,
+                    dutyText = dutyText,
                     onWrapped = { now = System.currentTimeMillis(); screen = Screen.WRAPPED },
                     onGuests = { screen = Screen.GUESTS },
                     onSettings = { screen = Screen.SETTINGS },
                     onFix = grant,
+                    onHours = { open(Screen.HOURS) },
+                    onBook = { open(Screen.BOOK) },
                 )
             }
             Screen.GUESTS -> GuestListScreen(
@@ -188,6 +224,35 @@ private fun VelvetRoot(app: VelvetApp) {
                 onDoorMode = { m -> repo.edit { it.copy(doorMode = m) } },
                 onGrant = grant,
                 onGuests = { screen = Screen.GUESTS },
+                dutyText = dutyText,
+                onHours = { open(Screen.HOURS) },
+                onBook = { open(Screen.BOOK) },
+            )
+            Screen.HOURS -> DoorHoursScreen(
+                schedule = state.schedule,
+                persona = state.persona,
+                now = localNow,
+                is24h = remember { DateFormat.is24HourFormat(context) },
+                clock = clock,
+                onChange = { schedule -> repo.edit { it.copy(schedule = schedule) } },
+                onBack = back,
+            )
+            Screen.BOOK -> ExcuseBookScreen(
+                book = state.excuseBook,
+                persona = state.persona,
+                now = now,
+                onForget = { saved -> repo.edit { it.copy(excuseBook = ExcuseBook.forget(it.excuseBook, saved.key)) } },
+                onRestore = { saved -> repo.edit { it.copy(excuseBook = ExcuseBook.restore(it.excuseBook, saved).book) } },
+                onWrite = { text ->
+                    var torn: SavedExcuse? = null
+                    repo.edit {
+                        val entry = ExcuseBook.write(it.excuseBook, text, System.currentTimeMillis())
+                        torn = entry.evicted
+                        it.copy(excuseBook = entry.book)
+                    }
+                    torn?.let { Toast.makeText(context, "Tore out “${it.label}” to make room.", Toast.LENGTH_SHORT).show() }
+                },
+                onBack = back,
             )
             Screen.WRAPPED -> {
                 val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
@@ -198,8 +263,9 @@ private fun VelvetRoot(app: VelvetApp) {
                 WrappedScreen(
                     wrap = wrap,
                     persona = state.persona,
-                    busiestLabel = wrap.busiestApp?.let(catalog::label),
                     dateRange = range,
+                    appLabel = catalog::label,
+                    appIcon = catalog::icon,
                     onBack = { screen = Screen.HOME },
                     onShare = { shareImage(context, it) },
                 )
@@ -208,16 +274,34 @@ private fun VelvetRoot(app: VelvetApp) {
     }
 }
 
+/** The poster at story size (1080×1920), on the night background so the rounded corners don't show. */
+private fun story(image: ImageBitmap): Bitmap {
+    val out = Bitmap.createBitmap(STORY_W, STORY_H, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.drawColor(0xFF0B0710.toInt())
+    val src = image.asAndroidBitmap()
+    val scale = minOf(STORY_W.toFloat() / src.width, STORY_H.toFloat() / src.height)
+    val w = src.width * scale
+    val h = src.height * scale
+    val left = (STORY_W - w) / 2f
+    val top = (STORY_H - h) / 2f
+    canvas.drawBitmap(src, null, RectF(left, top, left + w, top + h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    return out
+}
+
+private const val STORY_W = 1080
+private const val STORY_H = 1920
+
 private fun shareImage(context: Context, image: ImageBitmap) {
     runCatching {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, "excuse-wrapped.png")
-        file.outputStream().use { image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        file.outputStream().use { story(image).compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val send = Intent(Intent.ACTION_SEND)
             .setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_TEXT, "My week at the door. #ExcuseWrapped")
+            .putExtra(Intent.EXTRA_TEXT, "My week at the door, according to my bouncer. #ExcuseWrapped")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, "Share your Excuse Wrapped"))
     }.onFailure {

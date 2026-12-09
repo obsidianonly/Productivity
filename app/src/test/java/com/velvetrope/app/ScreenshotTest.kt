@@ -1,6 +1,19 @@
 package com.velvetrope.app
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.velvetrope.app.data.AppItem
+import com.velvetrope.app.data.Duty
+import com.velvetrope.app.ui.book.ExcuseBookScreen
+import com.velvetrope.app.ui.hours.DoorHoursScreen
 import com.velvetrope.app.ui.PermissionStatus
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.SpotlightBackdrop
@@ -34,13 +50,19 @@ import com.velvetrope.app.ui.wrapped.WrapPoster
 import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
+import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
+import com.velvetrope.core.SavedExcuse
+import com.velvetrope.core.Schedule
+import com.velvetrope.core.Shift
+import com.velvetrope.core.ShiftPresets
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
 import com.velvetrope.core.WeeklyWrap
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -74,8 +96,25 @@ class ScreenshotTest {
         }
         s = engine.enter(s, youtube, Excuses.custom("Just one video"), 20, 20, pushed = true, now = at(8, 22))
         s = engine.backDoor(s, "com.reddit.frontpage", at(8, 22, 20))
-        s
+        s.copy(
+            schedule = Schedule(alwaysOn = false, shifts = listOf(ShiftPresets.EVENINGS, ShiftPresets.WEEKENDS)),
+            excuseBook = ExcuseBook.seed(s.events),
+            bookSeeded = true,
+        )
     }
+
+    private val localNow = LocalDateTime.of(2026, 12, 8, 22, 30)
+    private val duty = Duty.of(history.schedule, localNow)
+    private val clock: (LocalTime) -> String = { DateTimeFormatter.ofPattern("h:mm a").format(it) }
+
+    /** A full book: "Group chat" was used longest ago, so it's next to go. */
+    private val fullBook: List<SavedExcuse> = listOf(
+        Excuses.custom("Group chat") to at(3, 19),
+        Excuses.custom("Just one video") to at(5, 21),
+        Excuses.custom("Checking the score") to at(7, 18),
+        Excuses.custom("Just one video") to at(8, 22),
+        Excuses.custom("Just one video") to at(8, 22, 10),
+    ).fold(emptyList()) { book, (excuse, time) -> ExcuseBook.use(book, excuse, time).book }
 
     private fun shot(name: String, content: @Composable () -> Unit) =
         paparazzi.snapshot(name) { VelvetTheme { content() } }
@@ -87,7 +126,8 @@ class ScreenshotTest {
         line = "Hold up. This is TikTok. You got a reason?",
         prompt = "Give me one good reason.",
         excuses = Excuses.presets.map { ExcuseChoice(it, if (it == Excuses.BORED) 3 else 0) } +
-            ExcuseChoice(Excuses.custom("Just one video"), 1),
+            ExcuseChoice(Excuses.custom("Just one video"), 1, saved = true) +
+            ExcuseChoice(Excuses.custom("Group chat"), 0, saved = true),
         entriesToday = 2,
         walkAwaysToday = 1,
     )
@@ -101,6 +141,7 @@ class ScreenshotTest {
                 excuse = Excuses.BORED,
                 line = "\"I'm bored\" again? That's the 4th time today.",
                 prompt = "How many minutes are we talking?",
+                bookNote = "Big Mo tore out “Group chat” to make room.",
             ),
             GateActions.None, animate = false,
         )
@@ -165,7 +206,9 @@ class ScreenshotTest {
             appLabel = { labels[it] ?: it },
             appIcon = { null },
             formatTime = ::fmt,
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {},
+            duty = duty,
+            dutyText = duty.headline(localNow, clock),
+            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
             animate = false,
         )
     }
@@ -180,7 +223,9 @@ class ScreenshotTest {
             appLabel = { labels[it] ?: it },
             appIcon = { null },
             formatTime = ::fmt,
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {},
+            duty = Duty.of(Schedule(), localNow),
+            dutyText = "On duty 24/7",
+            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
             animate = false,
         )
     }
@@ -188,8 +233,93 @@ class ScreenshotTest {
     @Test fun wrapped_poster() = shot("wrapped_poster") {
         SpotlightBackdrop(curtains = false) {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
-                WrapPoster(WeeklyWrap.compute(history, now, history.persona), history.persona, "TikTok", "Dec 1 – Dec 8")
+                WrapPoster(WeeklyWrap.compute(history, now, history.persona), history.persona, "Dec 1 – Dec 8", { labels[it] ?: it }, { null })
             }
+        }
+    }
+
+    @Test fun wrapped_poster_quiet_week() = shot("wrapped_poster_quiet") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
+                WrapPoster(WeeklyWrap.compute(DoorState(), now, Persona.NANA), Persona.NANA, "Dec 1 – Dec 8", { it }, { null })
+            }
+        }
+    }
+
+    @Test fun door_hours() = shot("door_hours") {
+        DoorHoursScreen(
+            schedule = Schedule(alwaysOn = false, shifts = listOf(ShiftPresets.EVENINGS, Shift(setOf(5), 21 * 60, 60))),
+            persona = Persona.BIG_MO,
+            now = localNow,
+            is24h = false,
+            clock = clock,
+            onChange = {}, onBack = {},
+        )
+    }
+
+    @Test fun door_hours_always() = shot("door_hours_always") {
+        DoorHoursScreen(Schedule(), Persona.NANA, localNow, is24h = true, clock = { Duty.clock24(it) }, onChange = {}, onBack = {})
+    }
+
+    @Test fun excuse_book_full() = shot("excuse_book_full") {
+        ExcuseBookScreen(
+            book = fullBook,
+            persona = Persona.BIG_MO,
+            now = now,
+            onForget = {}, onRestore = {}, onWrite = {}, onBack = {},
+            zone = zone,
+        )
+    }
+
+    @Test fun excuse_book_undo() = shot("excuse_book_undo") {
+        ExcuseBookScreen(
+            book = fullBook.drop(1),
+            persona = Persona.SARGE,
+            now = now,
+            onForget = {}, onRestore = {}, onWrite = {}, onBack = {},
+            zone = zone,
+            initiallyTorn = fullBook.first(),
+        )
+    }
+
+    @Test fun launcher_icon() = shot("launcher_icon") {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF2B2B33)).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                LauncherIcon(CircleShape, 150.dp)
+                LauncherIcon(RoundedCornerShape(36.dp), 150.dp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Bottom) {
+                listOf(CircleShape, RoundedCornerShape(16.dp), CircleShape).forEachIndexed { i, shape ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (i == 2) ThemedIcon(64.dp) else LauncherIcon(shape, 64.dp)
+                        Text("Bouncer", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun LauncherIcon(shape: Shape, size: Dp) {
+        Box(Modifier.size(size).clip(shape)) {
+            Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+            // The 108 dp canvas is shown at 72/108: the launcher crops the outer edge.
+            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(size * 1.5f))
+        }
+    }
+
+    @Composable
+    private fun ThemedIcon(size: Dp) {
+        Box(Modifier.size(size).clip(CircleShape).background(Color(0xFFD9E3F7)), contentAlignment = Alignment.Center) {
+            Image(
+                painterResource(R.drawable.ic_launcher_monochrome), null,
+                Modifier.requiredSize(size * 1.5f),
+                colorFilter = ColorFilter.tint(Color(0xFF213555)),
+            )
         }
     }
 
@@ -223,6 +353,7 @@ class ScreenshotTest {
             perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
             version = "0.1.0",
             onBack = {}, onPersona = {}, onDoorMode = {}, onGrant = {}, onGuests = {},
+            dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
         )
     }
 

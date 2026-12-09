@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velvetrope.app.data.Duty
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
 import com.velvetrope.app.ui.components.AppIcon
@@ -55,6 +56,8 @@ import com.velvetrope.core.DoorEvent
 import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
+import com.velvetrope.core.ExcuseBook
+import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.WeeklyWrap
 
 @Immutable
@@ -82,10 +85,14 @@ fun HomeScreen(
     appLabel: (String) -> String,
     appIcon: (String) -> ImageBitmap?,
     formatTime: (Long) -> String,
+    duty: Duty,
+    dutyText: String,
     onWrapped: () -> Unit,
     onGuests: () -> Unit,
     onSettings: () -> Unit,
     onFix: (PermissionKind) -> Unit,
+    onHours: () -> Unit,
+    onBook: () -> Unit,
     animate: Boolean = true,
 ) {
     SpotlightBackdrop(curtains = false) {
@@ -96,7 +103,7 @@ fun HomeScreen(
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    NeonSign("VELVET ROPE", fontSize = 30.sp, flicker = animate, textAlign = TextAlign.Start, modifier = Modifier.weight(1f))
+                    NeonSign("BOUNCER", fontSize = 30.sp, flicker = animate, textAlign = TextAlign.Start, modifier = Modifier.weight(1f))
                     Box(
                         Modifier
                             .size(46.dp)
@@ -128,10 +135,12 @@ fun HomeScreen(
             if (!perms.doorReady(state.doorMode)) {
                 item { UnstaffedCard(perms, state.doorMode, onFix) }
             }
+            item { DutyCard(duty, dutyText, state.persona.displayName, onHours) }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST") }
             item { Tonight(today) }
             item { GuestListCard(state, appLabel, appIcon, onGuests) }
             item { WrappedTeaser(wrap, onWrapped) }
+            item { BookCard(state.excuseBook, onBook) }
             item { LogCard(today.log, appLabel, formatTime) }
             item {
                 Text(
@@ -171,6 +180,61 @@ private fun UnstaffedCard(perms: PermissionStatus, mode: DoorMode, onFix: (Permi
         }
         Spacer(Modifier.width(10.dp))
         PillButton("Fix", onClick = { onFix(if (missingUsage) PermissionKind.USAGE else PermissionKind.OVERLAY) }, color = Velvet.Danger)
+    }
+}
+
+/** Is the bouncer working right now? Tap for door hours. */
+@Composable
+private fun DutyCard(duty: Duty, text: String, name: String, onHours: () -> Unit) {
+    val color = if (duty.onDuty) Velvet.NeonPink else Velvet.Mint
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.16f), Velvet.Surface)))
+            .border(1.dp, color.copy(alpha = 0.5f), shape)
+            .clickable(onClick = onHours)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (duty.onDuty) "$name is on duty".uppercase() else "$name is off duty".uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+                letterSpacing = 1.5.sp,
+            )
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text, fontWeight = FontWeight.Medium)
+        }
+        Text("Door hours", style = MaterialTheme.typography.labelLarge, color = Velvet.TextDim)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Velvet.TextDim, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** The Excuse Book at a glance: how full it is, and what's in it. */
+@Composable
+private fun BookCard(book: List<SavedExcuse>, onBook: () -> Unit) {
+    SectionCard(
+        title = "Excuse Book · ${book.size}/${ExcuseBook.CAPACITY}",
+        trailing = { PillButton("Open", onClick = onBook, filled = false) },
+    ) {
+        if (book.isEmpty()) {
+            Text(
+                "Your own excuses land here. Only ${ExcuseBook.CAPACITY} fit; the oldest gets torn out.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Velvet.TextDim,
+            )
+        } else {
+            ExcuseBook.ordered(book).forEach { saved ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("“${saved.label}”", style = MaterialTheme.typography.bodyMedium, color = Velvet.Text, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text("${saved.uses}×", fontFamily = Anton, fontSize = 15.sp, color = Velvet.Brass)
+                }
+            }
+        }
     }
 }
 
@@ -278,5 +342,5 @@ private fun describe(e: DoorEvent, app: String): Pair<String, Color> = when (e.t
     EventType.LEFT_IN_GRACE -> "Left $app when asked" to Velvet.Mint
     EventType.EXTENDED -> "Begged 2 more minutes on $app" to Velvet.Amber
     EventType.PROMISE_BROKEN -> "Overstayed on $app" to Velvet.Danger
-    EventType.BACK_DOOR -> "Snuck into $app" to Velvet.Danger
+    EventType.BACK_DOOR -> (if (e.again) "Still in $app without a ticket" else "Snuck into $app") to Velvet.Danger
 }

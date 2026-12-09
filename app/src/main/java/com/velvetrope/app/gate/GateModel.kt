@@ -13,10 +13,12 @@ import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
 import com.velvetrope.core.Excuse
+import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Negotiator
+import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.Situation
 import com.velvetrope.core.StickyDoor
 import com.velvetrope.core.Tier
@@ -102,19 +104,16 @@ class GateModel(
         return base.copy(step = GateStep.EXCUSE, line = say(greeting), prompt = say(Situation.ASK_EXCUSE))
     }
 
+    /** The house excuses, then the user's own from the Excuse Book (most recently used first). */
     private fun excuseChoices(state: DoorState, now: Long): List<ExcuseChoice> {
-        val custom = state.events
-            .filter { it.excuseKey?.startsWith("custom:") == true && it.excuseLabel != null }
-            .groupBy { it.excuseKey!! }
-            .entries
-            .sortedByDescending { it.value.size }
-            .take(3)
-            .map { Excuse(it.key, it.value.last().excuseLabel!!) }
-        return (Excuses.presets + custom).map { ExcuseChoice(it, engine.excuseCountToday(state, it.key, now)) }
+        val house = Excuses.presets.map { ExcuseChoice(it, engine.excuseCountToday(state, it.key, now)) }
+        val own = ExcuseBook.ordered(state.excuseBook).map { ExcuseChoice(it.excuse, engine.excuseCountToday(state, it.key, now), saved = true) }
+        return house + own
     }
 
     private fun excuseLabel(state: DoorState, key: String): String? =
         Excuses.presets.firstOrNull { it.key == key }?.label
+            ?: state.excuseBook.firstOrNull { it.key == key }?.label
             ?: state.events.lastOrNull { it.excuseKey == key && it.excuseLabel != null }?.excuseLabel
 
     private fun walkAwayReward(state: DoorState, now: Long): Int {
@@ -129,13 +128,24 @@ class GateModel(
 
     override fun pickExcuse(excuse: Excuse) {
         if (ui.step != GateStep.EXCUSE || excuse.label.isBlank()) return
-        val count = engine.excuseCountToday(repo.value, excuse.key, clock()) + 1
+        val now = clock()
+        val count = engine.excuseCountToday(repo.value, excuse.key, now) + 1
         val situation = if (count > 1) Situation.EXCUSE_REPEAT else Situation.EXCUSE_FIRST
+        // The user's own words go in the Excuse Book; a full book loses the one used longest ago.
+        var torn: SavedExcuse? = null
+        if (ExcuseBook.isCustom(excuse.key)) {
+            repo.edit { state ->
+                val entry = ExcuseBook.use(state.excuseBook, excuse, now)
+                torn = entry.evicted
+                state.copy(excuseBook = entry.book)
+            }
+        }
         ui = ui.copy(
             step = GateStep.MINUTES,
             excuse = excuse,
             line = say(situation, LineVars(excuse = excuse.label, count = count)),
             prompt = say(Situation.ASK_MINUTES),
+            bookNote = torn?.let { "${repo.value.persona.displayName} tore out “${it.label}” to make room." },
         )
     }
 

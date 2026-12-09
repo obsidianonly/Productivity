@@ -197,7 +197,7 @@ fun PermissionChecklist(perms: PermissionStatus, mode: DoorMode, onGrant: (Permi
         PermissionRow(
             ok = perms.battery,
             title = "Unrestricted battery",
-            body = "Keeps the bouncer awake. On Samsung, also add Velvet Rope to “Never sleeping apps”.",
+            body = "Keeps the bouncer awake. On Samsung, also add Bouncer to “Never sleeping apps”.",
             action = "Allow",
             onClick = { onGrant(PermissionKind.BATTERY) },
             optional = true,

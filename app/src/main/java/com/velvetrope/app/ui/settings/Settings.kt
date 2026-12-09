@@ -38,6 +38,7 @@ import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorMode
 import com.velvetrope.core.DoorState
+import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Persona
 
 @Composable
@@ -50,6 +51,9 @@ fun SettingsScreen(
     onDoorMode: (DoorMode) -> Unit,
     onGrant: (PermissionKind) -> Unit,
     onGuests: () -> Unit,
+    dutyText: String,
+    onHours: () -> Unit,
+    onBook: () -> Unit,
 ) {
     SpotlightBackdrop(curtains = false) {
         Column(
@@ -88,6 +92,29 @@ fun SettingsScreen(
                 Spacer(Modifier.height(10.dp))
                 DoorModeCard(DoorMode.BANK_SAFE, state.doorMode == DoorMode.BANK_SAFE, onClick = { onDoorMode(DoorMode.BANK_SAFE) })
             }
+            SectionCard(
+                title = "Door hours",
+                trailing = { PillButton("Edit", onClick = onHours, filled = false) },
+            ) {
+                Text(dutyText, style = MaterialTheme.typography.titleSmall, color = Velvet.Text)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (state.schedule.alwaysOn) "The bouncer works around the clock. Set shifts to give yourself time off."
+                    else "${state.schedule.shifts.size} shift(s). Off duty, guarded apps open freely and nothing counts.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Velvet.TextDim,
+                )
+            }
+            SectionCard(
+                title = "Excuse Book · ${state.excuseBook.size}/${ExcuseBook.CAPACITY}",
+                trailing = { PillButton("Open", onClick = onBook, filled = false) },
+            ) {
+                Text(
+                    "Your own excuses. Only ${ExcuseBook.CAPACITY} fit; a new one tears out the one you used longest ago. Tear out any you're done with.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Velvet.TextDim,
+                )
+            }
             SectionCard(title = "What the bouncer needs") {
                 PermissionChecklist(perms, state.doorMode, onGrant)
             }
@@ -125,7 +152,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                "Velvet Rope $version",
+                "Bouncer $version",
                 style = MaterialTheme.typography.labelSmall,
                 color = Velvet.TextFaint,
                 textAlign = TextAlign.Center,

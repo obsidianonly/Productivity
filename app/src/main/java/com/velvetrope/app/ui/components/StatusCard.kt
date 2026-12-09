@@ -60,7 +60,7 @@ fun StatusCard(trust: Int, modifier: Modifier = Modifier, memberName: String = "
         }
         Column(Modifier.fillMaxSize().padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("VELVET ROPE", fontFamily = Anton, fontSize = 15.sp, letterSpacing = 3.sp, color = ink.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
+                Text("BOUNCER", fontFamily = Anton, fontSize = 15.sp, letterSpacing = 3.sp, color = ink.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
                 Text("GUEST STATUS", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.7f))
             }
             Spacer(Modifier.weight(1f))
