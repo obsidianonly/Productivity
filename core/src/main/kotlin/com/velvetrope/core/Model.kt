@@ -82,6 +82,12 @@ data class DoorState(
     val trust: Int = Trust.START,
     val passes: Map<String, Pass> = emptyMap(),
     val events: List<DoorEvent> = emptyList(),
+    /** When the bouncer is on duty. */
+    val schedule: Schedule = Schedule(),
+    /** The user's own excuses, at most [ExcuseBook.CAPACITY]. */
+    val excuseBook: List<SavedExcuse> = emptyList(),
+    /** The book was filled from history once (for people upgrading from the first version). */
+    val bookSeeded: Boolean = false,
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
