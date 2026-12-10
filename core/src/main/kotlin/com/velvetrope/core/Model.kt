@@ -43,7 +43,15 @@ object Excuses {
 }
 
 @Serializable
-enum class EventType { ENTERED, WALKED_AWAY, PROMISE_KEPT, LEFT_IN_GRACE, EXTENDED, PROMISE_BROKEN, BACK_DOOR }
+enum class EventType {
+    ENTERED, WALKED_AWAY, PROMISE_KEPT, LEFT_IN_GRACE, EXTENDED, PROMISE_BROKEN, BACK_DOOR,
+
+    /** The user locked every guarded app; [DoorEvent.minutes] is how long for. Not tied to one app. */
+    LOCKDOWN,
+
+    /** The user ended a lockdown before its time. Not tied to one app. */
+    LOCKDOWN_BROKEN,
+}
 
 @Serializable
 data class DoorEvent(
@@ -52,7 +60,7 @@ data class DoorEvent(
     val app: String,
     val excuseKey: String? = null,
     val excuseLabel: String? = null,
-    /** Minutes granted, for ENTERED and EXTENDED. */
+    /** Minutes granted, for ENTERED and EXTENDED; the length, for LOCKDOWN. */
     val minutes: Int? = null,
     /** Minutes asked for, for ENTERED. */
     val requested: Int? = null,
@@ -105,6 +113,10 @@ data class DoorState(
     val weeklyGoalMinutes: Int? = null,
     /** The week (epoch day of its Monday) whose goal was already celebrated. */
     val goalCelebratedWeek: Long? = null,
+    /** Most minutes of passes each guarded app can get in one day; apps not listed have no limit. */
+    val dailyLimits: Map<String, Int> = emptyMap(),
+    /** Every guarded app stays shut until this time, door hours or not. */
+    val lockdownUntil: Long? = null,
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
@@ -142,6 +154,8 @@ enum class TrustEvent(val delta: Int) {
     EXTENDED(-4),
     BACK_DOOR(-6),
     PROMISE_BROKEN(-10),
+    /** Ending a lockdown before its time. */
+    LOCKDOWN_BROKEN(-10),
 }
 
 /**

@@ -115,6 +115,18 @@ internal object Scripts {
             "You hit your number. Don't spread it around, but I'm proud of you.",
             "Goal done. Keep walking away like that and I'm out of a job.",
         ),
+        OVER_LIMIT to listOf(
+            "{app} is done for today. You set the limit, I just hold the rope.",
+            "That's your {minutes} minutes of {app} spent. Door's shut till tomorrow.",
+            "Limit's hit. I don't make the rules. Well, you did.",
+            "No more {app} today. Walk away and keep your word.",
+        ),
+        LOCKED_DOWN to listOf(
+            "Lockdown. Nobody gets in. Not even you. Especially not you.",
+            "You locked this door yourself. I'm just keeping it shut.",
+            "Lockdown's on. {app} can wait. It always does.",
+            "Rope's chained. Come back when the clock says so.",
+        ),
         AT_RISK to listOf(
             "Careful. One more slip and that card's mine.",
             "You're one bad night from losing that card.",
@@ -225,6 +237,18 @@ internal object Scripts {
             "Goal reached! I knew you had it in you. Have a biscuit.",
             "{count} whole hours, sweetheart. That's a lot of sunshine.",
         ),
+        OVER_LIMIT to listOf(
+            "That's your {minutes} minutes of {app} for today, dear. We agreed.",
+            "No more {app} today, love. You said so yourself.",
+            "Limit's reached, sweetheart. How about a nice glass of water?",
+            "You've had your {app} for today. Tomorrow's a new day.",
+        ),
+        LOCKED_DOWN to listOf(
+            "We're in lockdown, dear. You asked me to be strict.",
+            "Not now, love. You locked the door for a reason.",
+            "Lockdown, sweetheart. {app} will still be there later, I promise.",
+            "No, no. You told me not to let you in. I'm a woman of my word.",
+        ),
         AT_RISK to listOf(
             "Careful, sweetheart. You're about to lose your card.",
             "Nana doesn't want to see you slip, dear.",
@@ -331,6 +355,18 @@ internal object Scripts {
             "{count} HOURS! THAT is what discipline looks like!",
             "OBJECTIVE COMPLETE! Don't you dare get soft now!",
         ),
+        OVER_LIMIT to listOf(
+            "{minutes} MINUTES OF {app}! THAT WAS THE RATION! RATION'S GONE!",
+            "LIMIT REACHED, RECRUIT! THE CANTEEN IS CLOSED!",
+            "NEGATIVE! YOU SET THE LIMIT, YOU LIVE BY THE LIMIT!",
+            "NO MORE {app} TODAY! ABOUT FACE!",
+        ),
+        LOCKED_DOWN to listOf(
+            "LOCKDOWN IN EFFECT! NOBODY IN, NOBODY OUT!",
+            "THIS BASE IS SEALED, RECRUIT! YOUR ORDERS, NOT MINE!",
+            "{app}? DENIED! WE ARE IN LOCKDOWN!",
+            "HOLD THE LINE! LOCKDOWN ISN'T OVER TILL THE CLOCK SAYS SO!",
+        ),
         AT_RISK to listOf(
             "One more mistake and you lose those stripes!",
             "Your rank is hanging by a thread, recruit!",
@@ -436,6 +472,18 @@ internal object Scripts {
             "If I may: {count} hours returned to you this week. Most impressive.",
             "The weekly target has been achieved. I've taken the liberty of being pleased.",
             "Goal reached. Shall I polish the trophy, or will you?",
+        ),
+        OVER_LIMIT to listOf(
+            "I'm afraid today's {minutes} minutes of {app} have been fully enjoyed.",
+            "The daily allowance is spent, I'm sorry to say. Tomorrow, perhaps.",
+            "You set a limit, and it has been reached. I merely keep the ledger.",
+            "{app} is closed for the day. Might I suggest a book?",
+        ),
+        LOCKED_DOWN to listOf(
+            "The house is in lockdown, as you requested. I must decline.",
+            "You asked not to be admitted. I intend to honour that.",
+            "{app} is unavailable until the lockdown lifts. My apologies.",
+            "Lockdown remains in effect. I've locked the silver too, for good measure.",
         ),
         AT_RISK to listOf(
             "A gentle word: your card is looking rather fragile.",

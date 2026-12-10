@@ -127,6 +127,19 @@ class DoorEngine(
         return record(state.copy(passes = state.passes + (app to window)), event, now)
     }
 
+    /** Shuts every guarded app for [hours]. Passes are torn up: nobody stays inside. */
+    fun startLockdown(state: DoorState, hours: Int, now: Long): DoorState {
+        val event = DoorEvent(now, EventType.LOCKDOWN, app = "", minutes = hours * 60)
+        return record(state.copy(lockdownUntil = now + hours * 60 * MINUTE, passes = emptyMap()), event, now)
+    }
+
+    /** Lifts the lockdown. Before its time it costs trust; after, it is just tidying up. */
+    fun endLockdownEarly(state: DoorState, now: Long): DoorState {
+        if (!Lockdown.isOn(state, now)) return state.copy(lockdownUntil = null)
+        val event = DoorEvent(now, EventType.LOCKDOWN_BROKEN, app = "", trustDelta = TrustEvent.LOCKDOWN_BROKEN.delta)
+        return record(state.copy(lockdownUntil = null), event, now)
+    }
+
     fun sameDay(a: Long, b: Long): Boolean = localDate(a) == localDate(b)
 
     fun localDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
