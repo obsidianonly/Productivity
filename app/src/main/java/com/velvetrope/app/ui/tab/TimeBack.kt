@@ -1,5 +1,7 @@
 package com.velvetrope.app.ui.tab
 
+import com.velvetrope.app.ui.components.Morphs
+import com.velvetrope.app.ui.components.morph
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +81,7 @@ fun TimeBackCard(ledger: TimeLedger?, onOpen: () -> Unit, modifier: Modifier = M
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
+            .morph(Morphs.TIME_BACK)
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFF10241F), Velvet.Surface)))

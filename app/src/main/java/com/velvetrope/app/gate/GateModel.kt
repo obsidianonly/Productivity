@@ -91,6 +91,8 @@ class GateModel(
             busyVisit = engine.nextVisitIsBusy(state, now),
             dailyLimit = state.dailyLimits[app],
             limitLeft = limitLeft,
+            sounds = state.sounds,
+            haptics = state.haptics,
         )
         val pass = state.passes[app]
         if (timesUp && pass != null && pass.timesUpShown) {

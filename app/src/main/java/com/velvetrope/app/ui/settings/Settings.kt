@@ -1,5 +1,7 @@
 package com.velvetrope.app.ui.settings
 
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +59,8 @@ fun SettingsScreen(
     dutyText: String,
     onHours: () -> Unit,
     onBook: () -> Unit,
+    onSounds: (Boolean) -> Unit = {},
+    onHaptics: (Boolean) -> Unit = {},
 ) {
     SpotlightBackdrop(curtains = false) {
         Column(
@@ -113,6 +117,11 @@ fun SettingsScreen(
                     color = Velvet.TextDim,
                 )
             }
+            SectionCard(title = "Sounds & haptics") {
+                Toggle("Sounds", "Small door sounds. Never while your phone is on vibrate or silent.", state.sounds, onSounds)
+                Spacer(Modifier.height(10.dp))
+                Toggle("Haptics", "A nudge when the rope opens, a tick while you wait, a thud when the door says no.", state.haptics, onHaptics)
+            }
             SectionCard(title = "What the bouncer needs") {
                 PermissionChecklist(perms, onGrant)
             }
@@ -134,6 +143,7 @@ fun SettingsScreen(
                 Rule(TrustEvent.PUSHED, "Push for more minutes than offered", Velvet.Amber)
                 Rule(TrustEvent.EXTENDED, "Beg for two more minutes", Velvet.Amber)
                 Rule(TrustEvent.PROMISE_BROKEN, "Break your promise", Velvet.Danger)
+                Rule(TrustEvent.LOCKDOWN_BROKEN, "End a lockdown early", Velvet.Danger)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Good moves earn ${Trust.DAILY_GAIN_CAP} points a day at most. Losses have no limit. " +
@@ -177,6 +187,32 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Velvet.Text)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Velvet.Night,
+                checkedTrackColor = Velvet.Brass,
+                checkedBorderColor = Velvet.Brass,
+                uncheckedThumbColor = Velvet.TextDim,
+                uncheckedTrackColor = Velvet.Surface2,
+                uncheckedBorderColor = Velvet.Outline,
+            ),
+        )
     }
 }
 

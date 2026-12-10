@@ -19,6 +19,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import com.velvetrope.app.ui.components.CurtainReveal
+import com.velvetrope.app.ui.components.LocalScreenScope
+import com.velvetrope.app.ui.components.LocalSharedScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -59,6 +69,10 @@ import com.velvetrope.app.ui.onboarding.OnboardingFlow
 import com.velvetrope.app.ui.settings.SettingsScreen
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrappedScreen
+import com.velvetrope.app.feel.Buzz
+import com.velvetrope.app.feel.Feel
+import com.velvetrope.app.feel.Speaker
+import com.velvetrope.core.Cue
 import com.velvetrope.core.DailyLimit
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
@@ -98,7 +112,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { VelvetTheme { VelvetRoot(velvet) } }
+        val fresh = savedInstanceState == null
+        setContent {
+            VelvetTheme {
+                Box(Modifier.fillMaxSize()) {
+                    VelvetRoot(velvet)
+                    // Opening night: the curtains part once per launch, not on rotation.
+                    var curtain by rememberSaveable { mutableStateOf(fresh) }
+                    if (curtain) CurtainReveal { curtain = false }
+                }
+            }
+        }
     }
 }
 
@@ -107,9 +131,11 @@ private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED, HOURS, BOOK, TAB }
 private const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
 private const val HOUR_MILLIS = 60L * 60 * 1000
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun VelvetRoot(app: VelvetApp) {
     val context = LocalContext.current
+    val view = LocalView.current
     val repo = app.door
     val state by repo.state.collectAsStateWithLifecycle()
     var perms by remember { mutableStateOf(PermissionStatus.check(context)) }
@@ -229,11 +255,15 @@ private fun VelvetRoot(app: VelvetApp) {
     val ledger = remember(state, sessions, now) { sessions?.let { TimeLedger.compute(state, it, now, zone) } }
     val lockdown = remember(state.lockdownUntil, state.events, now) { lockdownUi(state, System.currentTimeMillis(), zone, clock) }
 
+    // Cards on Home grow into their full screens (and shrink back) as the screens change.
+    SharedTransitionLayout {
+    CompositionLocalProvider(LocalSharedScope provides this) {
     AnimatedContent(
         targetState = screen,
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
         label = "screen",
     ) { current ->
+    CompositionLocalProvider(LocalScreenScope provides this) {
         when (current) {
             Screen.HOME -> {
                 val homeMoment = Moments.home(state)
@@ -313,6 +343,14 @@ private fun VelvetRoot(app: VelvetApp) {
                 dutyText = dutyText,
                 onHours = { open(Screen.HOURS) },
                 onBook = { open(Screen.BOOK) },
+                onSounds = { on ->
+                    repo.edit { it.copy(sounds = on) }
+                    if (on) Speaker.play(context, Cue.WALK_AWAY)
+                },
+                onHaptics = { on ->
+                    repo.edit { it.copy(haptics = on) }
+                    if (on) Feel(view, sounds = false, haptics = true).buzz(Buzz.GOOD)
+                },
             )
             Screen.HOURS -> DoorHoursScreen(
                 schedule = state.schedule,
@@ -369,6 +407,9 @@ private fun VelvetRoot(app: VelvetApp) {
                 onBack = { screen = Screen.HOME },
             )
         }
+    }
+    }
+    }
     }
 }
 

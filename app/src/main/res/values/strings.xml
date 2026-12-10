@@ -3,4 +3,6 @@
     <string name="app_name">Bouncer</string>
     <string name="guard_channel">The door</string>
     <string name="alerts_channel">Bouncer alerts</string>
+    <string name="widget_label">Time back</string>
+    <string name="widget_description">The time you got back this week, and your card.</string>
 </resources>

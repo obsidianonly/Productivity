@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velvetrope.app.feel.Buzz
+import com.velvetrope.app.feel.rememberFeel
 import com.velvetrope.app.ui.components.AdmitTicket
 import com.velvetrope.app.ui.components.AppIcon
 import com.velvetrope.app.ui.components.BrassTag
@@ -82,6 +84,7 @@ import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.components.TierPill
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
+import com.velvetrope.core.Cue
 import com.velvetrope.core.DailyLimit
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
@@ -104,6 +107,20 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
         else -> Velvet.VelvetRed
     }
     var writing by remember { mutableStateOf(false) }
+    val feel = rememberFeel(ui.sounds, ui.haptics, live = animate)
+    LaunchedEffect(ui.step) {
+        when (ui.step) {
+            GateStep.ADMITTED -> feel.both(Cue.UNHOOK, Buzz.GOOD)
+            GateStep.WALKED_AWAY -> feel.both(Cue.WALK_AWAY, Buzz.GOOD)
+            GateStep.LEFT -> if (ui.keptWord) feel.both(Cue.WALK_AWAY, Buzz.GOOD) else feel.both(Cue.DENIED, Buzz.BAD)
+            GateStep.TIMES_UP, GateStep.OVER_LIMIT, GateStep.LOCKED -> feel.both(Cue.DENIED, Buzz.BAD)
+            else -> Unit
+        }
+    }
+    // Feel the wait: a light tick each second the rope stays up.
+    LaunchedEffect(ui.waitLeft) {
+        if (ui.step == GateStep.WAITING && ui.waitLeft > 0) feel.buzz(Buzz.TICK)
+    }
     SpotlightBackdrop(glow = glow) {
         Column(
             Modifier
@@ -412,7 +429,7 @@ private fun LockedStep(ui: GateUi, animate: Boolean) {
     Text("The door opens again at ${ui.lockdownEnds}.", style = MaterialTheme.typography.bodyLarge, color = Velvet.Text, textAlign = TextAlign.Center)
     Spacer(Modifier.height(10.dp))
     Text(
-        "Every app on your guest list is shut. You set this. Ending it early, from the Bouncer app, costs ${Trust.signed(TrustEvent.LOCKDOWN_BROKEN.delta)} trust.",
+        "Every app on your guest list is shut. You set this. Ending it early, from the Bouncer app, costs\u00A0${Trust.signed(TrustEvent.LOCKDOWN_BROKEN.delta)}\u00A0trust.",
         style = MaterialTheme.typography.bodySmall,
         color = Velvet.TextFaint,
         textAlign = TextAlign.Center,

@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,9 +46,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velvetrope.app.data.Duty
+import com.velvetrope.app.feel.Buzz
+import com.velvetrope.app.feel.rememberFeel
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
+import com.velvetrope.app.ui.components.Morphs
 import com.velvetrope.app.ui.components.NeonSign
+import com.velvetrope.app.ui.components.morph
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
 import com.velvetrope.app.ui.components.SectionCard
@@ -57,6 +62,7 @@ import com.velvetrope.app.ui.components.StatTile
 import com.velvetrope.app.ui.components.StatusCard
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
+import com.velvetrope.core.Cue
 import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorEvent
 import com.velvetrope.core.DoorState
@@ -120,6 +126,13 @@ fun HomeScreen(
     onEndLockdown: () -> Unit = {},
     logOpen: Boolean = false,
 ) {
+    val feel = rememberFeel(state.sounds, state.haptics, live = animate)
+    LaunchedEffect(ceremony, goalParty) {
+        when {
+            ceremony?.promoted == true || (ceremony == null && goalParty) -> feel.both(Cue.FANFARE, Buzz.GOOD)
+            ceremony != null -> feel.both(Cue.DENIED, Buzz.BAD)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         HomeList(
             state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail,
@@ -273,6 +286,7 @@ private fun WrappedTeaser(wrap: WeeklyWrap, onWrapped: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier
+            .morph(Morphs.WRAPPED)
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.linearGradient(listOf(Velvet.VelvetDeep, Velvet.VelvetRed, Velvet.NeonPink.copy(alpha = 0.75f))))

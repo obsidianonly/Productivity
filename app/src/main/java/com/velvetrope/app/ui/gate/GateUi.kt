@@ -57,6 +57,8 @@ data class GateUi(
     val keptWord: Boolean = false,
     /** Set when a new excuse pushed an old one out of the Excuse Book. */
     val bookNote: String? = null,
+    val sounds: Boolean = false,
+    val haptics: Boolean = false,
 )
 
 interface GateActions {

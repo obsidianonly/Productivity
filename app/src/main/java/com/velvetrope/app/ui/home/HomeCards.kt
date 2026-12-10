@@ -104,7 +104,7 @@ private fun LockdownPicker(onStart: (Int) -> Unit, modifier: Modifier, picked: I
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Anyone inside gets shown out. Ending it early costs ${Trust.signed(TrustEvent.LOCKDOWN_BROKEN.delta)} trust.",
+                    "Anyone inside gets shown out. Ending it early costs\u00A0${Trust.signed(TrustEvent.LOCKDOWN_BROKEN.delta)}\u00A0trust.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Velvet.TextFaint,
                     textAlign = TextAlign.Center,

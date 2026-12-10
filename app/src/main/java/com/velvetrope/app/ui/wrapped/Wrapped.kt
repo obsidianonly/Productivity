@@ -1,5 +1,7 @@
 package com.velvetrope.app.ui.wrapped
 
+import com.velvetrope.app.ui.components.Morphs
+import com.velvetrope.app.ui.components.morph
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,7 +91,7 @@ fun WrappedScreen(
             TopBar("Excuse Wrapped", onBack)
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.drawWithContent {
+                Modifier.morph(Morphs.WRAPPED).drawWithContent {
                     layer.record { this@drawWithContent.drawContent() }
                     drawLayer(layer)
                 },

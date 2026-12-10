@@ -40,6 +40,11 @@ import com.velvetrope.app.ui.gate.GateActions
 import com.velvetrope.app.ui.gate.GateScreen
 import com.velvetrope.app.ui.gate.GateStep
 import com.velvetrope.app.ui.gate.GateUi
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.velvetrope.app.guard.WidgetText
+import com.velvetrope.app.ui.components.Curtains
 import com.velvetrope.app.ui.guests.GuestListScreen
 import com.velvetrope.app.ui.home.HomeScreen
 import com.velvetrope.app.ui.home.LockdownCard
@@ -344,6 +349,58 @@ class ScreenshotTest {
         }
     }
 
+    /** The home-screen widget: a normal week with a goal, and during a lockdown. */
+    @Test fun widget() {
+        val ctx = paparazzi.context
+        val density = ctx.resources.displayMetrics.density
+        fun px(dp: Int) = (dp * density).toInt()
+        fun card(text: WidgetText): View = paparazzi.inflate<View>(R.layout.widget_bouncer).apply {
+            findViewById<TextView>(R.id.widget_title).text = text.title
+            findViewById<TextView>(R.id.widget_saved).text = text.saved
+            findViewById<TextView>(R.id.widget_caption).text = text.caption
+            findViewById<TextView>(R.id.widget_tier).text = text.tier
+            findViewById<TextView>(R.id.widget_status).text = text.status
+        }
+        val normal = WidgetText.of(counted, ledger, now, zone, clock)
+        val locked = WidgetText.of(counted.copy(lockdownUntil = now + 84 * 60_000L), ledger.copy(goalMinutes = null), now, zone, clock)
+        val empty = WidgetText.of(DoorState(onboarded = true), null, now, zone, clock)
+        val wall = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF2E3A4F.toInt())
+            setPadding(px(24), px(48), px(24), px(24))
+            addView(card(normal), LinearLayout.LayoutParams(px(330), px(170)))
+            addView(card(locked), LinearLayout.LayoutParams(px(330), px(170)).apply { topMargin = px(24) })
+            addView(card(empty), LinearLayout.LayoutParams(px(250), px(170)).apply { topMargin = px(24) })
+        }
+        paparazzi.snapshot(wall, "widget")
+    }
+
+    /** Opening night: the curtains part over Home when the app starts. */
+    @Test fun curtains() = shot("curtains") {
+        Box(Modifier.fillMaxSize()) {
+            HomeScreen(
+                state = counted,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+                greeting = "Quiet night so far.",
+                today = TodayStats.of(engine, counted, now),
+                wrap = WeeklyWrap.compute(counted, now, counted.persona),
+                appLabel = { labels[it] ?: it },
+                appIcon = { null },
+                formatTime = ::fmt,
+                duty = duty,
+                dutyDetail = duty.detail(localNow, clock),
+                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                animate = false,
+                ledger = ledger,
+            )
+            Curtains(0.42f, Modifier.fillMaxSize())
+        }
+    }
+
+    @Test fun curtains_closed() = shot("curtains_closed") {
+        Curtains(0f, Modifier.fillMaxSize())
+    }
+
     @Test fun home() = shot("home") {
         HomeScreen(
             state = history,
@@ -640,12 +697,12 @@ class ScreenshotTest {
     @Test fun onboarding_your_time_no_data() = onboarding(5, PermissionStatus(usage = true, overlay = true), "_no_data", UsageSummary.of(emptyList(), guests, zone))
 
     @Test fun settings() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3500))
         shot("settings") {
             SettingsScreen(
                 state = history,
                 perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-                version = "0.6.0",
+                version = "0.7.0",
                 onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
                 dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
             )

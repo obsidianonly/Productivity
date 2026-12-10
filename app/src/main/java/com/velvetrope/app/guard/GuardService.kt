@@ -86,6 +86,12 @@ class GuardService : Service() {
                 .distinctUntilChangedBy { Triple(it.persona, it.tier, it.guestList.size) to (it.schedule to it.lockdownUntil) }
                 .collect { goForeground(it) }
         }
+        // Keep the home-screen widget in step with the door.
+        scope.launch {
+            repo.state
+                .distinctUntilChangedBy { listOf(it.trust, it.events.size, it.lockdownUntil, it.weeklyGoalMinutes, it.schedule) }
+                .collect { runCatching { BouncerWidget.refresh(this@GuardService) } }
+        }
         if (getSystemService(PowerManager::class.java)?.isInteractive != false) startLoop()
     }
 
@@ -134,7 +140,10 @@ class GuardService : Service() {
         if (!state.onboarded) return
         val onDuty = state.schedule.isOnDuty(LocalDateTime.now())
         val locked = Lockdown.isOn(state, now)
-        if ((wasOnDuty != null && wasOnDuty != onDuty) || (wasLocked != null && wasLocked != locked)) goForeground(state)
+        if ((wasOnDuty != null && wasOnDuty != onDuty) || (wasLocked != null && wasLocked != locked)) {
+            goForeground(state)
+            runCatching { BouncerWidget.refresh(this) }
+        }
         wasOnDuty = onDuty
         wasLocked = locked
         if (!Permissions.hasUsageAccess(this)) return

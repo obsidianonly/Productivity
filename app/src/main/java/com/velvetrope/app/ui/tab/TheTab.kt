@@ -1,5 +1,7 @@
 package com.velvetrope.app.ui.tab
 
+import com.velvetrope.app.ui.components.Morphs
+import com.velvetrope.app.ui.components.morph
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -342,6 +344,7 @@ private fun Receipt(content: @Composable ColumnScope.() -> Unit) {
     val shape = ReceiptShape(10.dp)
     Column(
         Modifier
+            .morph(Morphs.TIME_BACK)
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFF1E1628), Color(0xFF150F1D))))

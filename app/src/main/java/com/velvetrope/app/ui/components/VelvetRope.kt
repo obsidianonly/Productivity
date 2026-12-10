@@ -77,11 +77,12 @@ fun VelvetRope(open: Boolean, modifier: Modifier = Modifier, locked: Boolean = f
 
 /** A brass padlock whose shackle loops over the rope at [hook]. */
 private fun DrawScope.drawPadlock(hook: Offset, t: Float) {
-    val w = t * 2.6f
-    val h = t * 2.1f
-    val r = w * 0.3f
-    val shackleTop = hook.y - r * 0.9f
-    val bodyTop = shackleTop + r * 2.2f
+    // The shackle rises above the rope and the body hangs just under it, clear of anything below.
+    val w = t * 2.4f
+    val h = t * 1.9f
+    val r = t * 0.55f
+    val shackleTop = hook.y - t * 0.95f
+    val bodyTop = hook.y + t * 0.55f
     val shackle = Path().apply {
         moveTo(hook.x - r, bodyTop + t * 0.3f)
         lineTo(hook.x - r, shackleTop + r)
