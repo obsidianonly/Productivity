@@ -29,7 +29,7 @@ enum class Study(
         StudyGroup.TIME,
         headline = "2h 21m a day on social media",
         authors = "DataReportal",
-        venue = "Digital 2025",
+        venue = "Global Overview",
         year = 2025,
         found = "Across internet users worldwide, the average day includes 2 hours 21 minutes on social media. " +
             "That adds up to about 36 days a year.",
@@ -95,4 +95,7 @@ enum class Study(
 
     /** "Grüning et al. · PNAS · 2023" */
     val cite: String get() = "$authors · $venue · $year"
+
+    /** "Grüning et al. · 2023", for tight spots. */
+    val shortCite: String get() = "$authors · $year"
 }

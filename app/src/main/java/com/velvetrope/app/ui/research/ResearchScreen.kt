@@ -110,7 +110,7 @@ private fun StudyCard(study: Study, open: Boolean, onClick: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(study.headline, style = MaterialTheme.typography.titleSmall, color = Velvet.Text, fontWeight = FontWeight.SemiBold, maxLines = 2)
                     Spacer(Modifier.height(6.dp))
-                    CiteChip(study)
+                    CiteChip(study, short = true)
                 }
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Velvet.TextDim, modifier = Modifier.size(22.dp))
             }
@@ -147,10 +147,10 @@ private fun StudyCard(study: Study, open: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CiteChip(study: Study) {
+private fun CiteChip(study: Study, short: Boolean = false) {
     val accent = study.group.accent
     Text(
-        study.cite,
+        if (short) study.shortCite else study.cite,
         style = MaterialTheme.typography.labelSmall,
         color = accent,
         maxLines = 1,
