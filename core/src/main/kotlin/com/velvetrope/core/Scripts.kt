@@ -109,6 +109,12 @@ internal object Scripts {
             "Hand it over. Card says {tier} now.",
             "Down a level. You know how to get it back: walk away.",
         ),
+        GOAL_REACHED to listOf(
+            "Goal met. {count} hours back this week. I'll allow a small smile.",
+            "{count} hours you didn't hand over. That's a good week at my door.",
+            "You hit your number. Don't spread it around, but I'm proud of you.",
+            "Goal done. Keep walking away like that and I'm out of a job.",
+        ),
         AT_RISK to listOf(
             "Careful. One more slip and that card's mine.",
             "You're one bad night from losing that card.",
@@ -213,6 +219,12 @@ internal object Scripts {
             "Oh, love. Your card says {tier} now. We'll fix it together.",
             "It's alright, dear. Down a step. Tomorrow's a new day.",
         ),
+        GOAL_REACHED to listOf(
+            "{count} hours back! What will you do with them, love? Call your Nana?",
+            "You did it, dear! This is going on the fridge.",
+            "Goal reached! I knew you had it in you. Have a biscuit.",
+            "{count} whole hours, sweetheart. That's a lot of sunshine.",
+        ),
         AT_RISK to listOf(
             "Careful, sweetheart. You're about to lose your card.",
             "Nana doesn't want to see you slip, dear.",
@@ -313,6 +325,12 @@ internal object Scripts {
             "STRIPPED OF RANK! Card reads {tier}!",
             "Down a rank! Earn it back, recruit!",
         ),
+        GOAL_REACHED to listOf(
+            "MISSION ACCOMPLISHED! {count} HOURS TAKEN BACK FROM THE ENEMY!",
+            "GOAL SECURED, RECRUIT! Medal ceremony at 0600!",
+            "{count} HOURS! THAT is what discipline looks like!",
+            "OBJECTIVE COMPLETE! Don't you dare get soft now!",
+        ),
         AT_RISK to listOf(
             "One more mistake and you lose those stripes!",
             "Your rank is hanging by a thread, recruit!",
@@ -412,6 +430,12 @@ internal object Scripts {
         DEMOTED to listOf(
             "I'm afraid the card now reads {tier}. I've moved your chair nearer the coats.",
             "Down a step. Regrettable. Entirely reversible, however.",
+        ),
+        GOAL_REACHED to listOf(
+            "Your goal is met: {count} hours reclaimed. Splendid work.",
+            "If I may: {count} hours returned to you this week. Most impressive.",
+            "The weekly target has been achieved. I've taken the liberty of being pleased.",
+            "Goal reached. Shall I polish the trophy, or will you?",
         ),
         AT_RISK to listOf(
             "A gentle word: your card is looking rather fragile.",
