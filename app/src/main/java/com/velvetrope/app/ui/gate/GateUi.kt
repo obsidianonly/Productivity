@@ -2,6 +2,7 @@ package com.velvetrope.app.ui.gate
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
+import com.velvetrope.app.ui.research.Study
 import com.velvetrope.core.Excuse
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
@@ -59,6 +60,8 @@ data class GateUi(
     val bookNote: String? = null,
     val sounds: Boolean = false,
     val haptics: Boolean = false,
+    /** A research finding for this moment (at most once a day per moment), or null. */
+    val fact: Study? = null,
 )
 
 interface GateActions {

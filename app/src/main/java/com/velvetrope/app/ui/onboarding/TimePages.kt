@@ -39,23 +39,10 @@ import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.TimeText
 import com.velvetrope.core.UsageSummary
 
-/** The studies behind the first-run numbers. Short cites in the app; Settings lists them in full. */
+/** The world figure behind the first-run numbers; the full studies live in [com.velvetrope.app.ui.research.Study]. */
 object Research {
     /** Average daily social media time worldwide, February 2025. */
     const val WORLD_DAILY_MILLIS = 141 * 60_000L
-
-    data class Source(val finding: String, val cite: String)
-
-    val sources = listOf(
-        Source("The average person spends 2h 21m a day on social media.", "DataReportal / We Are Social, Digital 2025 (via Statista)"),
-        Source("Most phone checks are quick habits set off by cues, not decisions.", "Oulasvirta et al., Personal and Ubiquitous Computing, 2012"),
-        Source("People's guesses about how much they use their phone don't match what the phone records.", "Andrews et al., PLOS ONE, 2015"),
-        Source("Habitual scrolling feels less meaningful, and like losing control.", "Lukoff et al., Proc. ACM IMWUT, 2018"),
-        Source(
-            "A short pause before an app opens, with an easy way out, cut openings by 57% over six weeks. (The lead author works with the app one sec.)",
-            "Grüning et al., PNAS, 2023",
-        ),
-    )
 }
 
 /** Page 1: what scrolling costs the average person, and why a bouncer works. */

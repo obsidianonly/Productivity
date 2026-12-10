@@ -9,6 +9,7 @@ import com.velvetrope.app.ui.gate.ExcuseChoice
 import com.velvetrope.app.ui.gate.GateActions
 import com.velvetrope.app.ui.gate.GateStep
 import com.velvetrope.app.ui.gate.GateUi
+import com.velvetrope.app.ui.research.Study
 import com.velvetrope.core.DailyLimit
 import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorState
@@ -16,11 +17,13 @@ import com.velvetrope.core.EventType
 import com.velvetrope.core.Excuse
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
+import com.velvetrope.core.FactMoment
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Lockdown
 import com.velvetrope.core.Moments
 import com.velvetrope.core.Negotiator
+import com.velvetrope.core.ResearchMoments
 import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.Situation
 import com.velvetrope.core.StickyDoor
@@ -200,7 +203,13 @@ class GateModel(
             admit()
             return
         }
-        ui = ui.copy(step = GateStep.WAITING, waitTotal = wait, waitLeft = wait, line = opening ?: say(Situation.WAITING))
+        ui = ui.copy(
+            step = GateStep.WAITING,
+            waitTotal = wait,
+            waitLeft = wait,
+            line = opening ?: say(Situation.WAITING),
+            fact = factFor(FactMoment.GATE_WAIT, Study.CHECKING),
+        )
         job?.cancel()
         job = scope.launch {
             var left = wait
@@ -212,6 +221,14 @@ class GateModel(
             }
             admit()
         }
+    }
+
+    /** [study] if [moment] hasn't shown a finding yet today (and marks it shown), else null. */
+    private fun factFor(moment: FactMoment, study: Study): Study? {
+        val now = clock()
+        if (!ResearchMoments.due(repo.value, moment, now, engine.zone)) return null
+        repo.edit { ResearchMoments.seen(it, moment, now, engine.zone) }
+        return study
     }
 
     private fun admit() {
@@ -241,6 +258,7 @@ class GateModel(
         val walkAways = engine.walkAwaysToday(after, now)
         ui = ui.copy(
             step = GateStep.WALKED_AWAY,
+            fact = factFor(FactMoment.GATE_WALK, Study.PAUSE),
             line = say(Moments.walkAway(walkAways), LineVars(count = walkAways)),
             trustDelta = after.trust - before,
             walkAwaysToday = walkAways,

@@ -82,6 +82,7 @@ import com.velvetrope.app.ui.components.TicketChip
 import com.velvetrope.app.ui.components.TicketShape
 import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.components.TierPill
+import com.velvetrope.app.ui.research.ResearchSlip
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.Cue
@@ -323,7 +324,7 @@ private fun CustomExcuseField(onSubmit: (String) -> Unit) {
 
 @Composable
 private fun MinutesStep(ui: GateUi, actions: GateActions) {
-    StepTitle(ui.prompt, ui.excuse?.let { "Reason on file: “${it.label}”" })
+    StepTitle(ui.prompt)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Negotiator.CHOICES.forEach { minutes ->
             MinuteTicket(minutes, Modifier.weight(1f)) { actions.pickMinutes(minutes) }
@@ -451,6 +452,10 @@ private fun WaitingStep(ui: GateUi, actions: GateActions) {
         color = Velvet.TextFaint,
         textAlign = TextAlign.Center,
     )
+    ui.fact?.let {
+        Spacer(Modifier.height(14.dp))
+        ResearchSlip(it)
+    }
 }
 
 @Composable
@@ -500,6 +505,10 @@ private fun WalkedAwayStep(ui: GateUi, actions: GateActions, animate: Boolean) {
         color = Velvet.TextDim,
         textAlign = TextAlign.Center,
     )
+    ui.fact?.let {
+        Spacer(Modifier.height(14.dp))
+        ResearchSlip(it)
+    }
     Spacer(Modifier.height(18.dp))
     PrimaryButton("Back to my life", onClick = actions::done, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))

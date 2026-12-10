@@ -52,7 +52,12 @@ import com.velvetrope.app.ui.home.LockdownUi
 import com.velvetrope.app.ui.home.TierCeremony
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
-import com.velvetrope.app.ui.settings.SettingsScreen
+import com.velvetrope.app.ui.office.BackOfficeScreen
+import com.velvetrope.app.ui.nav.Tab
+import com.velvetrope.app.ui.nav.TabBar
+import com.velvetrope.app.ui.research.ResearchScreen
+import com.velvetrope.app.ui.research.Study
+import com.velvetrope.app.ui.research.StudyArt
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrapPoster
@@ -160,6 +165,15 @@ class ScreenshotTest {
     private fun shot(name: String, content: @Composable () -> Unit) =
         paparazzi.snapshot(name) { VelvetTheme { content() } }
 
+    /** A tab screen with the bar along the bottom, as the app shows it. */
+    @Composable
+    private fun WithBar(tab: Tab, content: @Composable () -> Unit) {
+        Column(Modifier.fillMaxSize().background(Velvet.Night)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            TabBar(tab, onSelect = {})
+        }
+    }
+
     private val gateBase = GateUi(
         persona = Persona.BIG_MO,
         appLabel = "TikTok",
@@ -211,7 +225,7 @@ class ScreenshotTest {
 
     @Test fun gate_waiting() = shot("gate_waiting") {
         GateScreen(
-            gateBase.copy(step = GateStep.WAITING, waitTotal = 30, waitLeft = 18, line = "Rope opens when I say it opens."),
+            gateBase.copy(step = GateStep.WAITING, waitTotal = 30, waitLeft = 18, line = "Rope opens when I say it opens.", fact = Study.CHECKING),
             GateActions.None, animate = false,
         )
     }
@@ -225,7 +239,7 @@ class ScreenshotTest {
 
     @Test fun gate_walked_away() = shot("gate_walked_away") {
         GateScreen(
-            gateBase.copy(step = GateStep.WALKED_AWAY, trustDelta = 3, walkAwaysToday = 2, line = "Respect. Not everybody walks away."),
+            gateBase.copy(step = GateStep.WALKED_AWAY, trustDelta = 3, walkAwaysToday = 2, line = "Respect. Not everybody walks away.", fact = Study.PAUSE),
             GateActions.None, animate = false,
         )
     }
@@ -304,13 +318,9 @@ class ScreenshotTest {
             perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
             greeting = "Lockdown's on. Good. I like a quiet door.",
             today = TodayStats.of(engine, counted, now),
-            wrap = WeeklyWrap.compute(counted, now, counted.persona),
             appLabel = { labels[it] ?: it },
-            appIcon = { null },
             formatTime = ::fmt,
-            duty = duty,
-            dutyDetail = duty.detail(localNow, clock),
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+            onFix = {},
             animate = false,
             ledger = ledger,
             lockdown = LockdownUi(left = "1h 24m", ends = "11:54 PM", progress = 0.7f),
@@ -335,13 +345,9 @@ class ScreenshotTest {
                 perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
                 greeting = "Quiet night so far.",
                 today = TodayStats.of(engine, history, now),
-                wrap = WeeklyWrap.compute(history, now, history.persona),
                 appLabel = { labels[it] ?: it },
-                appIcon = { null },
                 formatTime = ::fmt,
-                duty = duty,
-                dutyDetail = duty.detail(localNow, clock),
-                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                onFix = {},
                 animate = false,
                 ledger = ledger,
                 logOpen = true,
@@ -383,13 +389,9 @@ class ScreenshotTest {
                 perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
                 greeting = "Quiet night so far.",
                 today = TodayStats.of(engine, counted, now),
-                wrap = WeeklyWrap.compute(counted, now, counted.persona),
                 appLabel = { labels[it] ?: it },
-                appIcon = { null },
                 formatTime = ::fmt,
-                duty = duty,
-                dutyDetail = duty.detail(localNow, clock),
-                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                onFix = {},
                 animate = false,
                 ledger = ledger,
             )
@@ -402,42 +404,38 @@ class ScreenshotTest {
     }
 
     @Test fun home() = shot("home") {
-        HomeScreen(
-            state = history,
-            perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = false),
-            greeting = "Quiet night so far.",
-            today = TodayStats.of(engine, history, now),
-            wrap = WeeklyWrap.compute(history, now, history.persona),
-            appLabel = { labels[it] ?: it },
-            appIcon = { null },
-            formatTime = ::fmt,
-            duty = duty,
-            dutyDetail = duty.detail(localNow, clock),
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
-            animate = false,
-            ledger = ledger,
-        )
-    }
-
-    /** The whole Home list, to see the time-back card and the log below the fold. */
-    @Test fun home_full() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 4200))
-        shot("home_full") {
+        WithBar(Tab.DOOR) {
             HomeScreen(
-                state = counted,
-                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+                state = history,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = false),
                 greeting = "Quiet night so far.",
-                today = TodayStats(0, 0, 0, emptyList()),
-                wrap = WeeklyWrap.compute(counted, now, counted.persona),
+                today = TodayStats.of(engine, history, now),
                 appLabel = { labels[it] ?: it },
-                appIcon = { null },
                 formatTime = ::fmt,
-                duty = duty,
-                dutyDetail = duty.detail(localNow, clock),
-                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                onFix = {},
                 animate = false,
                 ledger = ledger,
             )
+        }
+    }
+
+    /** The whole Door tab, down to the log, with the bar. */
+    @Test fun home_full() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+        shot("home_full") {
+            WithBar(Tab.DOOR) {
+                HomeScreen(
+                    state = counted,
+                    perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+                    greeting = "Quiet night so far.",
+                    today = TodayStats(0, 0, 0, emptyList()),
+                    appLabel = { labels[it] ?: it },
+                    formatTime = ::fmt,
+                    onFix = {},
+                    animate = false,
+                    ledger = ledger,
+                )
+            }
         }
     }
 
@@ -448,13 +446,9 @@ class ScreenshotTest {
             perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
             greeting = "Quiet night so far.",
             today = TodayStats.of(engine, counted, now),
-            wrap = WeeklyWrap.compute(counted, now, counted.persona),
             appLabel = { labels[it] ?: it },
-            appIcon = { null },
             formatTime = ::fmt,
-            duty = duty,
-            dutyDetail = duty.detail(localNow, clock),
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+            onFix = {},
             animate = false,
             ledger = met,
             goalParty = true,
@@ -465,14 +459,27 @@ class ScreenshotTest {
     @Test fun the_tab() {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3600))
         shot("the_tab") {
-            TheTabScreen(ledger, Persona.BIG_MO, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {}, onBack = {})
+            WithBar(Tab.TAB) {
+                TheTabScreen(ledger, Persona.BIG_MO, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {})
+            }
+        }
+    }
+
+    /** A goal set (ring filling), a day tapped, and both pills opened. */
+    @Test fun the_tab_goal_open() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3600))
+        shot("the_tab_goal_open") {
+            TheTabScreen(
+                ledger.copy(goalMinutes = 240), Persona.BIG_MO, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {},
+                goalOpen = true, methodOpen = true, selectedDay = 1,
+            )
         }
     }
 
     @Test fun the_tab_empty() = shot("the_tab_empty") {
         TheTabScreen(
             TimeLedger.compute(DoorState(guestList = setOf(tiktok)), emptyList(), now, zone),
-            Persona.SARGE, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {}, onBack = {},
+            Persona.SARGE, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {},
         )
     }
 
@@ -501,18 +508,20 @@ class ScreenshotTest {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 4000))
         shot("wrapped_screen") {
             val wrap = WeeklyWrap.compute(counted, now, counted.persona)
-            WrappedScreen(
-                wrap = wrap,
-                persona = counted.persona,
-                dateRange = "Dec 1 – Dec 8",
-                appLabel = { labels[it] ?: it },
-                appIcon = { null },
-                onBack = {},
-                onShare = {},
-                timeBack = TimeLedger.savedBetween(counted, sessions, wrap.from, wrap.to),
-                insights = Insights.of(counted.events, zone, now),
-                formatHour = { h -> clock(LocalTime.of(h, 0)) },
-            )
+            WithBar(Tab.WRAPPED) {
+                WrappedScreen(
+                    wrap = wrap,
+                    persona = counted.persona,
+                    dateRange = "Dec 1 – Dec 8",
+                    appLabel = { labels[it] ?: it },
+                    appIcon = { null },
+                    onShare = {},
+                    timeBack = TimeLedger.savedBetween(counted, sessions, wrap.from, wrap.to),
+                    insights = Insights.of(counted.events, zone, now),
+                    formatHour = { h -> clock(LocalTime.of(h, 0)) },
+                    youPerDay = 64 * 60_000L,
+                )
+            }
         }
     }
 
@@ -525,13 +534,9 @@ class ScreenshotTest {
                 perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = false),
                 greeting = "Quiet night so far.",
                 today = TodayStats.of(engine, history, now),
-                wrap = WeeklyWrap.compute(history, now, history.persona),
                 appLabel = { labels[it] ?: it },
-                appIcon = { null },
                 formatTime = ::fmt,
-                duty = duty,
-                dutyDetail = duty.detail(localNow, clock),
-                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                onFix = {},
                 animate = false,
             )
         }
@@ -543,13 +548,9 @@ class ScreenshotTest {
             perms = PermissionStatus(),
             greeting = "The door is attended, sir. Mostly.",
             today = TodayStats(0, 0, 0, emptyList()),
-            wrap = WeeklyWrap.compute(DoorState(), now, Persona.AMBROSE),
             appLabel = { labels[it] ?: it },
-            appIcon = { null },
             formatTime = ::fmt,
-            duty = Duty.of(Schedule(), localNow),
-            dutyDetail = Duty.of(Schedule(), localNow).detail(localNow),
-            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+            onFix = {},
             animate = false,
         )
     }
@@ -696,20 +697,48 @@ class ScreenshotTest {
     @Test fun onboarding_your_time() = onboarding(5, PermissionStatus(usage = true, overlay = true), usage = UsageSummary.of(sessions, guests, zone))
     @Test fun onboarding_your_time_no_data() = onboarding(5, PermissionStatus(usage = true, overlay = true), "_no_data", UsageSummary.of(emptyList(), guests, zone))
 
-    @Test fun settings() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3500))
-        shot("settings") {
-            SettingsScreen(
-                state = history,
-                perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-                version = "0.7.0",
-                onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
-                dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
-            )
+    /** The back office, house rules open, with the bar at the bottom. */
+    @Test fun back_office() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3600))
+        shot("back_office") {
+            WithBar(Tab.OFFICE) {
+                BackOfficeScreen(
+                    state = counted,
+                    perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
+                    version = "0.8.0",
+                    duty = duty,
+                    dutyDetail = duty.detail(localNow, clock),
+                    appLabel = { labels[it] ?: it },
+                    appIcon = { null },
+                    onPersona = {}, onGrant = {}, onGuests = {}, onHours = {}, onBook = {}, onResearch = {},
+                    rulesOpen = true,
+                )
+            }
         }
     }
 
-    /** At risk (cracked, warning pill), the back of a VIP card, and a Legend catching the light. */
+    /** The research library with one study open. */
+    @Test fun research() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
+        shot("research") { ResearchScreen(onBack = {}, open = Study.PAUSE) }
+    }
+
+    /** Every study's picture at banner size, to check the drawings. */
+    @Test fun research_art() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 2600))
+        shot("research_art") {
+            SpotlightBackdrop(curtains = false) {
+                Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Study.entries.forEach { StudyArt(it, Modifier.fillMaxWidth().height(150.dp), corner = 16.dp) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Study.entries.forEach { StudyArt(it, Modifier.size(64.dp), corner = 12.dp) }
+                    }
+                }
+            }
+        }
+    }
+
+    /** At risk (warning pill, no crack), the back of a VIP card, and a Legend catching the light. */
     @Test fun cards() = shot("cards") {
         SpotlightBackdrop(curtains = false) {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -1,5 +1,22 @@
-package com.velvetrope.app.ui.settings
+package com.velvetrope.app.ui.office
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import com.velvetrope.app.data.Duty
+import com.velvetrope.app.ui.home.ShortcutRow
+import com.velvetrope.app.ui.research.Study
+import com.velvetrope.app.ui.research.StudyArt
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.background
@@ -34,13 +51,10 @@ import com.velvetrope.app.ui.components.PermissionChecklist
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
 import com.velvetrope.app.ui.components.SectionCard
-import com.velvetrope.app.ui.onboarding.Research
 import com.velvetrope.app.ui.components.SpotlightBackdrop
-import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorState
-import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
 import com.velvetrope.core.Trust
@@ -48,20 +62,25 @@ import com.velvetrope.core.TrustEvent
 import com.velvetrope.core.ordinal
 
 @Composable
-fun SettingsScreen(
+fun BackOfficeScreen(
     state: DoorState,
     perms: PermissionStatus,
     version: String,
-    onBack: () -> Unit,
+    duty: Duty,
+    dutyDetail: String,
+    appLabel: (String) -> String,
+    appIcon: (String) -> ImageBitmap?,
     onPersona: (Persona) -> Unit,
     onGrant: (PermissionKind) -> Unit,
     onGuests: () -> Unit,
-    dutyText: String,
     onHours: () -> Unit,
     onBook: () -> Unit,
+    onResearch: () -> Unit,
     onSounds: (Boolean) -> Unit = {},
     onHaptics: (Boolean) -> Unit = {},
+    rulesOpen: Boolean = false,
 ) {
+    var rules by rememberSaveable { mutableStateOf(rulesOpen) }
     SpotlightBackdrop(curtains = false) {
         Column(
             Modifier
@@ -69,10 +88,15 @@ fun SettingsScreen(
                 .systemBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TopBar("The back office", onBack)
-            SectionCard(title = "Your bouncer") {
+            Text("BACK OFFICE", fontFamily = Anton, fontSize = 30.sp, letterSpacing = 1.sp, color = Velvet.Text, modifier = Modifier.padding(top = 6.dp))
+
+            Group("The door")
+            ShortcutRow(state, duty, dutyDetail, appLabel, appIcon, onHours, onGuests, onBook)
+
+            Group("Your bouncer")
+            SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Persona.entries.forEach { p ->
                         val selected = p == state.persona
@@ -93,84 +117,56 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("${state.persona.title}. ${state.persona.tagline}", style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Velvet.Outline.copy(alpha = 0.7f)))
+                Spacer(Modifier.height(12.dp))
+                Toggle("Sounds", "Small door sounds. Never on vibrate or silent.", state.sounds, onSounds)
+                Spacer(Modifier.height(8.dp))
+                Toggle("Haptics", "A nudge at the rope, a tick while you wait.", state.haptics, onHaptics)
             }
-            SectionCard(
-                title = "Door hours",
-                trailing = { PillButton("Edit", onClick = onHours, filled = false) },
-            ) {
-                Text(dutyText, style = MaterialTheme.typography.titleSmall, color = Velvet.Text)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    if (state.schedule.alwaysOn) "The bouncer works around the clock. Set shifts to give yourself time off."
-                    else "${state.schedule.shifts.size} shift(s). Off duty, guarded apps open freely and nothing counts.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Velvet.TextDim,
-                )
-            }
-            SectionCard(
-                title = "Excuse Book · ${state.excuseBook.size}/${ExcuseBook.CAPACITY}",
-                trailing = { PillButton("Open", onClick = onBook, filled = false) },
-            ) {
-                Text(
-                    "Your own excuses. Only ${ExcuseBook.CAPACITY} fit; a new one tears out the one you used longest ago. Tear out any you're done with.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Velvet.TextDim,
-                )
-            }
-            SectionCard(title = "Sounds & haptics") {
-                Toggle("Sounds", "Small door sounds. Never while your phone is on vibrate or silent.", state.sounds, onSounds)
-                Spacer(Modifier.height(10.dp))
-                Toggle("Haptics", "A nudge when the rope opens, a tick while you wait, a thud when the door says no.", state.haptics, onHaptics)
-            }
-            SectionCard(title = "What the bouncer needs") {
+
+            Group("What the bouncer needs")
+            SectionCard {
                 PermissionChecklist(perms, onGrant)
             }
+
+            Group("About")
+            ResearchRow(onResearch)
             SectionCard(
-                title = "Guest list",
-                trailing = { PillButton("Edit", onClick = onGuests, filled = false) },
+                title = "House rules",
+                trailing = { PillButton(if (rules) "Hide" else "Show", onClick = { rules = !rules }, filled = false) },
             ) {
                 Text(
-                    "${state.guestList.size} apps need a reason to open.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Velvet.TextDim,
-                )
-            }
-            SectionCard(title = "House rules") {
-                Rule(TrustEvent.WALKED_AWAY, "Walk away from the door", Velvet.Mint)
-                Rule(TrustEvent.PROMISE_KEPT, "Leave before your time runs out", Velvet.Mint)
-                Rule(TrustEvent.LEFT_IN_GRACE, "Leave within a minute of “time's up”", Velvet.TextDim)
-                Rule(TrustEvent.BUSY_DAY, "Go in a ${ordinal(Trust.FREE_VISITS_PER_DAY + 1)} time (or more) in one day", Velvet.Amber)
-                Rule(TrustEvent.PUSHED, "Push for more minutes than offered", Velvet.Amber)
-                Rule(TrustEvent.EXTENDED, "Beg for two more minutes", Velvet.Amber)
-                Rule(TrustEvent.PROMISE_BROKEN, "Break your promise", Velvet.Danger)
-                Rule(TrustEvent.LOCKDOWN_BROKEN, "End a lockdown early", Velvet.Danger)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Good moves earn ${Trust.DAILY_GAIN_CAP} points a day at most. Losses have no limit. " +
-                        "VIP starts at ${Tier.VIP.minScore}, Legend at ${Tier.LEGEND.minScore}.",
+                    "Good moves earn trust, slips cost it. Your card's tier follows the score.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Velvet.TextDim,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Every visit today makes the line longer: 0, 5, 15, 30, 45, then 60 seconds. " +
-                        "VIPs skip a step, Legends skip two; Thin Ice and Blacklisted add one.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Velvet.TextFaint,
-                )
-            }
-            SectionCard(title = "The research") {
-                Research.sources.forEachIndexed { i, src ->
-                    if (i > 0) Spacer(Modifier.height(10.dp))
-                    Text(src.finding, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text)
-                    Text(src.cite, style = MaterialTheme.typography.bodySmall, color = Velvet.TextFaint)
+                AnimatedVisibility(rules) {
+                    Column(Modifier.padding(top = 10.dp)) {
+                        Rule(TrustEvent.WALKED_AWAY, "Walk away from the door", Velvet.Mint)
+                        Rule(TrustEvent.PROMISE_KEPT, "Leave before your time runs out", Velvet.Mint)
+                        Rule(TrustEvent.LEFT_IN_GRACE, "Leave within a minute of “time's up”", Velvet.TextDim)
+                        Rule(TrustEvent.BUSY_DAY, "Go in a ${ordinal(Trust.FREE_VISITS_PER_DAY + 1)} time (or more) in one day", Velvet.Amber)
+                        Rule(TrustEvent.PUSHED, "Push for more minutes than offered", Velvet.Amber)
+                        Rule(TrustEvent.EXTENDED, "Beg for two more minutes", Velvet.Amber)
+                        Rule(TrustEvent.PROMISE_BROKEN, "Break your promise", Velvet.Danger)
+                        Rule(TrustEvent.LOCKDOWN_BROKEN, "End a lockdown early", Velvet.Danger)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Good moves earn ${Trust.DAILY_GAIN_CAP} points a day at most. Losses have no limit. " +
+                                "VIP starts at ${Tier.VIP.minScore}, Legend at ${Tier.LEGEND.minScore}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Velvet.TextDim,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Every visit today makes the line longer: 0, 5, 15, 30, 45, then 60 seconds. " +
+                                "VIPs skip a step, Legends skip two; Thin Ice and Blacklisted add one.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Velvet.TextFaint,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Time back is an estimate: a walk-away counts as one usual visit to that app, measured from your phone's usage before the Bouncer.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Velvet.TextDim,
-                )
             }
             SectionCard(title = "Privacy") {
                 Text(
@@ -184,9 +180,48 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = Velvet.TextFaint,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
             )
         }
+    }
+}
+
+/** A brass heading with a hairline, above each group. */
+@Composable
+private fun Group(title: String) {
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = Velvet.Brass, letterSpacing = 2.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(Velvet.Brass.copy(alpha = 0.28f)))
+    }
+}
+
+/** The door into the research library: three of its pictures fanned out. */
+@Composable
+private fun ResearchRow(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Velvet.Surface2.copy(alpha = 0.95f), Velvet.Surface.copy(alpha = 0.95f))))
+            .border(1.dp, Velvet.Brass.copy(alpha = 0.4f), shape)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(44.dp + 26.dp * 2).height(52.dp)) {
+            listOf(Study.WORLD, Study.CHECKING, Study.PAUSE).forEachIndexed { i, study ->
+                StudyArt(study, Modifier.offset(x = 26.dp * i).size(52.dp), corner = 12.dp)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("THE RESEARCH", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass)
+            Spacer(Modifier.height(2.dp))
+            Text("${Study.entries.size} studies, in plain words", style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Velvet.TextDim, modifier = Modifier.size(22.dp))
     }
 }
 

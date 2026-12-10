@@ -1,7 +1,6 @@
 package com.velvetrope.app.ui.tab
 
-import com.velvetrope.app.ui.components.Morphs
-import com.velvetrope.app.ui.components.morph
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,14 +20,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +48,9 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -50,6 +58,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,9 +68,9 @@ import com.velvetrope.app.ui.components.AppIcon
 import com.velvetrope.app.ui.components.EmptyState
 import com.velvetrope.app.ui.components.Quiet
 import com.velvetrope.app.ui.components.SpotlightBackdrop
-import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.components.quietLine
-import com.velvetrope.app.ui.theme.Anton
+import com.velvetrope.app.ui.research.ResearchSlip
+import com.velvetrope.app.ui.research.Study
 import com.velvetrope.app.ui.theme.DmSans
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.AppLedger
@@ -77,17 +86,23 @@ import kotlin.math.ceil
 
 private val Mono = FontFamily.Monospace
 
-/** "The Tab": a club bar receipt of the week's time spent and time handed back. */
+/** "The Tab": a short club receipt of the week's time used and time handed back. */
 @Composable
 fun TheTabScreen(
     ledger: TimeLedger?,
     persona: Persona,
+    /** "Week of Dec 7" */
     weekLabel: String,
     appLabel: (String) -> String,
     appIcon: (String) -> ImageBitmap?,
     onGoal: (Int?) -> Unit,
-    onBack: () -> Unit,
+    onResearch: () -> Unit = {},
+    goalOpen: Boolean = false,
+    methodOpen: Boolean = false,
+    selectedDay: Int? = null,
 ) {
+    var goals by rememberSaveable { mutableStateOf(goalOpen) }
+    var method by rememberSaveable { mutableStateOf(methodOpen) }
     SpotlightBackdrop(curtains = false, glow = TabInk.Saved) {
         Column(
             Modifier
@@ -96,90 +111,150 @@ fun TheTabScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
-            TopBar("The tab", onBack)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(6.dp))
             Receipt {
-                Text("BOUNCER", fontFamily = Anton, fontSize = 15.sp, letterSpacing = 5.sp, color = Velvet.Brass, modifier = Modifier.align(Alignment.CenterHorizontally))
-                Text(weekLabel.uppercase(), fontFamily = Mono, fontSize = 12.sp, color = Velvet.TextDim, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(
+                    "THE TAB · " + weekLabel.uppercase(),
+                    fontFamily = Mono,
+                    fontSize = 12.sp,
+                    letterSpacing = 2.sp,
+                    color = Velvet.Brass,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
                 Perforation()
                 if (ledger == null || !ledger.hasData) {
                     EmptyState(persona, "The tab is empty", quietLine(persona, Quiet.TAB))
                 } else {
-                    TabBody(ledger, appLabel, appIcon)
+                    TabBody(ledger, appLabel, appIcon, selectedDay)
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            if (ledger != null) GoalPicker(ledger, onGoal)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "How it's counted: walking away is worth one usual visit to that app, measured from your phone's own usage " +
-                    "before the Bouncer. Leaving on time is worth the part of a usual visit you didn't use. Breaking a promise is worth nothing. " +
-                    "Overlaps count once. These are estimates, rounded down, and never leave your phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Velvet.TextFaint,
-            )
+            if (ledger != null) {
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallPill(
+                        ledger.goalMinutes?.let { "Goal: " + TimeText.short(it * 60_000L) } ?: "Set a goal",
+                        Icons.Outlined.Edit,
+                        goals,
+                    ) { goals = !goals }
+                    SmallPill("How it's counted", Icons.Outlined.Info, method) { method = !method }
+                }
+                AnimatedVisibility(goals) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GoalChip("Off", ledger.goalMinutes == null, Modifier.weight(1f)) { onGoal(null) }
+                        WeeklyGoal.OPTIONS.forEach { m ->
+                            GoalChip(TimeText.short(m * 60_000L), ledger.goalMinutes == m, Modifier.weight(1f)) { onGoal(m) }
+                        }
+                    }
+                }
+                AnimatedVisibility(method) {
+                    Text(
+                        "A walk-away is worth one usual visit to that app, measured from your phone's usage before the Bouncer. " +
+                            "Leaving on time is worth the part of a visit you didn't use; a broken promise is worth nothing. " +
+                            "Estimates, rounded down. They never leave your phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Velvet.TextDim,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            ResearchSlip(Study.GUESSES, onClick = onResearch)
             Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun ColumnScope.TabBody(ledger: TimeLedger, appLabel: (String) -> String, appIcon: (String) -> ImageBitmap?) {
+private fun ColumnScope.TabBody(ledger: TimeLedger, appLabel: (String) -> String, appIcon: (String) -> ImageBitmap?, selectedDay: Int?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        HeroFigure(approx(ledger.savedWeek), TabInk.Saved, 44.sp)
-        Text("BACK THIS WEEK", style = MaterialTheme.typography.labelMedium, color = Velvet.TextDim, letterSpacing = 2.sp)
+        HeroRing(ledger, Modifier.size(188.dp))
         if (ledger.savedPerDay > 0) {
-            Spacer(Modifier.height(4.dp))
-            Text("≈ ${TimeText.perYear(ledger.savedPerDay)} at this pace", style = MaterialTheme.typography.bodyMedium, color = Velvet.Text)
+            Spacer(Modifier.height(6.dp))
+            Text("≈ " + TimeText.perYear(ledger.savedPerDay), style = MaterialTheme.typography.bodyMedium, color = Velvet.Text, fontWeight = FontWeight.Medium)
         }
     }
     Spacer(Modifier.height(18.dp))
-    WeekChart(ledger.week, ledger.today)
-    Perforation()
-    Text("BY THE DOOR", fontFamily = Mono, fontSize = 12.sp, color = Velvet.Brass, letterSpacing = 1.sp)
-    Spacer(Modifier.height(10.dp))
-    ledger.apps.forEachIndexed { i, app ->
-        if (i > 0) Spacer(Modifier.height(14.dp))
-        AppLine(app, appLabel(app.app), appIcon(app.app))
+    WeekChart(ledger.week, ledger.today, selectedDay)
+    if (ledger.apps.isNotEmpty()) {
+        Perforation()
+        val top = ledger.apps.maxOf { it.usedWeek + it.savedWeek }.coerceAtLeast(1)
+        ledger.apps.forEachIndexed { i, app ->
+            if (i > 0) Spacer(Modifier.height(12.dp))
+            AppRow(app, appLabel(app.app), appIcon(app.app), top)
+        }
     }
     Perforation()
-    TotalLine("USED THIS WEEK", TimeText.short(ledger.usedWeek))
-    TotalLine("USED TODAY", TimeText.short(ledger.usedToday))
-    TotalLine("TIME BACK", approx(ledger.savedWeek), TabInk.Saved, bold = true)
-    TotalLine("AT THIS PACE", if (ledger.savedPerDay > 0) "≈ " + TimeText.perYear(ledger.savedPerDay).uppercase() else "—")
-    Spacer(Modifier.height(12.dp))
-    Text("THANK YOU FOR LEAVING", fontFamily = Mono, fontSize = 11.sp, color = Velvet.TextFaint, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+    TotalLine("USED", TimeText.short(ledger.usedWeek), TabInk.Used)
+    TotalLine("BACK", approx(ledger.savedWeek), TabInk.Saved, bold = true)
 }
 
+/** The week's time back in the middle of a ring that fills towards the goal (a plain ring with no goal). */
 @Composable
-private fun AppLine(app: AppLedger, label: String, icon: ImageBitmap?) {
+private fun HeroRing(ledger: TimeLedger, modifier: Modifier) {
+    val progress = ledger.goalProgress
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 10.dp.toPx()
+            val inset = stroke + 4.dp.toPx()
+            val arc = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            drawCircle(Brush.radialGradient(listOf(TabInk.Saved.copy(alpha = 0.2f), Color.Transparent)), size.minDimension / 2f)
+            if (progress == null) {
+                drawArc(TabInk.Saved.copy(alpha = 0.5f), 0f, 360f, false, topLeft, arc, style = Stroke(2.dp.toPx()))
+            } else {
+                drawArc(Color.Black.copy(alpha = 0.35f), 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
+                val sweep = 360f * progress
+                if (sweep > 0f) {
+                    drawArc(TabInk.Saved.copy(alpha = 0.28f), -90f, sweep, false, topLeft, arc, style = Stroke(stroke * 2f, cap = StrokeCap.Round))
+                    drawArc(TabInk.Saved, -90f, sweep, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val figure = approx(ledger.savedWeek)
+            HeroFigure(figure, TabInk.Saved, if (figure.length > 6) 28.sp else 38.sp)
+            Text("BACK", style = MaterialTheme.typography.labelMedium, color = Velvet.TextDim, letterSpacing = 3.sp)
+            if (ledger.goalReached) {
+                Spacer(Modifier.height(2.dp))
+                Text("GOAL MET", style = MaterialTheme.typography.labelSmall, color = TabInk.Saved, letterSpacing = 2.sp)
+            }
+        }
+    }
+}
+
+/** Icon, name, a two-tone bar (used, then back) and the time back. */
+@Composable
+private fun AppRow(app: AppLedger, label: String, icon: ImageBitmap?, top: Long) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(icon, label, 34.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleSmall, color = Velvet.Text)
-            Text(
-                "${TimeText.short(app.usedToday)} today · ${TimeText.short(app.usedWeek)} this week",
-                fontFamily = Mono, fontSize = 11.sp, color = Velvet.TextDim,
-            )
-            Text(
-                buildString {
-                    append(if (app.walkAways == 1) "1 walk-away" else "${app.walkAways} walk-aways")
-                    append(" · ~${app.typicalMinutes} min a visit before")
-                },
-                fontFamily = Mono, fontSize = 11.sp, color = Velvet.TextFaint,
-            )
+        AppIcon(icon, label, 28.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, color = Velvet.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Canvas(Modifier.width(64.dp).height(6.dp)) {
+            val r = CornerRadius(size.height / 2f)
+            drawRoundRect(Color.White.copy(alpha = 0.07f), cornerRadius = r)
+            val used = size.width * app.usedWeek / top
+            val saved = size.width * app.savedWeek / top
+            if (saved > 0f) drawRoundRect(TabInk.Saved, Offset(0f, 0f), Size((used + saved).coerceAtLeast(size.height), size.height), r)
+            if (used > 0f) drawRoundRect(TabInk.Used, Offset(0f, 0f), Size(used.coerceAtLeast(size.height), size.height), r)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(approx(app.savedWeek), fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Velvet.Text)
-            Text("back", fontFamily = Mono, fontSize = 10.sp, color = Velvet.TextFaint)
-        }
+        Text(
+            if (app.savedWeek > 0) "+" + TimeText.short(app.savedWeek) else "0m",
+            fontFamily = Mono,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (app.savedWeek > 0) TabInk.Saved else Velvet.TextFaint,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(64.dp),
+        )
     }
 }
 
 @Composable
-private fun TotalLine(label: String, value: String, accent: Color = Velvet.Text, bold: Boolean = false) {
+private fun TotalLine(label: String, value: String, accent: Color, bold: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+        Spacer(Modifier.width(8.dp))
         Text(label, fontFamily = Mono, fontSize = 13.sp, color = Velvet.TextDim)
         // Dotted leader, like a printed bill.
         Canvas(Modifier.weight(1f).height(10.dp).padding(horizontal = 6.dp)) {
@@ -191,45 +266,44 @@ private fun TotalLine(label: String, value: String, accent: Color = Velvet.Text,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5.dp.toPx(), 4.dp.toPx())),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (accent != Velvet.Text) {
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(value, fontFamily = Mono, fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, color = Velvet.Text)
-        }
+        Text(value, fontFamily = Mono, fontSize = if (bold) 15.sp else 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, color = Velvet.Text)
     }
 }
 
 /**
- * Monday to Sunday, a pair of bars a day: time used (pink) beside time back (mint). Tap a day to read
- * its numbers; the per-app lines and totals below carry the same figures as text.
+ * Monday to Sunday, a pair of bars a day: time used (pink) beside time back (mint). Tap a day and the
+ * legend line turns into that day's numbers; tap it again to clear.
  */
 @Composable
 fun WeekChart(week: List<DayTally>, today: LocalDate, initial: Int? = null) {
-    val todayIndex = week.indexOfFirst { it.date == today }.coerceAtLeast(0)
-    var selected by remember(week) { mutableIntStateOf(initial ?: todayIndex) }
+    var selected by remember(week) { mutableStateOf(initial) }
     val measurer = rememberTextMeasurer()
-    val day = week.getOrNull(selected)
+    val day = selected?.let { week.getOrNull(it) }
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LegendKey(TabInk.Used, "Used")
-            Spacer(Modifier.width(14.dp))
-            LegendKey(TabInk.Saved, "Time back ≈")
+        Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (day == null) {
+                LegendKey(TabInk.Used, "Used")
+                Spacer(Modifier.width(14.dp))
+                LegendKey(TabInk.Saved, "Back")
+            } else {
+                Text(
+                    day.date.dayOfWeek.getDisplayName(DateStyle.SHORT, Locale.US),
+                    fontFamily = Mono,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Velvet.Text,
+                )
+                Spacer(Modifier.width(12.dp))
+                if (day.date.isAfter(today)) {
+                    Text("still to come", fontFamily = Mono, fontSize = 12.sp, color = Velvet.TextDim)
+                } else {
+                    LegendKey(TabInk.Used, TimeText.short(day.usedMillis), mono = true)
+                    Spacer(Modifier.width(14.dp))
+                    LegendKey(TabInk.Saved, approx(day.savedMillis), mono = true)
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            when {
-                day == null -> ""
-                day.date.isAfter(today) -> day.date.dayOfWeek.getDisplayName(DateStyle.FULL, Locale.US) + " · still to come"
-                else -> day.date.dayOfWeek.getDisplayName(DateStyle.FULL, Locale.US) +
-                    " · used ${TimeText.short(day.usedMillis)} · back ${approx(day.savedMillis)}"
-            },
-            fontFamily = Mono,
-            fontSize = 12.sp,
-            color = Velvet.Text,
-        )
-        Spacer(Modifier.height(10.dp))
         val top = week.maxOfOrNull { maxOf(it.usedMillis, it.savedMillis) } ?: 0L
         val hours = ceil(top / 3_600_000.0).toLong().coerceAtLeast(1)
         val scaleTop = hours * 3_600_000L
@@ -237,21 +311,25 @@ fun WeekChart(week: List<DayTally>, today: LocalDate, initial: Int? = null) {
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(132.dp)
+                .height(120.dp)
                 .pointerInput(week) {
-                    detectTapGestures { p -> selected = (p.x / (size.width / 7f)).toInt().coerceIn(0, 6) }
+                    detectTapGestures { p ->
+                        val i = (p.x / (size.width / 7f)).toInt().coerceIn(0, 6)
+                        selected = if (selected == i) null else i
+                    }
                 },
         ) {
             val chartTop = 14.dp.toPx()
             val plotH = size.height - chartTop
             val slot = size.width / 7f
-            // Selected day sits on a faint panel.
-            drawRoundRect(
-                Velvet.Surface2.copy(alpha = 0.7f),
-                topLeft = Offset(slot * selected + 2.dp.toPx(), 0f),
-                size = Size(slot - 4.dp.toPx(), size.height),
-                cornerRadius = CornerRadius(8.dp.toPx()),
-            )
+            selected?.let { s ->
+                drawRoundRect(
+                    Velvet.Surface2.copy(alpha = 0.7f),
+                    topLeft = Offset(slot * s + 2.dp.toPx(), 0f),
+                    size = Size(slot - 4.dp.toPx(), size.height),
+                    cornerRadius = CornerRadius(8.dp.toPx()),
+                )
+            }
             // One recessive gridline at the top of the scale.
             drawLine(Velvet.Outline.copy(alpha = 0.6f), Offset(0f, chartTop), Offset(size.width, chartTop), strokeWidth = 1.dp.toPx())
             drawText(measurer, "${hours}h", topLeft = Offset(0f, 0f), style = labelStyle)
@@ -274,37 +352,34 @@ fun WeekChart(week: List<DayTally>, today: LocalDate, initial: Int? = null) {
 }
 
 @Composable
-private fun LegendKey(color: Color, label: String) {
+private fun LegendKey(color: Color, label: String, mono: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
+        if (mono) {
+            Text(label, fontFamily = Mono, fontSize = 12.sp, color = Velvet.Text)
+        } else {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
+        }
     }
 }
 
-/** Pick a weekly time-back goal, or none. */
+/** A small rounded toggle under the receipt. */
 @Composable
-private fun GoalPicker(ledger: TimeLedger, onGoal: (Int?) -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(
+private fun SmallPill(text: String, icon: ImageVector, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
         Modifier
-            .fillMaxWidth()
             .clip(shape)
-            .background(Velvet.Surface)
-            .border(1.dp, Velvet.Outline, shape)
-            .padding(18.dp),
+            .background(if (on) Velvet.Surface2 else Velvet.Surface.copy(alpha = 0.8f))
+            .border(1.dp, if (on) Velvet.Brass.copy(alpha = 0.7f) else Velvet.Outline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("WEEKLY GOAL", style = MaterialTheme.typography.labelMedium, color = Velvet.Brass)
-        Spacer(Modifier.height(4.dp))
-        Text("How much time do you want back each week? The bouncer will throw you a party when you get there.", style = MaterialTheme.typography.bodySmall, color = Velvet.TextDim)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GoalChip("Off", ledger.goalMinutes == null, Modifier.weight(1f)) { onGoal(null) }
-            WeeklyGoal.OPTIONS.forEach { m ->
-                GoalChip(TimeText.short(m * 60_000L), ledger.goalMinutes == m, Modifier.weight(1f)) { onGoal(m) }
-            }
-        }
-        if (ledger.goalMinutes != null) GoalLine(ledger, Modifier.padding(top = 14.dp))
+        Icon(icon, contentDescription = null, tint = Velvet.Brass, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Velvet.Text)
     }
 }
 
@@ -344,7 +419,6 @@ private fun Receipt(content: @Composable ColumnScope.() -> Unit) {
     val shape = ReceiptShape(10.dp)
     Column(
         Modifier
-            .morph(Morphs.TIME_BACK)
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFF1E1628), Color(0xFF150F1D))))

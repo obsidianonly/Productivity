@@ -25,10 +25,10 @@ Approved by the user on 2026-12-10 ("อนุมัติ"), with one addition:
 **Bar.** Custom, not Material: night surface, brass hairline on top, four icons drawn in code (door, receipt, star poster, key). Selected item: brass icon and label with a soft glow pill behind it; others faint. A light haptic tick on switch (respects the haptics setting). Tabs crossfade (no slide).
 
 **Back office groups.**
-- THE DOOR: Guest list (count, how many with a daily limit) › · Door hours (on/off duty text) › · Excuse Book (n/3) ›
+- THE DOOR: three tiles (Door hours with on/off duty, Guest list with icons and how many have a daily limit, Excuse Book n/3), each opening its screen
 - YOUR BOUNCER: persona picker · Sounds & haptics toggles
 - WHAT THE BOUNCER NEEDS: the permission checklist
-- ABOUT: House rules (folded, tap to open) · The research › · Privacy · version
+- ABOUT: The research › (three of its pictures fanned out) · House rules (folded, Show/Hide) · Privacy · version
 
 **Sub-screens.** Guest list, Door hours, Excuse Book and The research open full screen with a back arrow; the bar is hidden there. Back returns to the tab they came from.
 

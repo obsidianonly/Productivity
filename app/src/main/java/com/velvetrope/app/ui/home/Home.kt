@@ -3,7 +3,6 @@ package com.velvetrope.app.ui.home
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,19 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.velvetrope.app.data.Duty
 import com.velvetrope.app.feel.Buzz
 import com.velvetrope.app.feel.rememberFeel
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
-import com.velvetrope.app.ui.components.Morphs
 import com.velvetrope.app.ui.components.NeonSign
-import com.velvetrope.app.ui.components.morph
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
 import com.velvetrope.app.ui.components.SectionCard
@@ -69,7 +60,6 @@ import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
 import com.velvetrope.core.TierChange
 import com.velvetrope.core.Trust
-import com.velvetrope.core.WeeklyWrap
 import com.velvetrope.core.TimeLedger
 import com.velvetrope.core.TimeText
 import com.velvetrope.core.Persona
@@ -77,7 +67,6 @@ import com.velvetrope.app.ui.components.EmptyState
 import com.velvetrope.app.ui.components.Quiet
 import com.velvetrope.app.ui.components.quietLine
 import com.velvetrope.app.ui.tab.GoalParty
-import com.velvetrope.app.ui.tab.TimeBackCard
 
 @Immutable
 data class TodayStats(val visits: Int, val walkAways: Int, val kept: Int, val log: List<DoorEvent>) {
@@ -100,24 +89,14 @@ fun HomeScreen(
     perms: PermissionStatus,
     greeting: String,
     today: TodayStats,
-    wrap: WeeklyWrap,
     appLabel: (String) -> String,
-    appIcon: (String) -> ImageBitmap?,
     formatTime: (Long) -> String,
-    duty: Duty,
-    dutyDetail: String,
-    onWrapped: () -> Unit,
-    onGuests: () -> Unit,
-    onSettings: () -> Unit,
     onFix: (PermissionKind) -> Unit,
-    onHours: () -> Unit,
-    onBook: () -> Unit,
     animate: Boolean = true,
     ceremony: TierChange? = null,
     ceremonyLine: String = "",
     onCeremonyDone: () -> Unit = {},
     ledger: TimeLedger? = null,
-    onTab: () -> Unit = {},
     goalParty: Boolean = false,
     goalLine: String = "",
     onGoalPartyDone: () -> Unit = {},
@@ -134,11 +113,7 @@ fun HomeScreen(
         }
     }
     Box(Modifier.fillMaxSize()) {
-        HomeList(
-            state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail,
-            onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate, ledger, onTab,
-            lockdown, onLockdown, onEndLockdown, logOpen,
-        )
+        HomeList(state, perms, greeting, today, appLabel, formatTime, onFix, animate, lockdown, onLockdown, onEndLockdown, logOpen)
         val partyGoal = ledger?.goalMinutes
         when {
             ceremony != null -> TierCeremony(ceremony, state.persona, ceremonyLine, animate, onCeremonyDone)
@@ -154,21 +129,10 @@ private fun HomeList(
     perms: PermissionStatus,
     greeting: String,
     today: TodayStats,
-    wrap: WeeklyWrap,
     appLabel: (String) -> String,
-    appIcon: (String) -> ImageBitmap?,
     formatTime: (Long) -> String,
-    duty: Duty,
-    dutyDetail: String,
-    onWrapped: () -> Unit,
-    onGuests: () -> Unit,
-    onSettings: () -> Unit,
     onFix: (PermissionKind) -> Unit,
-    onHours: () -> Unit,
-    onBook: () -> Unit,
     animate: Boolean,
-    ledger: TimeLedger?,
-    onTab: () -> Unit,
     lockdown: LockdownUi?,
     onLockdown: (Int) -> Unit,
     onEndLockdown: () -> Unit,
@@ -181,20 +145,7 @@ private fun HomeList(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NeonSign("BOUNCER", fontSize = 30.sp, flicker = animate, textAlign = TextAlign.Start, modifier = Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(Velvet.Surface2)
-                            .border(1.dp, Velvet.Outline, CircleShape)
-                            .clickable(onClick = onSettings),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Velvet.TextDim, modifier = Modifier.size(22.dp))
-                    }
-                }
+                NeonSign("BOUNCER", fontSize = 30.sp, flicker = animate, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             }
             item {
                 Row(verticalAlignment = Alignment.Top) {
@@ -214,18 +165,15 @@ private fun HomeList(
             if (!perms.doorReady) {
                 item { UnstaffedCard(perms, onFix) }
             }
-            // What matters most sits on top: the card, the time back, today. Tools and history follow.
+            // The door tab is about right now: the card, today, a lockdown, tonight's log.
             if (lockdown != null) {
                 item { LockdownCard(lockdown, onLockdown, onEndLockdown) }
             }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST", animate = animate) }
-            item { TimeBackCard(ledger, onTab) }
             item { Tonight(today) }
-            item { ShortcutRow(state, duty, dutyDetail, appLabel, appIcon, onHours, onGuests, onBook) }
             if (lockdown == null) {
                 item { LockdownCard(null, onLockdown, onEndLockdown) }
             }
-            item { WrappedTeaser(wrap, onWrapped) }
             item { LogCard(today.log, state.persona, appLabel, formatTime, logOpen) }
             item {
                 Text(
@@ -278,32 +226,6 @@ private fun Tonight(today: TodayStats) {
             StatTile("${today.visits}", "Let in", Velvet.NeonPink, Modifier.weight(1f).fillMaxHeight())
             StatTile("${today.kept}", "Kept word", Velvet.BrassLight, Modifier.weight(1f).fillMaxHeight())
         }
-    }
-}
-
-@Composable
-private fun WrappedTeaser(wrap: WeeklyWrap, onWrapped: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        Modifier
-            .morph(Morphs.WRAPPED)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Velvet.VelvetDeep, Velvet.VelvetRed, Velvet.NeonPink.copy(alpha = 0.75f))))
-            .border(1.dp, Velvet.NeonPink.copy(alpha = 0.6f), shape)
-            .clickable(onClick = onWrapped)
-            .padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("EXCUSE WRAPPED", fontFamily = Anton, fontSize = 26.sp, color = Velvet.BrassLight, letterSpacing = 1.sp)
-            Text(
-                wrap.topExcuse?.let { "This week's top excuse: “$it” ×${wrap.topExcuseCount}" } ?: "Your week at the door, ready to share.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Velvet.Text,
-            )
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Velvet.BrassLight, modifier = Modifier.size(30.dp))
     }
 }
 

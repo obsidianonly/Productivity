@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import com.velvetrope.app.ui.nav.Tab
 import com.velvetrope.app.MainActivity
 import com.velvetrope.app.R
 import com.velvetrope.app.data.Duty
@@ -92,7 +93,9 @@ class BouncerWidget : AppWidgetProvider() {
             val text = WidgetText.of(state, ledger, now, zone, context.clockFormatter())
             val open = PendingIntent.getActivity(
                 context, 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(MainActivity.EXTRA_TAB, Tab.TAB.name),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             return RemoteViews(context.packageName, R.layout.widget_bouncer).apply {

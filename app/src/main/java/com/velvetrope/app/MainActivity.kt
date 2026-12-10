@@ -19,15 +19,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.velvetrope.app.ui.components.CurtainReveal
-import com.velvetrope.app.ui.components.LocalScreenScope
-import com.velvetrope.app.ui.components.LocalSharedScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,7 +68,12 @@ import com.velvetrope.app.ui.home.HomeScreen
 import com.velvetrope.app.ui.home.LockdownUi
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
-import com.velvetrope.app.ui.settings.SettingsScreen
+import com.velvetrope.app.ui.office.BackOfficeScreen
+import com.velvetrope.app.ui.nav.Tab
+import com.velvetrope.app.ui.nav.TabBar
+import com.velvetrope.app.ui.research.ResearchScreen
+import com.velvetrope.app.ui.research.Study
+import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrappedScreen
 import com.velvetrope.app.feel.Buzz
@@ -109,14 +116,18 @@ import java.util.Locale
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
+    /** A tab asked for by whatever opened the app (the widget asks for The Tab). */
+    private val askedTab = mutableStateOf<Tab?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val fresh = savedInstanceState == null
+        if (fresh) askedTab.value = tabFrom(intent)
         setContent {
             VelvetTheme {
                 Box(Modifier.fillMaxSize()) {
-                    VelvetRoot(velvet)
+                    VelvetRoot(velvet, askedTab.value) { askedTab.value = null }
                     // Opening night: the curtains part once per launch, not on rotation.
                     var curtain by rememberSaveable { mutableStateOf(fresh) }
                     if (curtain) CurtainReveal { curtain = false }
@@ -124,16 +135,30 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        askedTab.value = tabFrom(intent)
+    }
+
+    companion object {
+        /** Name of a [Tab] to open on. */
+        const val EXTRA_TAB = "com.velvetrope.app.extra.TAB"
+
+        private fun tabFrom(intent: Intent?): Tab? =
+            intent?.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.firstOrNull { it.name == name } }
+    }
 }
 
-private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED, HOURS, BOOK, TAB }
+private enum class Sub { GUESTS, HOURS, BOOK, RESEARCH }
 
 private const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
 private const val HOUR_MILLIS = 60L * 60 * 1000
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VelvetRoot(app: VelvetApp) {
+private fun VelvetRoot(app: VelvetApp, askedTab: Tab?, onAsked: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val repo = app.door
@@ -236,132 +261,66 @@ private fun VelvetRoot(app: VelvetApp) {
         return
     }
 
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    // Door hours and the Excuse Book can be opened from Home or Settings; back returns there.
-    var parent by rememberSaveable { mutableStateOf(Screen.HOME) }
-    val open: (Screen) -> Unit = { target ->
-        if (target == Screen.HOURS || target == Screen.BOOK) parent = screen
-        screen = target
+    var tab by rememberSaveable { mutableStateOf(Tab.DOOR) }
+    // Guest list, door hours, the Excuse Book and the research open over the tabs; back returns to the tab.
+    var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
+    var study by rememberSaveable { mutableStateOf<Study?>(null) }
+    LaunchedEffect(askedTab) {
+        if (askedTab != null) {
+            tab = askedTab
+            sub = null
+            onAsked()
+        }
     }
-    val back: () -> Unit = { screen = if (screen == Screen.HOURS || screen == Screen.BOOK) parent else Screen.HOME }
-    BackHandler(enabled = screen != Screen.HOME) { back() }
+    val closeSub: () -> Unit = { sub = null }
+    val openResearch: (Study?) -> Unit = { s ->
+        study = s
+        sub = Sub.RESEARCH
+    }
+    val selectTab: (Tab) -> Unit = { t ->
+        tab = t
+        if (t == Tab.TAB || t == Tab.WRAPPED) now = System.currentTimeMillis()
+        Feel(view, sounds = false, haptics = state.haptics).buzz(Buzz.TICK)
+    }
+    BackHandler(enabled = sub != null) { closeSub() }
+    BackHandler(enabled = sub == null && tab != Tab.DOOR) { tab = Tab.DOOR }
     val timeFormat = remember { DateFormat.getTimeFormat(context) }
     val clock = remember { context.clockFormatter() }
     val catalog = app.catalog
     val scope = rememberCoroutineScope()
     val localNow = remember(now) { LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()) }
     val duty = remember(state.schedule, localNow) { Duty.of(state.schedule, localNow) }
-    val dutyText = remember(duty, localNow) { duty.headline(localNow, clock) }
+    val dutyDetail = remember(duty, localNow) { duty.detail(localNow, clock) }
     val ledger = remember(state, sessions, now) { sessions?.let { TimeLedger.compute(state, it, now, zone) } }
     val lockdown = remember(state.lockdownUntil, state.events, now) { lockdownUi(state, System.currentTimeMillis(), zone, clock) }
 
-    // Cards on Home grow into their full screens (and shrink back) as the screens change.
-    SharedTransitionLayout {
-    CompositionLocalProvider(LocalSharedScope provides this) {
     AnimatedContent(
-        targetState = screen,
+        targetState = sub,
         transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) },
-        label = "screen",
+        label = "sub",
     ) { current ->
-    CompositionLocalProvider(LocalScreenScope provides this) {
         when (current) {
-            Screen.HOME -> {
-                val homeMoment = Moments.home(state)
-                val greeting = remember(state.persona, state.tier, homeMoment) {
-                    LineBook.pick(state.persona, homeMoment, LineVars(tier = state.tier.label), Random.Default).text
-                }
-                val ceremony = TierChange.pending(state)
-                val ceremonyLine = remember(ceremony, state.persona) {
-                    ceremony?.let {
-                        val moment = if (it.promoted) Situation.PROMOTED else Situation.DEMOTED
-                        LineBook.pick(state.persona, moment, LineVars(tier = it.to.label), Random.Default).text
-                    }.orEmpty()
-                }
-                val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
-                val goalParty = ledger != null && WeeklyGoal.shouldCelebrate(state, ledger, now, zone)
-                val goalLine = remember(goalParty, state.persona) {
-                    if (!goalParty) "" else LineBook.pick(state.persona, Situation.GOAL_REACHED, LineVars(count = (state.weeklyGoalMinutes ?: 0) / 60), Random.Default).text
-                }
-                val endParty: () -> Unit = { repo.edit { it.copy(goalCelebratedWeek = TimeLedger.weekKey(System.currentTimeMillis(), zone)) } }
-                HomeScreen(
-                    state = state,
-                    perms = perms,
-                    greeting = greeting,
-                    today = remember(state, now) { TodayStats.of(repo.engine, state, now) },
-                    wrap = wrap,
-                    appLabel = catalog::label,
-                    appIcon = catalog::icon,
-                    formatTime = { timeFormat.format(Date(it)) },
-                    duty = duty,
-                    dutyDetail = remember(duty, localNow) { duty.detail(localNow, clock) },
-                    onWrapped = { now = System.currentTimeMillis(); screen = Screen.WRAPPED },
-                    onGuests = { screen = Screen.GUESTS },
-                    onSettings = { screen = Screen.SETTINGS },
-                    onFix = grant,
-                    onHours = { open(Screen.HOURS) },
-                    onBook = { open(Screen.BOOK) },
-                    ceremony = ceremony,
-                    ceremonyLine = ceremonyLine,
-                    onCeremonyDone = { repo.edit { it.copy(cardTier = it.tier) } },
-                    ledger = ledger,
-                    onTab = { screen = Screen.TAB },
-                    goalParty = goalParty,
-                    goalLine = goalLine,
-                    onGoalPartyDone = endParty,
-                    lockdown = lockdown,
-                    onLockdown = { hours ->
-                        repo.edit { repo.engine.startLockdown(it, hours, System.currentTimeMillis()) }
-                        now = System.currentTimeMillis()
-                    },
-                    onEndLockdown = {
-                        repo.edit { repo.engine.endLockdownEarly(it, System.currentTimeMillis()) }
-                        now = System.currentTimeMillis()
-                    },
-                )
-                BackHandler(enabled = ceremony != null) { repo.edit { it.copy(cardTier = it.tier) } }
-                BackHandler(enabled = ceremony == null && goalParty) { endParty() }
-            }
-            Screen.GUESTS -> GuestListScreen(
+            Sub.GUESTS -> GuestListScreen(
                 apps = apps,
                 guestList = state.guestList,
                 onToggle = toggleApp,
-                onBack = { screen = Screen.HOME },
+                onBack = closeSub,
                 limits = state.dailyLimits,
                 usedToday = remember(state, now) { state.guestList.associateWith { DailyLimit.usedToday(state, it, repo.engine, now) } },
                 onLimit = { pkg, minutes ->
                     repo.edit { s -> s.copy(dailyLimits = if (minutes == null) s.dailyLimits - pkg else s.dailyLimits + (pkg to minutes)) }
                 },
             )
-            Screen.SETTINGS -> SettingsScreen(
-                state = state,
-                perms = perms,
-                version = BuildConfig.VERSION_NAME,
-                onBack = { screen = Screen.HOME },
-                onPersona = { p -> repo.edit { it.copy(persona = p) } },
-                onGrant = grant,
-                onGuests = { screen = Screen.GUESTS },
-                dutyText = dutyText,
-                onHours = { open(Screen.HOURS) },
-                onBook = { open(Screen.BOOK) },
-                onSounds = { on ->
-                    repo.edit { it.copy(sounds = on) }
-                    if (on) Speaker.play(context, Cue.WALK_AWAY)
-                },
-                onHaptics = { on ->
-                    repo.edit { it.copy(haptics = on) }
-                    if (on) Feel(view, sounds = false, haptics = true).buzz(Buzz.GOOD)
-                },
-            )
-            Screen.HOURS -> DoorHoursScreen(
+            Sub.HOURS -> DoorHoursScreen(
                 schedule = state.schedule,
                 persona = state.persona,
                 now = localNow,
                 is24h = remember { DateFormat.is24HourFormat(context) },
                 clock = clock,
                 onChange = { schedule -> repo.edit { it.copy(schedule = schedule) } },
-                onBack = back,
+                onBack = closeSub,
             )
-            Screen.BOOK -> ExcuseBookScreen(
+            Sub.BOOK -> ExcuseBookScreen(
                 book = state.excuseBook,
                 persona = state.persona,
                 now = now,
@@ -376,41 +335,129 @@ private fun VelvetRoot(app: VelvetApp) {
                     }
                     torn?.let { Toast.makeText(context, "Tore out “${it.label}” to make room.", Toast.LENGTH_SHORT).show() }
                 },
-                onBack = back,
+                onBack = closeSub,
             )
-            Screen.WRAPPED -> {
-                val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
-                val range = remember(wrap) {
-                    val f = SimpleDateFormat("MMM d", Locale.US)
-                    f.format(Date(wrap.from)) + " – " + f.format(Date(wrap.to))
+            Sub.RESEARCH -> ResearchScreen(onBack = closeSub, open = study)
+            null -> Column(Modifier.fillMaxSize().background(Velvet.Night)) {
+                // The bar below takes the navigation bar's room, so the tabs don't pad for it again.
+                Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.navigationBars)) {
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                        label = "tab",
+                    ) { shown ->
+                        when (shown) {
+                            Tab.DOOR -> {
+                                val homeMoment = Moments.home(state)
+                                val greeting = remember(state.persona, state.tier, homeMoment) {
+                                    LineBook.pick(state.persona, homeMoment, LineVars(tier = state.tier.label), Random.Default).text
+                                }
+                                val ceremony = TierChange.pending(state)
+                                val ceremonyLine = remember(ceremony, state.persona) {
+                                    ceremony?.let {
+                                        val moment = if (it.promoted) Situation.PROMOTED else Situation.DEMOTED
+                                        LineBook.pick(state.persona, moment, LineVars(tier = it.to.label), Random.Default).text
+                                    }.orEmpty()
+                                }
+                                val goalParty = ledger != null && WeeklyGoal.shouldCelebrate(state, ledger, now, zone)
+                                val goalLine = remember(goalParty, state.persona) {
+                                    if (!goalParty) "" else LineBook.pick(state.persona, Situation.GOAL_REACHED, LineVars(count = (state.weeklyGoalMinutes ?: 0) / 60), Random.Default).text
+                                }
+                                val endParty: () -> Unit = { repo.edit { it.copy(goalCelebratedWeek = TimeLedger.weekKey(System.currentTimeMillis(), zone)) } }
+                                HomeScreen(
+                                    state = state,
+                                    perms = perms,
+                                    greeting = greeting,
+                                    today = remember(state, now) { TodayStats.of(repo.engine, state, now) },
+                                    appLabel = catalog::label,
+                                    formatTime = { timeFormat.format(Date(it)) },
+                                    onFix = grant,
+                                    ceremony = ceremony,
+                                    ceremonyLine = ceremonyLine,
+                                    onCeremonyDone = { repo.edit { it.copy(cardTier = it.tier) } },
+                                    ledger = ledger,
+                                    goalParty = goalParty,
+                                    goalLine = goalLine,
+                                    onGoalPartyDone = endParty,
+                                    lockdown = lockdown,
+                                    onLockdown = { hours ->
+                                        repo.edit { repo.engine.startLockdown(it, hours, System.currentTimeMillis()) }
+                                        now = System.currentTimeMillis()
+                                    },
+                                    onEndLockdown = {
+                                        repo.edit { repo.engine.endLockdownEarly(it, System.currentTimeMillis()) }
+                                        now = System.currentTimeMillis()
+                                    },
+                                )
+                                BackHandler(enabled = ceremony != null) { repo.edit { it.copy(cardTier = it.tier) } }
+                                BackHandler(enabled = ceremony == null && goalParty) { endParty() }
+                            }
+                            Tab.TAB -> TheTabScreen(
+                                ledger = ledger,
+                                persona = state.persona,
+                                weekLabel = remember(now) { "Week of " + SimpleDateFormat("MMM d", Locale.US).format(Date(TimeLedger.weekStart(now, zone))) },
+                                appLabel = catalog::label,
+                                appIcon = catalog::icon,
+                                onGoal = { minutes -> repo.edit { it.copy(weeklyGoalMinutes = minutes) } },
+                                onResearch = { openResearch(Study.GUESSES) },
+                            )
+                            Tab.WRAPPED -> {
+                                val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
+                                val range = remember(wrap) {
+                                    val f = SimpleDateFormat("MMM d", Locale.US)
+                                    f.format(Date(wrap.from)) + " – " + f.format(Date(wrap.to))
+                                }
+                                WrappedScreen(
+                                    wrap = wrap,
+                                    persona = state.persona,
+                                    dateRange = range,
+                                    appLabel = catalog::label,
+                                    appIcon = catalog::icon,
+                                    onShare = { image -> scope.launch { shareStory(context, image) } },
+                                    timeBack = remember(state, sessions, wrap) { TimeLedger.savedBetween(state, sessions.orEmpty(), wrap.from, wrap.to) },
+                                    insights = remember(state.events, now) { Insights.of(state.events, zone, now) },
+                                    formatHour = { h -> clock(LocalTime.of(h, 0)) },
+                                    youPerDay = remember(ledger) { ledger?.let(::usedPerDay) },
+                                    onResearch = { openResearch(Study.WORLD) },
+                                )
+                            }
+                            Tab.OFFICE -> BackOfficeScreen(
+                                state = state,
+                                perms = perms,
+                                version = BuildConfig.VERSION_NAME,
+                                duty = duty,
+                                dutyDetail = dutyDetail,
+                                appLabel = catalog::label,
+                                appIcon = catalog::icon,
+                                onPersona = { p -> repo.edit { it.copy(persona = p) } },
+                                onGrant = grant,
+                                onGuests = { sub = Sub.GUESTS },
+                                onHours = { sub = Sub.HOURS },
+                                onBook = { sub = Sub.BOOK },
+                                onResearch = { openResearch(null) },
+                                onSounds = { on ->
+                                    repo.edit { it.copy(sounds = on) }
+                                    if (on) Speaker.play(context, Cue.WALK_AWAY)
+                                },
+                                onHaptics = { on ->
+                                    repo.edit { it.copy(haptics = on) }
+                                    if (on) Feel(view, sounds = false, haptics = true).buzz(Buzz.GOOD)
+                                },
+                            )
+                        }
+                    }
                 }
-                WrappedScreen(
-                    wrap = wrap,
-                    persona = state.persona,
-                    dateRange = range,
-                    appLabel = catalog::label,
-                    appIcon = catalog::icon,
-                    onBack = { screen = Screen.HOME },
-                    onShare = { image -> scope.launch { shareStory(context, image) } },
-                    timeBack = remember(state, sessions, wrap) { TimeLedger.savedBetween(state, sessions.orEmpty(), wrap.from, wrap.to) },
-                    insights = remember(state.events, now) { Insights.of(state.events, zone, now) },
-                    formatHour = { h -> clock(LocalTime.of(h, 0)) },
-                )
+                TabBar(tab, selectTab)
             }
-            Screen.TAB -> TheTabScreen(
-                ledger = ledger,
-                persona = state.persona,
-                weekLabel = remember(now) { "Week of " + SimpleDateFormat("MMM d", Locale.US).format(Date(TimeLedger.weekStart(now, zone))) },
-                appLabel = catalog::label,
-                appIcon = catalog::icon,
-                onGoal = { minutes -> repo.edit { it.copy(weeklyGoalMinutes = minutes) } },
-                onBack = { screen = Screen.HOME },
-            )
         }
     }
-    }
-    }
-    }
+}
+
+/** Average daily time in guarded apps so far this week, or null before any use. */
+private fun usedPerDay(ledger: TimeLedger): Long? {
+    if (ledger.usedWeek <= 0) return null
+    val days = ledger.week.count { !it.date.isAfter(ledger.today) }.coerceAtLeast(1)
+    return ledger.usedWeek / days
 }
 
 /**

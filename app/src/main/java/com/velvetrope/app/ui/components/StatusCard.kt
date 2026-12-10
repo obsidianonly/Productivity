@@ -42,11 +42,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +59,7 @@ import kotlin.math.sin
 
 /**
  * Guest Status shown as a metal membership card. Tap it to turn it over and read what the card
- * gets you. Close to the tier below, it cracks and gives a nervous shake now and then.
+ * gets you. Close to the tier below, it gives a nervous shake now and then.
  */
 @Composable
 fun StatusCard(
@@ -84,7 +79,6 @@ fun StatusCard(
     CardFrame(
         tier = tier,
         animate = animate,
-        cracked = atRisk && !showingBack,
         modifier = modifier
             .graphicsLayer {
                 // Each face turns from edge-on to flat, so neither is ever drawn mirrored.
@@ -127,7 +121,6 @@ private fun CardFrame(
     tier: Tier,
     animate: Boolean,
     modifier: Modifier = Modifier,
-    cracked: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(26.dp)
@@ -143,7 +136,6 @@ private fun CardFrame(
         CardSheen()
         if (tier == Tier.LEGEND) HoloShine(animate)
         content()
-        if (cracked) Crack()
     }
 }
 
@@ -189,30 +181,6 @@ private fun BoxScope.HoloShine(animate: Boolean) {
                 end = Offset(x + band, size.height * 0.5f),
             ),
         )
-    }
-}
-
-/** A hairline crack in the upper corner: the card is close to dropping a tier. */
-@Composable
-private fun BoxScope.Crack() {
-    Canvas(Modifier.matchParentSize()) {
-        val w = size.width
-        val h = size.height
-        fun path(vararg points: Pair<Float, Float>) = Path().apply {
-            moveTo(w * points[0].first, h * points[0].second)
-            points.drop(1).forEach { (x, y) -> lineTo(w * x, h * y) }
-        }
-        val lines = listOf(
-            path(0.70f to 0f, 0.73f to 0.12f, 0.68f to 0.24f, 0.76f to 0.36f, 0.72f to 0.50f, 0.80f to 0.60f) to 2.2f,
-            path(0.68f to 0.24f, 0.60f to 0.30f, 0.55f to 0.28f) to 1.3f,
-            path(0.76f to 0.36f, 0.88f to 0.40f, 0.95f to 0.34f) to 1.3f,
-            path(0.72f to 0.50f, 0.64f to 0.56f) to 1.1f,
-        )
-        lines.forEach { (p, width) ->
-            val stroke = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            translate(1.dp.toPx(), 1.dp.toPx()) { drawPath(p, Color.Black.copy(alpha = 0.35f), style = stroke) }
-            drawPath(p, Color.White.copy(alpha = 0.8f), style = stroke)
-        }
     }
 }
 

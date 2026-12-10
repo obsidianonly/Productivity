@@ -1,7 +1,5 @@
 package com.velvetrope.app.ui.wrapped
 
-import com.velvetrope.app.ui.components.Morphs
-import com.velvetrope.app.ui.components.morph
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,17 +48,18 @@ import com.velvetrope.app.ui.components.AppIcon
 import com.velvetrope.app.ui.components.NeonSign
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PrimaryButton
-import com.velvetrope.app.ui.components.SecondaryButton
 import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.TicketShape
 import com.velvetrope.app.ui.components.TierPill
-import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.components.VelvetRope
+import com.velvetrope.app.ui.research.ResearchSlip
+import com.velvetrope.app.ui.research.Study
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorTally
 import com.velvetrope.core.Insight
 import com.velvetrope.core.Persona
+import com.velvetrope.core.TimeText
 import com.velvetrope.core.WeeklyWrap
 import kotlinx.coroutines.launch
 
@@ -71,12 +70,14 @@ fun WrappedScreen(
     dateRange: String,
     appLabel: (String) -> String,
     appIcon: (String) -> ImageBitmap?,
-    onBack: () -> Unit,
     /** Gets the poster snapshot, or null if it couldn't be taken. */
     onShare: (ImageBitmap?) -> Unit,
     timeBack: Long? = null,
     insights: List<Insight> = emptyList(),
     formatHour: (Int) -> String = { "$it:00" },
+    /** This week's average daily time in guarded apps, or null before any use. */
+    youPerDay: Long? = null,
+    onResearch: () -> Unit = {},
 ) {
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
@@ -88,10 +89,9 @@ fun WrappedScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
-            TopBar("Excuse Wrapped", onBack)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
             Box(
-                Modifier.morph(Morphs.WRAPPED).drawWithContent {
+                Modifier.drawWithContent {
                     layer.record { this@drawWithContent.drawContent() }
                     drawLayer(layer)
                 },
@@ -100,15 +100,19 @@ fun WrappedScreen(
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
-                "Share to your story",
+                "Share",
                 onClick = { scope.launch { onShare(runCatching { layer.toImageBitmap() }.getOrNull()) } },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))
             NoticedCard(insights, persona, appLabel, formatHour)
             Spacer(Modifier.height(16.dp))
-            SecondaryButton("Back to the door", onClick = onBack, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(12.dp))
+            ResearchSlip(
+                Study.WORLD,
+                text = Study.WORLD.slip + (youPerDay?.let { " You: ${TimeText.short(it)} a day on your guest list this week." } ?: ""),
+                onClick = onResearch,
+            )
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
