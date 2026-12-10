@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +66,14 @@ import com.velvetrope.core.Moments
 import com.velvetrope.core.Situation
 import com.velvetrope.core.TierChange
 import com.velvetrope.core.WeeklyWrap
+import com.velvetrope.core.Baseline
+import com.velvetrope.core.Insights
+import com.velvetrope.core.Session
+import com.velvetrope.core.TimeLedger
+import com.velvetrope.core.UsageSummary
+import com.velvetrope.core.WeeklyGoal
+import com.velvetrope.app.ui.onboarding.ONBOARDING_PAGES
+import com.velvetrope.app.ui.tab.TheTabScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,6 +82,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
@@ -86,7 +96,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED, HOURS, BOOK }
+private enum class Screen { HOME, GUESTS, SETTINGS, WRAPPED, HOURS, BOOK, TAB }
+
+private const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
+private const val HOUR_MILLIS = 60L * 60 * 1000
 
 @Composable
 private fun VelvetRoot(app: VelvetApp) {
@@ -133,12 +146,42 @@ private fun VelvetRoot(app: VelvetApp) {
                 }
         }
     }
+    val zone = remember { ZoneId.systemDefault() }
+    val reader = app.usage
+    // How long a usual visit to each guarded app lasted before the Bouncer: measured once per app.
+    LaunchedEffect(state.guestList, perms.usage) {
+        if (!perms.usage) return@LaunchedEffect
+        val missing = repo.value.guestList - repo.value.visitBaseline.keys
+        if (missing.isEmpty()) return@LaunchedEffect
+        val to = System.currentTimeMillis()
+        val week = withContext(Dispatchers.IO) { reader.sessions(to - WEEK_MILLIS, to) }
+        repo.edit { s ->
+            s.copy(
+                visitBaseline = s.visitBaseline + missing.filter { it !in s.visitBaseline }.associateWith { Baseline.typicalMinutes(week, it) },
+                ledgerSince = s.ledgerSince ?: to,
+            )
+        }
+    }
+    // Screen time since the start of the week (and at least the last 7 days), read off the main thread.
+    val sessions by produceState<List<Session>?>(null, perms.usage, now, state.onboarded) {
+        if (!state.onboarded) return@produceState
+        val to = System.currentTimeMillis()
+        val from = minOf(TimeLedger.weekStart(to, zone), to - WEEK_MILLIS) - HOUR_MILLIS
+        value = withContext(Dispatchers.IO) { if (perms.usage) reader.sessions(from, to) else emptyList() }
+    }
+
     val toggleApp: (String) -> Unit = { pkg ->
         repo.edit { s -> s.copy(guestList = if (pkg in s.guestList) s.guestList - pkg else s.guestList + pkg) }
     }
 
     if (!state.onboarded) {
         var page by rememberSaveable { mutableIntStateOf(0) }
+        val summary by produceState<UsageSummary?>(null, page == ONBOARDING_PAGES - 1, perms.usage, state.guestList) {
+            if (page != ONBOARDING_PAGES - 1 || !perms.usage) return@produceState
+            val to = System.currentTimeMillis()
+            val guests = state.guestList
+            value = withContext(Dispatchers.IO) { UsageSummary.of(reader.sessions(to - WEEK_MILLIS, to), guests, zone) }
+        }
         BackHandler(enabled = page > 0) { page-- }
         OnboardingFlow(
             page = page,
@@ -151,9 +194,12 @@ private fun VelvetRoot(app: VelvetApp) {
             perms = perms,
             onGrant = grant,
             onFinish = {
-                repo.edit { it.copy(onboarded = true) }
+                repo.edit { it.copy(onboarded = true, ledgerSince = it.ledgerSince ?: System.currentTimeMillis()) }
                 GuardService.start(context)
             },
+            usage = summary,
+            appLabel = app.catalog::label,
+            appIcon = app.catalog::icon,
         )
         return
     }
@@ -174,6 +220,7 @@ private fun VelvetRoot(app: VelvetApp) {
     val localNow = remember(now) { LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()) }
     val duty = remember(state.schedule, localNow) { Duty.of(state.schedule, localNow) }
     val dutyText = remember(duty, localNow) { duty.headline(localNow, clock) }
+    val ledger = remember(state, sessions, now) { sessions?.let { TimeLedger.compute(state, it, now, zone) } }
 
     AnimatedContent(
         targetState = screen,
@@ -194,6 +241,11 @@ private fun VelvetRoot(app: VelvetApp) {
                     }.orEmpty()
                 }
                 val wrap = remember(state, now) { WeeklyWrap.compute(state, now, state.persona) }
+                val goalParty = ledger != null && WeeklyGoal.shouldCelebrate(state, ledger, now, zone)
+                val goalLine = remember(goalParty, state.persona) {
+                    if (!goalParty) "" else LineBook.pick(state.persona, Situation.GOAL_REACHED, LineVars(count = (state.weeklyGoalMinutes ?: 0) / 60), Random.Default).text
+                }
+                val endParty: () -> Unit = { repo.edit { it.copy(goalCelebratedWeek = TimeLedger.weekKey(System.currentTimeMillis(), zone)) } }
                 HomeScreen(
                     state = state,
                     perms = perms,
@@ -214,8 +266,14 @@ private fun VelvetRoot(app: VelvetApp) {
                     ceremony = ceremony,
                     ceremonyLine = ceremonyLine,
                     onCeremonyDone = { repo.edit { it.copy(cardTier = it.tier) } },
+                    ledger = ledger,
+                    onTab = { screen = Screen.TAB },
+                    goalParty = goalParty,
+                    goalLine = goalLine,
+                    onGoalPartyDone = endParty,
                 )
                 BackHandler(enabled = ceremony != null) { repo.edit { it.copy(cardTier = it.tier) } }
+                BackHandler(enabled = ceremony == null && goalParty) { endParty() }
             }
             Screen.GUESTS -> GuestListScreen(
                 apps = apps,
@@ -275,8 +333,20 @@ private fun VelvetRoot(app: VelvetApp) {
                     appIcon = catalog::icon,
                     onBack = { screen = Screen.HOME },
                     onShare = { image -> scope.launch { shareStory(context, image) } },
+                    timeBack = remember(state, sessions, wrap) { TimeLedger.savedBetween(state, sessions.orEmpty(), wrap.from, wrap.to) },
+                    insights = remember(state.events, now) { Insights.of(state.events, zone, now) },
+                    formatHour = { h -> clock(LocalTime.of(h, 0)) },
                 )
             }
+            Screen.TAB -> TheTabScreen(
+                ledger = ledger,
+                persona = state.persona,
+                weekLabel = remember(now) { "Week of " + SimpleDateFormat("MMM d", Locale.US).format(Date(TimeLedger.weekStart(now, zone))) },
+                appLabel = catalog::label,
+                appIcon = catalog::icon,
+                onGoal = { minutes -> repo.edit { it.copy(weeklyGoalMinutes = minutes) } },
+                onBack = { screen = Screen.HOME },
+            )
         }
     }
 }

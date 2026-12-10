@@ -60,6 +60,19 @@ import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
 import com.velvetrope.core.TierChange
 import com.velvetrope.core.WeeklyWrap
+import com.velvetrope.core.Insights
+import com.velvetrope.core.Session
+import com.velvetrope.core.TimeLedger
+import com.velvetrope.core.UsageSummary
+import com.velvetrope.app.ui.components.EmptyState
+import com.velvetrope.app.ui.components.Quiet
+import com.velvetrope.app.ui.components.VelvetRope
+import com.velvetrope.app.ui.components.quietLine
+import com.velvetrope.app.ui.tab.TheTabScreen
+import com.velvetrope.app.ui.wrapped.NoticedCard
+import com.velvetrope.app.ui.wrapped.WrappedScreen
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
@@ -116,6 +129,24 @@ class ScreenshotTest {
         Excuses.custom("Just one video") to at(8, 22),
         Excuses.custom("Just one video") to at(8, 22, 10),
     ).fold(emptyList()) { book, (excuse, time) -> ExcuseBook.use(book, excuse, time).book }
+
+    /** What the phone's usage log would show for that week: short TikTok visits, quick Instagram checks, one long YouTube night. */
+    private val sessions: List<Session> = buildList {
+        for (day in 1..8) {
+            add(Session(tiktok, at(day, 20), at(day, 20, if (day % 3 == 0) 12 else 7)))
+            if (day % 2 == 0) add(Session(insta, at(day, 21, 30), at(day, 21, 34)))
+            add(Session(insta, at(day, 13), at(day, 13, 18)))
+        }
+        add(Session(youtube, at(8, 22), at(8, 22, 26)))
+        add(Session("com.reddit.frontpage", at(8, 22, 20), at(8, 22, 29)))
+    }
+
+    private val counted: DoorState = history.copy(
+        visitBaseline = mapOf(tiktok to 14, insta to 9, youtube to 18, "com.reddit.frontpage" to 12),
+        ledgerSince = at(1, 9),
+        weeklyGoalMinutes = 240,
+    )
+    private val ledger = TimeLedger.compute(counted, sessions, now, zone)
 
     private fun shot(name: String, content: @Composable () -> Unit) =
         paparazzi.snapshot(name) { VelvetTheme { content() } }
@@ -225,7 +256,105 @@ class ScreenshotTest {
             dutyDetail = duty.detail(localNow, clock),
             onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
             animate = false,
+            ledger = ledger,
         )
+    }
+
+    /** The whole Home list, to see the time-back card and the log below the fold. */
+    @Test fun home_full() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 4200))
+        shot("home_full") {
+            HomeScreen(
+                state = counted,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+                greeting = "Quiet night so far.",
+                today = TodayStats(0, 0, 0, emptyList()),
+                wrap = WeeklyWrap.compute(counted, now, counted.persona),
+                appLabel = { labels[it] ?: it },
+                appIcon = { null },
+                formatTime = ::fmt,
+                duty = duty,
+                dutyDetail = duty.detail(localNow, clock),
+                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                animate = false,
+                ledger = ledger,
+            )
+        }
+    }
+
+    @Test fun goal_party() = shot("goal_party") {
+        val met = ledger.copy(savedWeek = 134 * 60_000L, goalMinutes = 120)
+        HomeScreen(
+            state = counted,
+            perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+            greeting = "Quiet night so far.",
+            today = TodayStats.of(engine, counted, now),
+            wrap = WeeklyWrap.compute(counted, now, counted.persona),
+            appLabel = { labels[it] ?: it },
+            appIcon = { null },
+            formatTime = ::fmt,
+            duty = duty,
+            dutyDetail = duty.detail(localNow, clock),
+            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+            animate = false,
+            ledger = met,
+            goalParty = true,
+            goalLine = "Goal met. 2 hours back this week. I'll allow a small smile.",
+        )
+    }
+
+    @Test fun the_tab() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3600))
+        shot("the_tab") {
+            TheTabScreen(ledger, Persona.BIG_MO, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {}, onBack = {})
+        }
+    }
+
+    @Test fun the_tab_empty() = shot("the_tab_empty") {
+        TheTabScreen(
+            TimeLedger.compute(DoorState(guestList = setOf(tiktok)), emptyList(), now, zone),
+            Persona.SARGE, "Week of Dec 7", { labels[it] ?: it }, { null }, onGoal = {}, onBack = {},
+        )
+    }
+
+    /** The new stanchions: gate size, a close-up, and unhooked. */
+    @Test fun rope() = shot("rope") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                VelvetRope(open = false, modifier = Modifier.fillMaxWidth().height(92.dp))
+                VelvetRope(open = false, modifier = Modifier.fillMaxWidth().height(260.dp))
+                VelvetRope(open = true, modifier = Modifier.fillMaxWidth().height(160.dp))
+            }
+        }
+    }
+
+    @Test fun empty_states() = shot("empty_states") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                EmptyState(Persona.BIG_MO, "Quiet door", quietLine(Persona.BIG_MO, Quiet.LOG), compact = true)
+                EmptyState(Persona.NANA, "The tab is empty", quietLine(Persona.NANA, Quiet.TAB))
+                NoticedCard(emptyList(), Persona.AMBROSE, { it }, { "$it:00" })
+            }
+        }
+    }
+
+    @Test fun wrapped_screen() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 4000))
+        shot("wrapped_screen") {
+            val wrap = WeeklyWrap.compute(counted, now, counted.persona)
+            WrappedScreen(
+                wrap = wrap,
+                persona = counted.persona,
+                dateRange = "Dec 1 – Dec 8",
+                appLabel = { labels[it] ?: it },
+                appIcon = { null },
+                onBack = {},
+                onShare = {},
+                timeBack = TimeLedger.savedBetween(counted, sessions, wrap.from, wrap.to),
+                insights = Insights.of(counted.events, zone, now),
+                formatHour = { h -> clock(LocalTime.of(h, 0)) },
+            )
+        }
     }
 
     /** Large system font: the three "today" tiles must stay the same height. */
@@ -385,21 +514,28 @@ class ScreenshotTest {
         AppItem("com.spotify.music", "Spotify", null), AppItem("com.whatsapp", "WhatsApp", null),
     )
 
-    private fun onboarding(page: Int, perms: PermissionStatus = PermissionStatus(), suffix: String = "") = shot("onboarding_$page$suffix") {
+    private val guests = setOf(insta, tiktok, youtube, "com.reddit.frontpage")
+
+    private fun onboarding(page: Int, perms: PermissionStatus = PermissionStatus(), suffix: String = "", usage: UsageSummary? = null) = shot("onboarding_$page$suffix") {
         OnboardingFlow(
             page = page, onPage = {},
             persona = Persona.NANA, onPersona = {},
-            apps = sampleApps, guestList = setOf(insta, tiktok, youtube, "com.reddit.frontpage"), onToggleApp = {},
+            apps = sampleApps, guestList = guests, onToggleApp = {},
             perms = perms, onGrant = {}, onFinish = {},
             animate = false,
+            usage = usage,
+            appLabel = { labels[it] ?: it },
         )
     }
 
     @Test fun onboarding_intro() = onboarding(0)
-    @Test fun onboarding_persona() = onboarding(1)
-    @Test fun onboarding_guests() = onboarding(2)
-    @Test fun onboarding_door() = onboarding(3, perms = PermissionStatus(usage = true))
-    @Test fun onboarding_door_ready() = onboarding(3, PermissionStatus(usage = true, overlay = true, notifications = true), "_ready")
+    @Test fun onboarding_scroll_tax() = onboarding(1)
+    @Test fun onboarding_persona() = onboarding(2)
+    @Test fun onboarding_guests() = onboarding(3)
+    @Test fun onboarding_door() = onboarding(4, perms = PermissionStatus(usage = true))
+    @Test fun onboarding_door_ready() = onboarding(4, PermissionStatus(usage = true, overlay = true, notifications = true), "_ready")
+    @Test fun onboarding_your_time() = onboarding(5, PermissionStatus(usage = true, overlay = true), usage = UsageSummary.of(sessions, guests, zone))
+    @Test fun onboarding_your_time_no_data() = onboarding(5, PermissionStatus(usage = true, overlay = true), "_no_data", UsageSummary.of(emptyList(), guests, zone))
 
     @Test fun settings() {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 3000))
@@ -407,7 +543,7 @@ class ScreenshotTest {
             SettingsScreen(
                 state = history,
                 perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-                version = "0.4.0",
+                version = "0.5.0",
                 onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
                 dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
             )

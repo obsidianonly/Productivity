@@ -53,9 +53,11 @@ import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.TicketShape
 import com.velvetrope.app.ui.components.TierPill
 import com.velvetrope.app.ui.components.TopBar
+import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
 import com.velvetrope.core.DoorTally
+import com.velvetrope.core.Insight
 import com.velvetrope.core.Persona
 import com.velvetrope.core.WeeklyWrap
 import kotlinx.coroutines.launch
@@ -70,6 +72,9 @@ fun WrappedScreen(
     onBack: () -> Unit,
     /** Gets the poster snapshot, or null if it couldn't be taken. */
     onShare: (ImageBitmap?) -> Unit,
+    timeBack: Long? = null,
+    insights: List<Insight> = emptyList(),
+    formatHour: (Int) -> String = { "$it:00" },
 ) {
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
@@ -89,7 +94,7 @@ fun WrappedScreen(
                     drawLayer(layer)
                 },
             ) {
-                WrapPoster(wrap, persona, dateRange, appLabel, appIcon)
+                WrapPoster(wrap, persona, dateRange, appLabel, appIcon, timeBack = timeBack)
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
@@ -97,7 +102,9 @@ fun WrappedScreen(
                 onClick = { scope.launch { onShare(runCatching { layer.toImageBitmap() }.getOrNull()) } },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(16.dp))
+            NoticedCard(insights, persona, appLabel, formatHour)
+            Spacer(Modifier.height(16.dp))
             SecondaryButton("Back to the door", onClick = onBack, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
         }
@@ -113,6 +120,7 @@ fun WrapPoster(
     appLabel: (String) -> String,
     appIcon: (String) -> ImageBitmap?,
     modifier: Modifier = Modifier,
+    timeBack: Long? = null,
 ) {
     val shape = RoundedCornerShape(28.dp)
     Box(
@@ -137,6 +145,10 @@ fun WrapPoster(
             Spacer(Modifier.weight(0.5f))
 
             Knocks(wrap)
+            if (timeBack != null && timeBack > 0) {
+                Spacer(Modifier.height(10.dp))
+                TimeBackChip(timeBack)
+            }
             Spacer(Modifier.weight(0.6f))
 
             DoorLog(wrap.doors.take(4), appLabel, appIcon)
@@ -238,7 +250,11 @@ private fun DoorLog(doors: List<DoorTally>, appLabel: (String) -> String, appIco
         }
         Spacer(Modifier.height(8.dp))
         if (doors.isEmpty()) {
-            Text("Nobody came to the door this week. Legendary.", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                VelvetRope(open = false, modifier = Modifier.width(210.dp).height(58.dp))
+                Spacer(Modifier.height(6.dp))
+                Text("Nobody came to the door this week. Legendary.", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim, textAlign = TextAlign.Center)
+            }
             return
         }
         val top = doors.first().knocks.coerceAtLeast(1)

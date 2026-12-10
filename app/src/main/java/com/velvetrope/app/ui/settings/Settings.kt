@@ -32,6 +32,7 @@ import com.velvetrope.app.ui.components.PermissionChecklist
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
 import com.velvetrope.app.ui.components.SectionCard
+import com.velvetrope.app.ui.onboarding.Research
 import com.velvetrope.app.ui.components.SpotlightBackdrop
 import com.velvetrope.app.ui.components.TopBar
 import com.velvetrope.app.ui.theme.Anton
@@ -146,6 +147,19 @@ fun SettingsScreen(
                         "VIPs skip a step, Legends skip two; Thin Ice and Blacklisted add one.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Velvet.TextFaint,
+                )
+            }
+            SectionCard(title = "The research") {
+                Research.sources.forEachIndexed { i, src ->
+                    if (i > 0) Spacer(Modifier.height(10.dp))
+                    Text(src.finding, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text)
+                    Text(src.cite, style = MaterialTheme.typography.bodySmall, color = Velvet.TextFaint)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Time back is an estimate: a walk-away counts as one usual visit to that app, measured from your phone's usage before the Bouncer.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Velvet.TextDim,
                 )
             }
             SectionCard(title = "Privacy") {

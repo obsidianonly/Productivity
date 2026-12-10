@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,8 +58,9 @@ import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
 import com.velvetrope.core.Persona
 import com.velvetrope.core.Situation
+import com.velvetrope.core.UsageSummary
 
-const val ONBOARDING_PAGES = 4
+const val ONBOARDING_PAGES = 6
 
 @Composable
 fun OnboardingFlow(
@@ -73,6 +75,9 @@ fun OnboardingFlow(
     onGrant: (PermissionKind) -> Unit,
     onFinish: () -> Unit,
     animate: Boolean = true,
+    usage: UsageSummary? = null,
+    appLabel: (String) -> String = { it },
+    appIcon: (String) -> ImageBitmap? = { null },
 ) {
     SpotlightBackdrop(curtains = page == 0) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp)) {
@@ -90,9 +95,11 @@ fun OnboardingFlow(
                 Column(Modifier.fillMaxSize()) {
                     when (p) {
                         0 -> IntroPage(animate) { onPage(1) }
-                        1 -> PersonaPage(persona, onPersona, animate) { onPage(2) }
-                        2 -> GuestPage(apps, guestList, onToggleApp) { onPage(3) }
-                        else -> DoorPage(perms, onGrant, onFinish)
+                        1 -> ScrollTaxPage { onPage(2) }
+                        2 -> PersonaPage(persona, onPersona, animate) { onPage(3) }
+                        3 -> GuestPage(apps, guestList, onToggleApp) { onPage(4) }
+                        4 -> DoorPage(perms, onGrant) { onPage(5) }
+                        else -> YourTimePage(usage, appLabel, appIcon, onFinish)
                     }
                 }
             }
@@ -246,7 +253,7 @@ private fun ColumnScope.GuestPage(apps: List<AppItem>, guestList: Set<String>, o
 private fun ColumnScope.DoorPage(
     perms: PermissionStatus,
     onGrant: (PermissionKind) -> Unit,
-    onFinish: () -> Unit,
+    onNext: () -> Unit,
 ) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         PageTitle("Staff the door", "Two switches and the bouncer can do the job: see who's coming, and step in front of them.")
@@ -265,9 +272,9 @@ private fun ColumnScope.DoorPage(
         when {
             !perms.usage -> "Allow usage access first"
             !perms.overlay -> "Allow “Display over other apps”"
-            else -> "Open the door"
+            else -> "See your numbers"
         },
-        onClick = onFinish,
+        onClick = onNext,
         enabled = perms.doorReady,
         modifier = Modifier.fillMaxWidth(),
     )

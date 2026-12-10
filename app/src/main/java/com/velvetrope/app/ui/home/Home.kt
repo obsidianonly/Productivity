@@ -62,6 +62,13 @@ import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.TierChange
 import com.velvetrope.core.Trust
 import com.velvetrope.core.WeeklyWrap
+import com.velvetrope.core.TimeLedger
+import com.velvetrope.core.Persona
+import com.velvetrope.app.ui.components.EmptyState
+import com.velvetrope.app.ui.components.Quiet
+import com.velvetrope.app.ui.components.quietLine
+import com.velvetrope.app.ui.tab.GoalParty
+import com.velvetrope.app.ui.tab.TimeBackCard
 
 @Immutable
 data class TodayStats(val visits: Int, val walkAways: Int, val kept: Int, val log: List<DoorEvent>) {
@@ -100,10 +107,20 @@ fun HomeScreen(
     ceremony: TierChange? = null,
     ceremonyLine: String = "",
     onCeremonyDone: () -> Unit = {},
+    ledger: TimeLedger? = null,
+    onTab: () -> Unit = {},
+    goalParty: Boolean = false,
+    goalLine: String = "",
+    onGoalPartyDone: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
-        HomeList(state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail, onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate)
-        if (ceremony != null) TierCeremony(ceremony, state.persona, ceremonyLine, animate, onCeremonyDone)
+        HomeList(state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail, onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate, ledger, onTab)
+        val partyGoal = ledger?.goalMinutes
+        when {
+            ceremony != null -> TierCeremony(ceremony, state.persona, ceremonyLine, animate, onCeremonyDone)
+            goalParty && ledger != null && partyGoal != null ->
+                GoalParty(state.persona, ledger.savedWeek, partyGoal, goalLine, animate, onGoalPartyDone)
+        }
     }
 }
 
@@ -126,6 +143,8 @@ private fun HomeList(
     onHours: () -> Unit,
     onBook: () -> Unit,
     animate: Boolean,
+    ledger: TimeLedger?,
+    onTab: () -> Unit,
 ) {
     SpotlightBackdrop(curtains = false) {
         LazyColumn(
@@ -169,11 +188,12 @@ private fun HomeList(
             }
             item { DutyCard(duty, dutyDetail, state.persona.displayName, onHours) }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST", animate = animate) }
+            item { TimeBackCard(ledger, onTab) }
             item { Tonight(today) }
             item { GuestListCard(state, appLabel, appIcon, onGuests) }
             item { WrappedTeaser(wrap, onWrapped) }
             item { BookCard(state.excuseBook, onBook) }
-            item { LogCard(today.log, appLabel, formatTime) }
+            item { LogCard(today.log, state.persona, appLabel, formatTime) }
             item {
                 Text(
                     "No AI · No account · No internet",
@@ -331,10 +351,10 @@ private fun WrappedTeaser(wrap: WeeklyWrap, onWrapped: () -> Unit) {
 }
 
 @Composable
-private fun LogCard(log: List<DoorEvent>, appLabel: (String) -> String, formatTime: (Long) -> String) {
+private fun LogCard(log: List<DoorEvent>, persona: Persona, appLabel: (String) -> String, formatTime: (Long) -> String) {
     SectionCard(title = "Tonight's log") {
         if (log.isEmpty()) {
-            Text("Nobody's been to the door yet today. Keep it that way.", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim)
+            EmptyState(persona, "Quiet door", quietLine(persona, Quiet.LOG), compact = true)
         } else {
             log.forEachIndexed { i, e ->
                 if (i > 0) Spacer(Modifier.height(12.dp))
