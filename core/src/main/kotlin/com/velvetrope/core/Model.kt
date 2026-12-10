@@ -124,6 +124,8 @@ data class DoorState(
     val sounds: Boolean = true,
     /** A nudge when the rope opens or the door says no. */
     val haptics: Boolean = true,
+    /** Local epoch day each research moment was last shown on (see [ResearchMoments]). */
+    val factDays: Map<String, Long> = emptyMap(),
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
