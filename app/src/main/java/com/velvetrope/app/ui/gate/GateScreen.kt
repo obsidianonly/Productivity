@@ -107,6 +107,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
         else -> Velvet.VelvetRed
     }
     var writing by remember { mutableStateOf(false) }
+    val padlock = ui.step == GateStep.LOCKED || ui.step == GateStep.OVER_LIMIT
     val feel = rememberFeel(ui.sounds, ui.haptics, live = animate)
     LaunchedEffect(ui.step) {
         when (ui.step) {
@@ -149,10 +150,12 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
                                     PersonaPortrait(ui.persona, 160.dp, breathe = animate)
                                     VelvetRope(
                                         open = ui.step == GateStep.ADMITTED,
-                                        locked = ui.step == GateStep.LOCKED || ui.step == GateStep.OVER_LIMIT,
+                                        locked = padlock,
                                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
                                     )
                                 }
+                                // The padlock hangs below the rope; give it room above the name.
+                                if (padlock) Spacer(Modifier.height(16.dp))
                                 Text(
                                     ui.persona.displayName.uppercase() + " · " + ui.persona.title.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
