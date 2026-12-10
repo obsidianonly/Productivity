@@ -146,12 +146,13 @@ fun WrapPoster(
 
             Knocks(wrap)
             if (timeBack != null && timeBack > 0) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 TimeBackChip(timeBack)
             }
             Spacer(Modifier.weight(0.6f))
 
-            DoorLog(wrap.doors.take(4), appLabel, appIcon)
+            // The time-back chip takes a row's worth of room, so the log shows one app fewer.
+            DoorLog(wrap.doors.take(if (timeBack != null && timeBack > 0) 3 else 4), appLabel, appIcon)
             Spacer(Modifier.weight(0.6f))
 
             TopExcuse(wrap)

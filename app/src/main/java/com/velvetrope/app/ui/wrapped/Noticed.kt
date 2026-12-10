@@ -102,7 +102,7 @@ fun TimeBackChip(millis: Long) {
             .clip(shape)
             .background(TabInk.Saved.copy(alpha = 0.16f))
             .border(1.dp, TabInk.Saved.copy(alpha = 0.8f), shape)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(TabInk.Saved))

@@ -45,17 +45,17 @@ fun VelvetRope(open: Boolean, modifier: Modifier = Modifier) {
         val leftPost = drawStanchion(leftX, topY, floorY, pw, ringSide = 1f)
         val rightPost = drawStanchion(rightX, topY, floorY, pw, ringSide = -1f)
 
-        val t = minOf(size.height * 0.085f, pw * 0.85f)
+        val t = minOf(size.height * 0.11f, pw * 1.1f)
         val start = leftPost
         val closedEnd = rightPost
         val ropeLen = closedEnd.x - start.x
-        // Unhooked, the loose end hangs just right of the left post, clear of the floor.
-        val openEnd = Offset(start.x + ropeLen * 0.05f, floorY - pw * 2.4f)
+        // Unhooked, the rope drops from the left ring and lies along the floor.
+        val openEnd = Offset(start.x + ropeLen * 0.24f, floorY - t * 0.55f)
         val end = lerp(closedEnd, openEnd, progress)
-        val dip = size.height * 0.34f * (1f - progress) + size.height * 0.05f * progress
-        val mid = Offset((start.x + end.x) / 2f, (start.y + end.y) / 2f)
-        // For a quadratic curve the lowest point sits half way to the control point.
-        val control = Offset(mid.x + ropeLen * 0.06f * progress, mid.y + dip * 2f)
+        // Closed: for a quadratic curve the lowest point sits half way to the control point.
+        val closedControl = Offset((start.x + closedEnd.x) / 2f, start.y + size.height * 0.34f * 2f)
+        val openControl = Offset(start.x + ropeLen * 0.02f, floorY - t * 0.3f)
+        val control = lerp(closedControl, openControl, progress)
         val rope = Path().apply {
             moveTo(start.x, start.y)
             quadraticTo(control.x, control.y, end.x, end.y)

@@ -117,7 +117,7 @@ private fun Fact(tag: String, text: String, cite: String) {
             tag,
             style = MaterialTheme.typography.labelSmall,
             color = Velvet.NeonPink,
-            modifier = Modifier.width(78.dp).padding(top = 3.dp),
+            modifier = Modifier.width(90.dp).padding(top = 3.dp),
         )
         Column(Modifier.weight(1f)) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text)
@@ -132,10 +132,14 @@ fun ColumnScope.YourTimePage(summary: UsageSummary?, appLabel: (String) -> Strin
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(12.dp))
         Text("YOUR LAST 7 DAYS", style = MaterialTheme.typography.headlineMedium, color = Velvet.Text)
-        Spacer(Modifier.height(4.dp))
-        Text("Straight from your phone's own records. Nothing leaves it.", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextDim)
-        Spacer(Modifier.height(10.dp))
         val real = summary?.hasData == true
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (real || summary == null) "Straight from your phone's own records. Nothing leaves it." else "Counted on your phone. Nothing leaves it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Velvet.TextDim,
+        )
+        Spacer(Modifier.height(10.dp))
         val perDay = if (real) summary!!.perDay else Research.WORLD_DAILY_MILLIS
         when {
             summary == null -> Text("Reading your week…", style = MaterialTheme.typography.bodyMedium, color = Velvet.TextFaint)
@@ -181,7 +185,7 @@ fun ColumnScope.YourTimePage(summary: UsageSummary?, appLabel: (String) -> Strin
             Text(
                 buildAnnotatedString {
                     append("The study cut app opens by more than half. Stop just 1 visit in 3 and you get ")
-                    withStyle(SpanStyle(color = Velvet.Text, fontWeight = FontWeight.Bold)) { append("≈ " + TimeText.perYear(perDay / 3) + " back") }
+                    withStyle(SpanStyle(color = Velvet.Text, fontWeight = FontWeight.Bold)) { append(("≈ " + TimeText.perYear(perDay / 3) + " back").replace(' ', '\u00A0')) }
                     append(".")
                 },
                 style = MaterialTheme.typography.bodyLarge,

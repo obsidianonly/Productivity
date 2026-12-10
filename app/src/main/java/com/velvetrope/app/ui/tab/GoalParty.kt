@@ -50,7 +50,7 @@ fun GoalParty(persona: Persona, savedWeek: Long, goalMinutes: Int, line: String,
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.86f))
+            .background(Color.Black.copy(alpha = 0.94f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
