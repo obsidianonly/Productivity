@@ -97,6 +97,14 @@ data class DoorState(
     val bookSeeded: Boolean = false,
     /** The tier on the card the user last saw; a different [tier] means a promotion or demotion to show. */
     val cardTier: Tier? = null,
+    /** Minutes one visit to each guarded app usually lasted before the Bouncer, measured once. */
+    val visitBaseline: Map<String, Int> = emptyMap(),
+    /** When time-back counting began (the first baselines were measured). */
+    val ledgerSince: Long? = null,
+    /** Weekly time-back goal in minutes, or null for none. */
+    val weeklyGoalMinutes: Int? = null,
+    /** The week (epoch day of its Monday) whose goal was already celebrated. */
+    val goalCelebratedWeek: Long? = null,
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
