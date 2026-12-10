@@ -120,6 +120,10 @@ data class DoorState(
     val dailyLimits: Map<String, Int> = emptyMap(),
     /** Every guarded app stays shut until this time, door hours or not. */
     val lockdownUntil: Long? = null,
+    /** Small door sounds (never while the phone is on vibrate or silent). */
+    val sounds: Boolean = true,
+    /** A nudge when the rope opens or the door says no. */
+    val haptics: Boolean = true,
 ) {
     val tier: Tier get() = Tier.of(trust)
 }
