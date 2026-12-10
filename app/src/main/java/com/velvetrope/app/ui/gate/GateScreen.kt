@@ -82,6 +82,7 @@ import com.velvetrope.app.ui.components.VelvetRope
 import com.velvetrope.app.ui.components.TierPill
 import com.velvetrope.app.ui.theme.Anton
 import com.velvetrope.app.ui.theme.Velvet
+import com.velvetrope.core.DailyLimit
 import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.Negotiator
@@ -98,6 +99,8 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
         GateStep.WALKED_AWAY -> Velvet.Mint
         GateStep.ADMITTED -> Velvet.Brass
         GateStep.LEFT -> if (ui.keptWord) Velvet.Mint else Velvet.Danger
+        GateStep.OVER_LIMIT -> Velvet.Amber
+        GateStep.LOCKED -> Velvet.Danger
         else -> Velvet.VelvetRed
     }
     var writing by remember { mutableStateOf(false) }
@@ -129,6 +132,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
                                     PersonaPortrait(ui.persona, 160.dp, breathe = animate)
                                     VelvetRope(
                                         open = ui.step == GateStep.ADMITTED,
+                                        locked = ui.step == GateStep.LOCKED || ui.step == GateStep.OVER_LIMIT,
                                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp),
                                     )
                                 }
@@ -164,6 +168,8 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
                                 GateStep.WALKED_AWAY -> WalkedAwayStep(ui, actions, animate)
                                 GateStep.TIMES_UP -> TimesUpStep(ui, actions, animate)
                                 GateStep.LEFT -> LeftStep(ui, actions, animate)
+                                GateStep.OVER_LIMIT -> OverLimitStep(ui, actions, animate)
+                                GateStep.LOCKED -> LockedStep(ui, animate)
                             }
                         }
                     }
@@ -187,7 +193,7 @@ fun GateScreen(ui: GateUi, actions: GateActions, animate: Boolean = true) {
     }
 }
 
-private val WALKABLE = setOf(GateStep.EXCUSE, GateStep.MINUTES, GateStep.OFFER, GateStep.WAITING)
+private val WALKABLE = setOf(GateStep.EXCUSE, GateStep.MINUTES, GateStep.OFFER, GateStep.WAITING, GateStep.OVER_LIMIT, GateStep.LOCKED)
 
 private fun walkAwaySubtitle(ui: GateUi): String {
     val nod = when (ui.persona) {
@@ -306,7 +312,15 @@ private fun MinutesStep(ui: GateUi, actions: GateActions) {
     if (ui.busyVisit) {
         DoorNote("!", "${ordinal(ui.entriesToday + 1)} visit today · going in costs ${Trust.signed(TrustEvent.BUSY_DAY.delta)} trust", Velvet.Amber)
     }
+    LimitNote(ui)
     ui.bookNote?.let { DoorNote("✂", it, Velvet.Brass) }
+}
+
+@Composable
+private fun LimitNote(ui: GateUi) {
+    val limit = ui.dailyLimit ?: return
+    val left = ui.limitLeft ?: return
+    DoorNote("≤", "Daily limit · $left of $limit min left today", Velvet.Brass)
 }
 
 /** A small aside under the choices, such as "Big Mo tore out “X” to make room." */
@@ -361,7 +375,48 @@ private fun OfferStep(ui: GateUi, actions: GateActions) {
     }
     Spacer(Modifier.height(8.dp))
     SecondaryButton("Deal · ${ui.offer} min", onClick = actions::acceptOffer, modifier = Modifier.fillMaxWidth())
-    GhostButton("Push for ${ui.requested} min  ·  ${Trust.signed(TrustEvent.PUSHED.delta)} trust, longer wait", onClick = actions::push, color = Velvet.TextFaint)
+    GhostButton("Push for ${ui.pushFor} min  ·  ${Trust.signed(TrustEvent.PUSHED.delta)} trust, longer wait", onClick = actions::push, color = Velvet.TextFaint)
+    LimitNote(ui)
+}
+
+@Composable
+private fun OverLimitStep(ui: GateUi, actions: GateActions, animate: Boolean) {
+    NeonSign("LIMIT REACHED", color = Velvet.Amber, fontSize = 44.sp, flicker = animate)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "${ui.dailyLimit ?: 0} min of ${ui.appLabel} a day. You've had them all.",
+        style = MaterialTheme.typography.bodyLarge,
+        color = Velvet.Text,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(10.dp))
+    GlowMeter(progress = 1f, color = Velvet.Amber, modifier = Modifier.fillMaxWidth().height(8.dp))
+    Spacer(Modifier.height(6.dp))
+    Text("The limit resets at midnight.", style = MaterialTheme.typography.bodySmall, color = Velvet.TextFaint)
+    Spacer(Modifier.height(12.dp))
+    GhostButton(
+        "Push in for ${DailyLimit.PUSH_PAST} min  ·  ${Trust.signed(TrustEvent.PUSHED.delta)} trust, longer wait",
+        onClick = actions::pushPastLimit,
+        color = Velvet.TextFaint,
+    )
+}
+
+@Composable
+private fun LockedStep(ui: GateUi, animate: Boolean) {
+    NeonSign("LOCKED DOWN", color = Velvet.Danger, fontSize = 46.sp, flicker = animate)
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(ui.lockdownLeft, fontFamily = Anton, fontSize = 52.sp, color = Velvet.Text)
+        Text(" LEFT", fontFamily = Anton, fontSize = 20.sp, color = Velvet.TextDim, modifier = Modifier.padding(bottom = 10.dp))
+    }
+    Text("The door opens again at ${ui.lockdownEnds}.", style = MaterialTheme.typography.bodyLarge, color = Velvet.Text, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "Every app on your guest list is shut. You set this. Ending it early, from the Bouncer app, costs ${Trust.signed(TrustEvent.LOCKDOWN_BROKEN.delta)} trust.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Velvet.TextFaint,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable

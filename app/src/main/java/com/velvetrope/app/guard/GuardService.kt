@@ -15,6 +15,7 @@ import com.velvetrope.app.gate.GateActivity
 import com.velvetrope.app.velvet
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.ExpiryOutcome
+import com.velvetrope.core.Lockdown
 import com.velvetrope.core.Situation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,9 @@ class GuardService : Service() {
 
     /** Whether the bouncer was on duty at the last tick (null before the first one). */
     private var wasOnDuty: Boolean? = null
+
+    /** Whether a lockdown was on at the last tick, so the notification can catch up when it lifts. */
+    private var wasLocked: Boolean? = null
 
     /** When we last said the door can't be staffed, so the nudge doesn't repeat every second. */
     private var lastUnstaffedAt = 0L
@@ -79,7 +83,7 @@ class GuardService : Service() {
         // Keep the ongoing notification in step with the persona, mode and tier.
         scope.launch {
             repo.state
-                .distinctUntilChangedBy { Triple(it.persona, it.tier, it.guestList.size) to it.schedule }
+                .distinctUntilChangedBy { Triple(it.persona, it.tier, it.guestList.size) to (it.schedule to it.lockdownUntil) }
                 .collect { goForeground(it) }
         }
         if (getSystemService(PowerManager::class.java)?.isInteractive != false) startLoop()
@@ -129,8 +133,10 @@ class GuardService : Service() {
         val state = repo.value
         if (!state.onboarded) return
         val onDuty = state.schedule.isOnDuty(LocalDateTime.now())
-        if (wasOnDuty != null && wasOnDuty != onDuty) goForeground(state)
+        val locked = Lockdown.isOn(state, now)
+        if ((wasOnDuty != null && wasOnDuty != onDuty) || (wasLocked != null && wasLocked != locked)) goForeground(state)
         wasOnDuty = onDuty
+        wasLocked = locked
         if (!Permissions.hasUsageAccess(this)) return
         val fg = detector.poll(now) ?: return
         val engine = repo.engine
@@ -165,9 +171,10 @@ class GuardService : Service() {
             }
         }
 
-        // 2. Someone walked up to a guarded app without a ticket. Off duty, the rope is down.
+        // 2. Someone walked up to a guarded app without a ticket. Off duty, the rope is down,
+        // unless the user locked everything down.
         val latest = repo.value
-        if (!onDuty) return
+        if (!onDuty && !Lockdown.isOn(latest, now)) return
         if (fg in latest.guestList && !engine.hasValidPass(latest, fg, now) && latest.passes[fg]?.timesUpShown != true) {
             if (canShowGate()) {
                 showGate(fg, timesUp = false, now = now)

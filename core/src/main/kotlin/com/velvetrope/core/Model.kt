@@ -36,6 +36,9 @@ object Excuses {
 
     val presets = listOf(JUST_FIVE, BORED, REPLYING, WORK, CHECKING)
 
+    /** Not a choice on the door: what's on file when someone pushes past their daily limit. */
+    val PAST_LIMIT = Excuse("pastlimit", "Past my limit")
+
     fun custom(text: String): Excuse {
         val label = text.trim().replace(Regex("\\s+"), " ")
         return Excuse("custom:" + label.lowercase(), label)

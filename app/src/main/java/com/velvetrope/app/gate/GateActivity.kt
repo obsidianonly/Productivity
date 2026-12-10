@@ -16,6 +16,7 @@ import com.velvetrope.app.guard.Notifier
 import com.velvetrope.app.ui.gate.GateScreen
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.velvet
+import com.velvetrope.core.Lockdown
 import java.time.LocalDateTime
 import java.util.Date
 
@@ -66,7 +67,8 @@ class GateActivity : ComponentActivity(), GateModel.Nav {
             openApp(app)
             return false
         }
-        if (!timesUp && !repo.value.schedule.isOnDuty(LocalDateTime.now())) {
+        val locked = Lockdown.isOn(repo.value, System.currentTimeMillis())
+        if (!timesUp && !locked && !repo.value.schedule.isOnDuty(LocalDateTime.now())) {
             // Off duty: the rope is down, so the app just opens.
             openApp(app)
             return false

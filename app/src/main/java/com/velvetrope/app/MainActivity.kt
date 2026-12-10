@@ -53,12 +53,18 @@ import com.velvetrope.app.ui.book.ExcuseBookScreen
 import com.velvetrope.app.ui.guests.GuestListScreen
 import com.velvetrope.app.ui.hours.DoorHoursScreen
 import com.velvetrope.app.ui.home.HomeScreen
+import com.velvetrope.app.ui.home.LockdownUi
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
 import com.velvetrope.app.ui.settings.SettingsScreen
 import com.velvetrope.app.ui.theme.VelvetTheme
 import com.velvetrope.app.ui.wrapped.WrappedScreen
+import com.velvetrope.core.DailyLimit
+import com.velvetrope.core.DoorState
+import com.velvetrope.core.EventType
 import com.velvetrope.core.ExcuseBook
+import com.velvetrope.core.Lockdown
+import com.velvetrope.core.TimeText
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.LineVars
@@ -221,6 +227,7 @@ private fun VelvetRoot(app: VelvetApp) {
     val duty = remember(state.schedule, localNow) { Duty.of(state.schedule, localNow) }
     val dutyText = remember(duty, localNow) { duty.headline(localNow, clock) }
     val ledger = remember(state, sessions, now) { sessions?.let { TimeLedger.compute(state, it, now, zone) } }
+    val lockdown = remember(state.lockdownUntil, state.events, now) { lockdownUi(state, System.currentTimeMillis(), zone, clock) }
 
     AnimatedContent(
         targetState = screen,
@@ -271,6 +278,15 @@ private fun VelvetRoot(app: VelvetApp) {
                     goalParty = goalParty,
                     goalLine = goalLine,
                     onGoalPartyDone = endParty,
+                    lockdown = lockdown,
+                    onLockdown = { hours ->
+                        repo.edit { repo.engine.startLockdown(it, hours, System.currentTimeMillis()) }
+                        now = System.currentTimeMillis()
+                    },
+                    onEndLockdown = {
+                        repo.edit { repo.engine.endLockdownEarly(it, System.currentTimeMillis()) }
+                        now = System.currentTimeMillis()
+                    },
                 )
                 BackHandler(enabled = ceremony != null) { repo.edit { it.copy(cardTier = it.tier) } }
                 BackHandler(enabled = ceremony == null && goalParty) { endParty() }
@@ -280,6 +296,11 @@ private fun VelvetRoot(app: VelvetApp) {
                 guestList = state.guestList,
                 onToggle = toggleApp,
                 onBack = { screen = Screen.HOME },
+                limits = state.dailyLimits,
+                usedToday = remember(state, now) { state.guestList.associateWith { DailyLimit.usedToday(state, it, repo.engine, now) } },
+                onLimit = { pkg, minutes ->
+                    repo.edit { s -> s.copy(dailyLimits = if (minutes == null) s.dailyLimits - pkg else s.dailyLimits + (pkg to minutes)) }
+                },
             )
             Screen.SETTINGS -> SettingsScreen(
                 state = state,
@@ -392,4 +413,17 @@ private suspend fun shareStory(context: Context, image: ImageBitmap?) {
     }.onFailure {
         Toast.makeText(context, "Couldn't share the poster. Please try again.", Toast.LENGTH_SHORT).show()
     }
+}
+
+/** What the Home card shows while a lockdown runs, or null when there is none. */
+private fun lockdownUi(state: DoorState, now: Long, zone: ZoneId, clock: (LocalTime) -> String): LockdownUi? {
+    val until = state.lockdownUntil ?: return null
+    if (!Lockdown.isOn(state, now)) return null
+    val left = Lockdown.millisLeft(state, now)
+    val total = state.events.lastOrNull { it.type == EventType.LOCKDOWN }?.minutes?.let { it * 60_000L }?.takeIf { it >= left } ?: left
+    return LockdownUi(
+        left = TimeText.short(left.coerceAtLeast(60_000L)),
+        ends = clock(Instant.ofEpochMilli(until).atZone(zone).toLocalTime()),
+        progress = if (total <= 0) 0f else (left.toFloat() / total).coerceIn(0f, 1f),
+    )
 }

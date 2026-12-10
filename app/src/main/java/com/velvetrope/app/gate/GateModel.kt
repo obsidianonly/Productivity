@@ -9,6 +9,7 @@ import com.velvetrope.app.ui.gate.ExcuseChoice
 import com.velvetrope.app.ui.gate.GateActions
 import com.velvetrope.app.ui.gate.GateStep
 import com.velvetrope.app.ui.gate.GateUi
+import com.velvetrope.core.DailyLimit
 import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
@@ -17,11 +18,13 @@ import com.velvetrope.core.ExcuseBook
 import com.velvetrope.core.Excuses
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
+import com.velvetrope.core.Lockdown
 import com.velvetrope.core.Moments
 import com.velvetrope.core.Negotiator
 import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.Situation
 import com.velvetrope.core.StickyDoor
+import com.velvetrope.core.TimeText
 import com.velvetrope.core.TrustEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -75,6 +78,7 @@ class GateModel(
     private fun start(appIcon: ImageBitmap?, timesUp: Boolean): GateUi {
         val state = repo.value
         val now = clock()
+        val limitLeft = DailyLimit.left(state, app, engine, now)
         val base = GateUi(
             persona = state.persona,
             appLabel = appLabel,
@@ -85,6 +89,8 @@ class GateModel(
             walkAwaysToday = engine.walkAwaysToday(state, now),
             walkAwayReward = engine.walkAwayReward(state, now),
             busyVisit = engine.nextVisitIsBusy(state, now),
+            dailyLimit = state.dailyLimits[app],
+            limitLeft = limitLeft,
         )
         val pass = state.passes[app]
         if (timesUp && pass != null && pass.timesUpShown) {
@@ -96,6 +102,18 @@ class GateModel(
                 canExtend = !pass.extended,
                 graceLeft = graceLeft(pass.expiresAt, now),
             )
+        }
+        val lockedUntil = state.lockdownUntil
+        if (lockedUntil != null && Lockdown.isOn(state, now)) {
+            return base.copy(
+                step = GateStep.LOCKED,
+                line = say(Situation.LOCKED_DOWN),
+                lockdownEnds = formatTime(lockedUntil),
+                lockdownLeft = TimeText.short(Lockdown.millisLeft(state, now).coerceAtLeast(DoorEngine.MINUTE)),
+            )
+        }
+        if (limitLeft == 0) {
+            return base.copy(step = GateStep.OVER_LIMIT, line = say(Situation.OVER_LIMIT, LineVars(minutes = state.dailyLimits[app] ?: 0)))
         }
         val greeting = Moments.greeting(state, now, engine.zone)
         return base.copy(step = GateStep.EXCUSE, line = say(greeting), prompt = say(Situation.ASK_EXCUSE))
@@ -143,8 +161,9 @@ class GateModel(
 
     override fun pickMinutes(minutes: Int) {
         if (ui.step != GateStep.MINUTES) return
-        val offer = Negotiator.counterOffer(minutes, repo.value.tier, ui.entriesToday)
-        ui = ui.copy(requested = minutes, offer = offer)
+        val left = DailyLimit.left(repo.value, app, engine, clock())
+        val offer = DailyLimit.offer(Negotiator.counterOffer(minutes, repo.value.tier, ui.entriesToday), left)
+        ui = ui.copy(requested = minutes, offer = offer, pushFor = DailyLimit.pushGrant(minutes, left), limitLeft = left)
         if (offer >= minutes) {
             beginWait(minutes, pushed = false, opening = say(Situation.OFFER_SAME, LineVars(minutes = minutes)))
         } else {
@@ -158,8 +177,16 @@ class GateModel(
 
     override fun push() {
         if (ui.step == GateStep.OFFER) {
-            beginWait(ui.requested, pushed = true, opening = say(Situation.PUSHED, LineVars(minutes = ui.requested)))
+            beginWait(ui.pushFor, pushed = true, opening = say(Situation.PUSHED, LineVars(minutes = ui.pushFor)))
         }
+    }
+
+    /** Over the daily limit: a few minutes more, for a price. */
+    override fun pushPastLimit() {
+        if (ui.step != GateStep.OVER_LIMIT) return
+        val minutes = DailyLimit.PUSH_PAST
+        ui = ui.copy(excuse = Excuses.PAST_LIMIT, requested = minutes)
+        beginWait(minutes, pushed = true, opening = say(Situation.PUSHED, LineVars(minutes = minutes)))
     }
 
     private fun beginWait(minutes: Int, pushed: Boolean, opening: String?) {
@@ -286,6 +313,6 @@ class GateModel(
     private companion object {
         const val GRACE_MILLIS = 60_000L
         const val ADMIT_PAUSE = 2_300L
-        val WALKABLE = setOf(GateStep.EXCUSE, GateStep.MINUTES, GateStep.OFFER, GateStep.WAITING)
+        val WALKABLE = setOf(GateStep.EXCUSE, GateStep.MINUTES, GateStep.OFFER, GateStep.WAITING, GateStep.OVER_LIMIT, GateStep.LOCKED)
     }
 }

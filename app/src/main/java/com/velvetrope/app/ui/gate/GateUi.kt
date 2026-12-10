@@ -7,7 +7,7 @@ import com.velvetrope.core.Persona
 import com.velvetrope.core.Tier
 import com.velvetrope.core.TrustEvent
 
-enum class GateStep { EXCUSE, MINUTES, OFFER, WAITING, ADMITTED, WALKED_AWAY, TIMES_UP, LEFT }
+enum class GateStep { EXCUSE, MINUTES, OFFER, WAITING, ADMITTED, WALKED_AWAY, TIMES_UP, LEFT, OVER_LIMIT, LOCKED }
 
 @Immutable
 data class ExcuseChoice(val excuse: Excuse, val todayCount: Int, val saved: Boolean = false)
@@ -28,6 +28,15 @@ data class GateUi(
     val excuse: Excuse? = null,
     val requested: Int = 0,
     val offer: Int = 0,
+    /** What pushing would get on the counter-offer (less than asked when a daily limit is set). */
+    val pushFor: Int = 0,
+    /** This app's daily limit in minutes, or null for none. */
+    val dailyLimit: Int? = null,
+    /** Minutes of the daily limit left today, or null for no limit. */
+    val limitLeft: Int? = null,
+    /** While locked down: when it lifts ("6:40 PM") and how long that is ("1h 24m"). */
+    val lockdownEnds: String = "",
+    val lockdownLeft: String = "",
     val waitTotal: Int = 0,
     val waitLeft: Int = 0,
     val ticketMinutes: Int = 0,
@@ -55,6 +64,7 @@ interface GateActions {
     fun pickMinutes(minutes: Int)
     fun acceptOffer()
     fun push()
+    fun pushPastLimit()
     fun walkAway()
     fun leaveNow()
     fun extend()
@@ -65,6 +75,7 @@ interface GateActions {
         override fun pickMinutes(minutes: Int) = Unit
         override fun acceptOffer() = Unit
         override fun push() = Unit
+        override fun pushPastLimit() = Unit
         override fun walkAway() = Unit
         override fun leaveNow() = Unit
         override fun extend() = Unit

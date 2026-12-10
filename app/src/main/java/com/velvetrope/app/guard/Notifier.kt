@@ -17,6 +17,7 @@ import com.velvetrope.app.gate.GateActivity
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.LineBook
 import com.velvetrope.core.LineVars
+import com.velvetrope.core.Lockdown
 import com.velvetrope.core.Situation
 import com.velvetrope.core.Trust
 import com.velvetrope.core.TrustEvent
@@ -49,12 +50,23 @@ object Notifier {
     fun guard(context: Context, state: DoorState): Notification {
         val now = LocalDateTime.now()
         val duty = Duty.of(state.schedule, now)
-        val title = if (duty.onDuty) "${state.persona.displayName} is on the door" else "${state.persona.displayName} is off duty"
+        val lockedUntil = state.lockdownUntil?.takeIf { Lockdown.isOn(state, System.currentTimeMillis()) }
+        val title = when {
+            lockedUntil != null -> "Lockdown: ${state.persona.displayName} is holding the door"
+            duty.onDuty -> "${state.persona.displayName} is on the door"
+            else -> "${state.persona.displayName} is off duty"
+        }
+        val text = if (lockedUntil != null) {
+            val ends = java.time.Instant.ofEpochMilli(lockedUntil).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+            "Every guest-list app shut until ${context.clockFormatter()(ends)}"
+        } else {
+            "${duty.headline(now, context.clockFormatter())} · ${state.guestList.size} apps · ${state.tier.label}"
+        }
         return NotificationCompat.Builder(context, GUARD_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_door)
             .setColor(BRASS)
             .setContentTitle(title)
-            .setContentText("${duty.headline(now, context.clockFormatter())} · ${state.guestList.size} apps · ${state.tier.label}")
+            .setContentText(text)
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .setSilent(true)

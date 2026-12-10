@@ -40,7 +40,10 @@ import com.velvetrope.app.ui.gate.GateActions
 import com.velvetrope.app.ui.gate.GateScreen
 import com.velvetrope.app.ui.gate.GateStep
 import com.velvetrope.app.ui.gate.GateUi
+import com.velvetrope.app.ui.guests.GuestListScreen
 import com.velvetrope.app.ui.home.HomeScreen
+import com.velvetrope.app.ui.home.LockdownCard
+import com.velvetrope.app.ui.home.LockdownUi
 import com.velvetrope.app.ui.home.TierCeremony
 import com.velvetrope.app.ui.home.TodayStats
 import com.velvetrope.app.ui.onboarding.OnboardingFlow
@@ -145,6 +148,7 @@ class ScreenshotTest {
         visitBaseline = mapOf(tiktok to 14, insta to 9, youtube to 18, "com.reddit.frontpage" to 12),
         ledgerSince = at(1, 9),
         weeklyGoalMinutes = 240,
+        dailyLimits = mapOf(tiktok to 30, insta to 45),
     )
     private val ledger = TimeLedger.compute(counted, sessions, now, zone)
 
@@ -240,6 +244,104 @@ class ScreenshotTest {
             gateBase.copy(persona = Persona.SARGE, tier = Tier.BLACKLISTED, appLabel = "Instagram", line = "YOU AGAIN? DROP AND GIVE ME A REASON!"),
             GateActions.None, animate = false,
         )
+    }
+
+    @Test fun gate_over_limit() = shot("gate_over_limit") {
+        GateScreen(
+            gateBase.copy(
+                step = GateStep.OVER_LIMIT,
+                dailyLimit = 30,
+                limitLeft = 0,
+                line = "That's your 30 minutes of TikTok spent. Door's shut till tomorrow.",
+            ),
+            GateActions.None, animate = false,
+        )
+    }
+
+    @Test fun gate_locked() = shot("gate_locked") {
+        GateScreen(
+            gateBase.copy(
+                persona = Persona.AMBROSE,
+                step = GateStep.LOCKED,
+                line = "The house is in lockdown, as you requested. I must decline.",
+                lockdownEnds = "6:40 PM",
+                lockdownLeft = "1h 24m",
+            ),
+            GateActions.None, animate = false,
+        )
+    }
+
+    @Test fun gate_offer_limit() = shot("gate_offer_limit") {
+        GateScreen(
+            gateBase.copy(
+                step = GateStep.OFFER, excuse = Excuses.BORED, requested = 20, offer = 8, pushFor = 13,
+                dailyLimit = 30, limitLeft = 8, line = "20? Nah. I'll give you 8.",
+            ),
+            GateActions.None, animate = false,
+        )
+    }
+
+    @Test fun guests_limits() = shot("guests_limits") {
+        GuestListScreen(
+            apps = sampleApps,
+            guestList = guests,
+            onToggle = {},
+            onBack = {},
+            limits = mapOf(tiktok to 30, insta to 45),
+            usedToday = mapOf(tiktok to 17),
+            initiallyOpen = tiktok,
+        )
+    }
+
+    @Test fun home_lockdown() = shot("home_lockdown") {
+        HomeScreen(
+            state = counted,
+            perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+            greeting = "Lockdown's on. Good. I like a quiet door.",
+            today = TodayStats.of(engine, counted, now),
+            wrap = WeeklyWrap.compute(counted, now, counted.persona),
+            appLabel = { labels[it] ?: it },
+            appIcon = { null },
+            formatTime = ::fmt,
+            duty = duty,
+            dutyDetail = duty.detail(localNow, clock),
+            onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+            animate = false,
+            ledger = ledger,
+            lockdown = LockdownUi(left = "1h 24m", ends = "11:54 PM", progress = 0.7f),
+        )
+    }
+
+    /** The lockdown card with 2h picked, and the log opened up. */
+    @Test fun lockdown_cards() = shot("lockdown_cards") {
+        SpotlightBackdrop(curtains = false) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LockdownCard(null, onStart = {}, onEnd = {}, picked = 2)
+                LockdownCard(LockdownUi(left = "45m", ends = "11:15 PM", progress = 0.2f), onStart = {}, onEnd = {})
+            }
+        }
+    }
+
+    @Test fun home_log_open() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 4000))
+        shot("home_log_open") {
+            HomeScreen(
+                state = history,
+                perms = PermissionStatus(usage = true, overlay = true, notifications = true, battery = true),
+                greeting = "Quiet night so far.",
+                today = TodayStats.of(engine, history, now),
+                wrap = WeeklyWrap.compute(history, now, history.persona),
+                appLabel = { labels[it] ?: it },
+                appIcon = { null },
+                formatTime = ::fmt,
+                duty = duty,
+                dutyDetail = duty.detail(localNow, clock),
+                onWrapped = {}, onGuests = {}, onSettings = {}, onFix = {}, onHours = {}, onBook = {},
+                animate = false,
+                ledger = ledger,
+                logOpen = true,
+            )
+        }
     }
 
     @Test fun home() = shot("home") {
@@ -543,7 +645,7 @@ class ScreenshotTest {
             SettingsScreen(
                 state = history,
                 perms = PermissionStatus(usage = true, overlay = true, notifications = false, battery = false),
-                version = "0.5.0",
+                version = "0.6.0",
                 onBack = {}, onPersona = {}, onGrant = {}, onGuests = {},
                 dutyText = duty.headline(localNow, clock), onHours = {}, onBook = {},
             )

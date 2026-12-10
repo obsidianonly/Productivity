@@ -1,5 +1,6 @@
 package com.velvetrope.app.ui.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import com.velvetrope.app.data.Duty
 import com.velvetrope.app.ui.PermissionKind
 import com.velvetrope.app.ui.PermissionStatus
-import com.velvetrope.app.ui.components.AppIcon
 import com.velvetrope.app.ui.components.NeonSign
 import com.velvetrope.app.ui.components.PersonaPortrait
 import com.velvetrope.app.ui.components.PillButton
@@ -57,12 +61,11 @@ import com.velvetrope.core.DoorEngine
 import com.velvetrope.core.DoorEvent
 import com.velvetrope.core.DoorState
 import com.velvetrope.core.EventType
-import com.velvetrope.core.ExcuseBook
-import com.velvetrope.core.SavedExcuse
 import com.velvetrope.core.TierChange
 import com.velvetrope.core.Trust
 import com.velvetrope.core.WeeklyWrap
 import com.velvetrope.core.TimeLedger
+import com.velvetrope.core.TimeText
 import com.velvetrope.core.Persona
 import com.velvetrope.app.ui.components.EmptyState
 import com.velvetrope.app.ui.components.Quiet
@@ -112,9 +115,17 @@ fun HomeScreen(
     goalParty: Boolean = false,
     goalLine: String = "",
     onGoalPartyDone: () -> Unit = {},
+    lockdown: LockdownUi? = null,
+    onLockdown: (Int) -> Unit = {},
+    onEndLockdown: () -> Unit = {},
+    logOpen: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize()) {
-        HomeList(state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail, onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate, ledger, onTab)
+        HomeList(
+            state, perms, greeting, today, wrap, appLabel, appIcon, formatTime, duty, dutyDetail,
+            onWrapped, onGuests, onSettings, onFix, onHours, onBook, animate, ledger, onTab,
+            lockdown, onLockdown, onEndLockdown, logOpen,
+        )
         val partyGoal = ledger?.goalMinutes
         when {
             ceremony != null -> TierCeremony(ceremony, state.persona, ceremonyLine, animate, onCeremonyDone)
@@ -145,6 +156,10 @@ private fun HomeList(
     animate: Boolean,
     ledger: TimeLedger?,
     onTab: () -> Unit,
+    lockdown: LockdownUi?,
+    onLockdown: (Int) -> Unit,
+    onEndLockdown: () -> Unit,
+    logOpen: Boolean,
 ) {
     SpotlightBackdrop(curtains = false) {
         LazyColumn(
@@ -186,14 +201,19 @@ private fun HomeList(
             if (!perms.doorReady) {
                 item { UnstaffedCard(perms, onFix) }
             }
-            item { DutyCard(duty, dutyDetail, state.persona.displayName, onHours) }
+            // What matters most sits on top: the card, the time back, today. Tools and history follow.
+            if (lockdown != null) {
+                item { LockdownCard(lockdown, onLockdown, onEndLockdown) }
+            }
             item { StatusCard(state.trust, memberName = state.persona.displayName.uppercase() + "'S GUEST", animate = animate) }
             item { TimeBackCard(ledger, onTab) }
             item { Tonight(today) }
-            item { GuestListCard(state, appLabel, appIcon, onGuests) }
+            item { ShortcutRow(state, duty, dutyDetail, appLabel, appIcon, onHours, onGuests, onBook) }
+            if (lockdown == null) {
+                item { LockdownCard(null, onLockdown, onEndLockdown) }
+            }
             item { WrappedTeaser(wrap, onWrapped) }
-            item { BookCard(state.excuseBook, onBook) }
-            item { LogCard(today.log, state.persona, appLabel, formatTime) }
+            item { LogCard(today.log, state.persona, appLabel, formatTime, logOpen) }
             item {
                 Text(
                     "No AI · No account · No internet",
@@ -234,61 +254,6 @@ private fun UnstaffedCard(perms: PermissionStatus, onFix: (PermissionKind) -> Un
     }
 }
 
-/** Is the bouncer working right now? Tap for door hours. */
-@Composable
-private fun DutyCard(duty: Duty, text: String, name: String, onHours: () -> Unit) {
-    val color = if (duty.onDuty) Velvet.NeonPink else Velvet.Mint
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.16f), Velvet.Surface)))
-            .border(1.dp, color.copy(alpha = 0.5f), shape)
-            .clickable(onClick = onHours)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (duty.onDuty) "$name is on duty".uppercase() else "$name is off duty".uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = color,
-                letterSpacing = 1.5.sp,
-            )
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Velvet.Text, fontWeight = FontWeight.Medium)
-        }
-        Text("Door hours", style = MaterialTheme.typography.labelLarge, color = Velvet.TextDim)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Velvet.TextDim, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** The Excuse Book at a glance: how full it is, and what's in it. */
-@Composable
-private fun BookCard(book: List<SavedExcuse>, onBook: () -> Unit) {
-    SectionCard(
-        title = "Excuse Book · ${book.size}/${ExcuseBook.CAPACITY}",
-        trailing = { PillButton("Open", onClick = onBook, filled = false) },
-    ) {
-        if (book.isEmpty()) {
-            Text(
-                "Your own excuses land here. Only ${ExcuseBook.CAPACITY} fit; the oldest gets torn out.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Velvet.TextDim,
-            )
-        } else {
-            ExcuseBook.ordered(book).forEach { saved ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("“${saved.label}”", style = MaterialTheme.typography.bodyMedium, color = Velvet.Text, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("${saved.uses}×", fontFamily = Anton, fontSize = 15.sp, color = Velvet.Brass)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun Tonight(today: TodayStats) {
     Column {
@@ -300,28 +265,6 @@ private fun Tonight(today: TodayStats) {
             StatTile("${today.visits}", "Let in", Velvet.NeonPink, Modifier.weight(1f).fillMaxHeight())
             StatTile("${today.kept}", "Kept word", Velvet.BrassLight, Modifier.weight(1f).fillMaxHeight())
         }
-    }
-}
-
-@Composable
-private fun GuestListCard(state: DoorState, appLabel: (String) -> String, appIcon: (String) -> ImageBitmap?, onGuests: () -> Unit) {
-    val apps = state.guestList.sortedBy { appLabel(it).lowercase() }
-    SectionCard(
-        title = "Guest list · ${apps.size} apps",
-        trailing = { PillButton("Edit", onClick = onGuests, filled = false) },
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            apps.take(6).forEach { AppIcon(appIcon(it), appLabel(it), 40.dp) }
-            if (apps.size > 6) {
-                Text("+${apps.size - 6}", fontFamily = Anton, fontSize = 18.sp, color = Velvet.TextDim)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "The bouncer steps in the moment one of these opens.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Velvet.TextDim,
-        )
     }
 }
 
@@ -351,18 +294,30 @@ private fun WrappedTeaser(wrap: WeeklyWrap, onWrapped: () -> Unit) {
 }
 
 @Composable
-private fun LogCard(log: List<DoorEvent>, persona: Persona, appLabel: (String) -> String, formatTime: (Long) -> String) {
-    SectionCard(title = "Tonight's log") {
+private fun LogCard(log: List<DoorEvent>, persona: Persona, appLabel: (String) -> String, formatTime: (Long) -> String, startOpen: Boolean) {
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    val folds = log.size > LOG_FOLDED
+    SectionCard(
+        title = "Tonight's log" + if (log.isEmpty()) "" else " · ${log.size}",
+        trailing = if (!folds) null else {
+            { PillButton(if (open) "Less" else "All ${log.size}", onClick = { open = !open }, filled = false) }
+        },
+    ) {
         if (log.isEmpty()) {
             EmptyState(persona, "Quiet door", quietLine(persona, Quiet.LOG), compact = true)
         } else {
-            log.forEachIndexed { i, e ->
-                if (i > 0) Spacer(Modifier.height(12.dp))
-                LogRow(e, appLabel(e.app), formatTime(e.at))
+            Column(Modifier.animateContentSize()) {
+                log.take(if (open) log.size else LOG_FOLDED).forEachIndexed { i, e ->
+                    if (i > 0) Spacer(Modifier.height(12.dp))
+                    LogRow(e, if (e.app.isEmpty()) "" else appLabel(e.app), formatTime(e.at))
+                }
             }
         }
     }
 }
+
+/** Rows shown before the log is opened up. */
+private const val LOG_FOLDED = 3
 
 @Composable
 private fun LogRow(event: DoorEvent, label: String, time: String) {
@@ -397,4 +352,6 @@ private fun describe(e: DoorEvent, app: String): Pair<String, Color> = when (e.t
     EventType.EXTENDED -> "Begged 2 more minutes on $app" to Velvet.Amber
     EventType.PROMISE_BROKEN -> "Overstayed on $app" to Velvet.Danger
     EventType.BACK_DOOR -> (if (e.again) "Still in $app without a ticket" else "Snuck into $app") to Velvet.Danger
+    EventType.LOCKDOWN -> "Locked every app for ${TimeText.short((e.minutes ?: 0) * 60_000L)}" to Velvet.Mint
+    EventType.LOCKDOWN_BROKEN -> "Ended a lockdown early" to Velvet.Danger
 }

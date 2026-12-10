@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -29,7 +30,7 @@ import kotlin.math.atan2
  * When [open] turns true the rope unhooks from the right post and swings down.
  */
 @Composable
-fun VelvetRope(open: Boolean, modifier: Modifier = Modifier) {
+fun VelvetRope(open: Boolean, modifier: Modifier = Modifier, locked: Boolean = false) {
     val progress by animateFloatAsState(
         targetValue = if (open) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessVeryLow),
@@ -65,7 +66,55 @@ fun VelvetRope(open: Boolean, modifier: Modifier = Modifier) {
         // Snaps point along the rope where it leaves each ring.
         drawSnap(start, angleOf(control, start), t)
         drawSnap(end, angleOf(control, end), t)
+
+        // Locked: a padlock hangs from the lowest point of the rope.
+        if (locked && progress < 0.05f) {
+            val low = Offset(0.25f * start.x + 0.5f * control.x + 0.25f * end.x, 0.25f * start.y + 0.5f * control.y + 0.25f * end.y)
+            drawPadlock(low, t)
+        }
     }
+}
+
+/** A brass padlock whose shackle loops over the rope at [hook]. */
+private fun DrawScope.drawPadlock(hook: Offset, t: Float) {
+    val w = t * 2.6f
+    val h = t * 2.1f
+    val r = w * 0.3f
+    val shackleTop = hook.y - r * 0.9f
+    val bodyTop = shackleTop + r * 2.2f
+    val shackle = Path().apply {
+        moveTo(hook.x - r, bodyTop + t * 0.3f)
+        lineTo(hook.x - r, shackleTop + r)
+        arcTo(Rect(hook.x - r, shackleTop, hook.x + r, shackleTop + 2f * r), 180f, 180f, false)
+        lineTo(hook.x + r, bodyTop + t * 0.3f)
+    }
+    drawPath(shackle, BrassShadow, style = Stroke(t * 0.62f, cap = StrokeCap.Round))
+    drawPath(shackle, cylinder(hook.x - r - t * 0.3f, hook.x + r + t * 0.3f), style = Stroke(t * 0.42f, cap = StrokeCap.Round))
+    // Shadow under the body, then the body itself.
+    drawRoundRect(
+        Color.Black.copy(alpha = 0.45f),
+        topLeft = Offset(hook.x - w / 2f + t * 0.12f, bodyTop + t * 0.2f),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(t * 0.55f),
+    )
+    drawRoundRect(
+        cylinder(hook.x - w / 2f, hook.x + w / 2f),
+        topLeft = Offset(hook.x - w / 2f, bodyTop),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(t * 0.55f),
+    )
+    drawRoundRect(
+        BrassShadow.copy(alpha = 0.7f),
+        topLeft = Offset(hook.x - w / 2f, bodyTop),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(t * 0.55f),
+        style = Stroke(t * 0.12f),
+    )
+    drawLine(BrassSpecular.copy(alpha = 0.55f), Offset(hook.x - w / 2f + t * 0.4f, bodyTop + h * 0.18f), Offset(hook.x + w / 2f - t * 0.4f, bodyTop + h * 0.18f), strokeWidth = t * 0.1f, cap = StrokeCap.Round)
+    // Keyhole.
+    val key = Offset(hook.x, bodyTop + h * 0.48f)
+    drawCircle(Color(0xFF2A1707), radius = t * 0.3f, center = key)
+    drawLine(Color(0xFF2A1707), key, Offset(key.x, key.y + t * 0.62f), strokeWidth = t * 0.24f, cap = StrokeCap.Round)
 }
 
 private fun angleOf(from: Offset, to: Offset): Float =
