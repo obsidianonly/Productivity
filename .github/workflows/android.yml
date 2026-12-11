@@ -32,7 +32,7 @@ jobs:
       - name: Build APK and record screenshots
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug :app:recordPaparazziDebug --console=plain --stacktrace 2>&1 | tee build.log
+          ./gradlew :app:assembleDebug :app:bundleRelease :app:recordPaparazziDebug --console=plain --stacktrace 2>&1 | tee build.log
 
       - name: Report build errors as annotations
         if: failure()
@@ -61,9 +61,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Bouncer.apk
+          # Unsigned Play bundle: it is signed with the upload key outside CI.
+          cp app/build/outputs/bundle/release/app-release.aab Bouncer-unsigned.aab
           (cd app/src/test/snapshots/images && zip -q -r "$GITHUB_WORKSPACE/screenshots.zip" .)
           gh release delete latest-build --yes --cleanup-tag || true
-          gh release create latest-build Bouncer.apk screenshots.zip \
+          gh release create latest-build Bouncer.apk Bouncer-unsigned.aab screenshots.zip \
             --prerelease --target "$GITHUB_SHA" \
             --title "Bouncer — latest build" \
             --notes "Debug build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Download Bouncer.apk on your Android phone to install."

@@ -8,12 +8,13 @@ plugins {
 
 android {
     namespace = "com.velvetrope.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.velvetrope.app"
+        // The Play Store listing's id; it can never change once published.
+        applicationId = "com.thebouncer.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 8
         versionName = "0.8.0"
     }
