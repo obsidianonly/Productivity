@@ -8,12 +8,13 @@ plugins {
 
 android {
     namespace = "com.velvetrope.app"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         // The Play Store listing's id; it can never change once published.
         applicationId = "com.thebouncer.app"
         minSdk = 26
+        // Play requires Android 16 as the target. Compiling stays on 15, which the screenshot tool can render.
         targetSdk = 36
         versionCode = 8
         versionName = "0.8.0"
