@@ -128,7 +128,7 @@ def legs(p, r=1.0):
 
 def torso(p, w=1.0, ch=1.0, wa=1.0, hi=1.0):
     d = U(.07, ell(p, (0, 1.285, -.004), (.150 * w, .175, .104 * ch)), ell(p, (0, 1.09, 0), (.132 * wa, .15, .094 * wa)), ell(p, (0, .965, -.008), (.152 * hi, .125, .110 * hi)))
-    return U(.05, d, both(lambda q: cap(q, (.02, 1.415, -.012), SH, .058, .049 * w), p), cap(p, (0, 1.37, -.012), (0, 1.43, -.012), .085, .058))
+    return U(.05, d, both(lambda q: cap(q, (.02, 1.420, -.012), SH, .060, .042 * w), p), cap(p, (0, 1.37, -.012), (0, 1.43, -.012), .085, .058))
 
 
 def tee(p, sleeve=.60, hem=.885, w=1.0, ease=.013, flare=1.0, neck=1.440, tuck=False, **kw):
@@ -140,7 +140,7 @@ def tee(p, sleeve=.60, hem=.885, w=1.0, ease=.013, flare=1.0, neck=1.440, tuck=F
     d = (A(EL) - A(SH)) / np.linalg.norm(A(EL) - A(SH))
 
     def slv(q):
-        s = cap(q, SH, tuple(e + d * .06), .056 * w, .062)
+        s = cap(q, SH, tuple(e + d * .06), .050 * w, .061)
         return np.maximum(s, (q - e) @ d)
     s = both(slv, p)
     o = U(.045, body, s) + wave(p, 26, .0035)
@@ -148,14 +148,17 @@ def tee(p, sleeve=.60, hem=.885, w=1.0, ease=.013, flare=1.0, neck=1.440, tuck=F
     return np.maximum(o, below(p, neck + .01))
 
 
+under = lambda p: .017 * np.clip((p[..., 1] - .860) / .035, 0, 1)                     # กางเกงใต้ชายเสื้อหดเข้า ไม่ให้ทะลุเสื้อ
+
+
 def shorts(p, hem=.565, hi=1.0, r1=.098):
     leg = both(lambda q: np.maximum(cap(q, HP, (.106, hem - .09, .004), .092 * hi, r1), above(q, hem)), p)
-    return np.maximum(U(.04, ell(p, (0, .955, -.008), (.163 * hi, .115, .120 * hi)), leg), below(p, 1.02)) + wave(p, 22, .003)
+    return np.maximum(U(.04, ell(p, (0, .955, -.008), (.163 * hi, .115, .120 * hi)), leg), below(p, 1.02)) + wave(p, 22, .003) + under(p)
 
 
 def trousers(p, hem=.075, hi=1.0, r=.062):
     leg = both(lambda q: np.maximum(U(.05, cap(q, HP, KN, .090 * hi, .066), cap(q, KN, (.104, .02, -.014), .066, r)), above(q, hem)), p)
-    return np.maximum(U(.04, ell(p, (0, .955, -.008), (.160 * hi, .115, .118 * hi)), leg), below(p, 1.02)) + wave(p, 24, .003)
+    return np.maximum(U(.04, ell(p, (0, .955, -.008), (.160 * hi, .115, .118 * hi)), leg), below(p, 1.02)) + wave(p, 24, .003) + under(p)
 
 
 def shoe(p):
@@ -352,13 +355,15 @@ def decimate(v, t, n):
     return V.reshape(-1, 3), F.reshape(-1, 3)
 
 
-def weights(v, bones):
+def weights(v, bones, stay=False):
     d = np.empty((len(v), len(bones)))
     for k, b in enumerate(bones):
         a, e, r = A(RIG[b][0]), A(RIG[b][2]), RIG[b][3]
         s = e - a
         t = np.clip(((v - a) @ s) / (s @ s), 0, 1)
         d[:, k] = np.maximum(np.linalg.norm(v - a - t[:, None] * s, axis=1) - r * .8, .004)
+        if stay and b in LG:                                                      # ใต้ชายเสื้อไปกับสะโพก ไม่ไปกับต้นขา
+            d[:, k] += np.clip((v[:, 1] - .80) / .10, 0, 1) * .5
     w = d ** -3.2
     o = np.argsort(-w, 1)[:, :2]
     if len(bones) == 1:
@@ -389,7 +394,7 @@ def make(name):
             ao = np.ones(len(v))
             for h in (.02, .05, .10):
                 ao *= np.clip(.42 + .58 * everything(v + nn * h) / h, .30, 1) ** .62
-            b, w = weights(v, bones)
+            b, w = weights(v, bones, f in (shorts, trousers) or colour == PANTS and name == "guest")
             V.append(v), N.append(nn), K.append(np.column_stack([np.full(len(v), colour), np.round(ao * 255)])), B.append(b), W.append(np.round(w * 255)), T.append(t + base)
             base += len(v)
         V, N, K, B, W, T = map(np.concatenate, (V, N, K, B, W, T))

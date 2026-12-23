@@ -9,7 +9,7 @@ const one = (px, fmt = T.RGBAFormat) => { const t = new T.DataTexture(new Uint8A
 
 // ตัวแปรที่ส่งให้การ์ดจอ (วัสดุทุกตัวอ้างถึงวัตถุเดียวกัน แก้ครั้งเดียวเปลี่ยนทั้งเมือง)
 export const U = {
-  uSun: { value: SUN }, uCam: { value: new T.Vector3() }, uTime: { value: 0 },
+  uSun: { value: SUN }, uCam: { value: new T.Vector3() }, uHead: { value: new T.Vector3(0, -99, 0) }, uTime: { value: 0 },
   uSunC: { value: new T.Vector3(3.05, 2.62, 2.02) },
   uSkyC: { value: new T.Vector3(0.60, 0.72, 0.92) },
   uGndC: { value: new T.Vector3(0.44, 0.37, 0.29) },

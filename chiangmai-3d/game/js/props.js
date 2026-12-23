@@ -3,7 +3,7 @@ import * as T from '../lib/three.min.js';
 import { Buf, undelta, rnd, hex, cross } from './buf.js';
 import { material } from './light.js';
 import { TILE, X0, Y0 } from './city.js';
-import { KINGS } from './life.js';
+import { KINGS, SHRINE } from './life.js';
 
 const WHITE = [204, 204, 204, 0];
 const FENCE = [0xe9e2d2, 0xded4c0, 0xf0ebe0, 0xd3c3a4, 0xc9d0c8, 0xe3cdb0];
@@ -25,7 +25,7 @@ export class Props {
     for (const [, a, b] of this.d.wire) { const p = this.d.pole[a], q = this.d.pole[b]; add((p[1] + q[1]) / 2, (p[2] + q[2]) / 2, B => this.wire(B, p, q), false); }
     for (const r of this.d.plate) add(r[1], r[2], (B, S) => this.plate(B, S, r), false).text.push(r[4]);
     add(784, -76, B => this.thaphaeDoors(B));
-    add(KINGS.x, KINGS.y, B => this.kingsBase(B));
+    add(KINGS.x, KINGS.y, B => this.kingsBase(B)); add(SHRINE.x, SHRINE.y, B => this.shrine(B));
     this.markings();
     this.shops();
     this.signMat = null;
@@ -38,6 +38,19 @@ export class Props {
     B.box(x, .48, -y, 2.7, .22, 6.1, 1, 0, P, d, 2, 31); B.box(x, .70, -y, 2.3, h - .92, 5.7, 1, 0, st, hex(0xa89a86), 2, 15); B.box(x, h - .22, -y, 2.6, .22, 6.0, 1, 0, P, d, 2, 63);
     B.box(x + 1.17, 1.0, -y, .04, .62, 3.4, 1, 0, P, hex(0x3b2f26), 2, 63);                                                    // แผ่นจารึก
     for (const s of [-1, 1]) { B.box(x + 1.5, .48, -(y + s * 3.5), .8, .5, .8, 1, 0, st, g, 2, 31); this.lathe(B, x + 1.5, .98, -(y + s * 3.5), [[.18, 0], [.30, .16], [.34, .34], [.30, .36], [0, .30]], 10, P, hex(0x7d5a3a)); }
+  }
+
+  /** ศาลพญามังราย: ตำแหน่งตามแผนที่ รูปทรงจำลองเป็นศาลเล็กหลังคาซ้อนสามชั้น */
+  shrine(B) {
+    const { x, y } = SHRINE, z = -y, L = this.L, P = L('plain'), st = L('f_stone'), w = hex(0xf4efe4), g = hex(0xcfc6b6), gold = hex(0xd9a441, 1), G = [251, 1, 251, 1], S = Math.SQRT2;
+    for (const [s, h, t] of [[3.5, 0, .16], [3.0, .16, .16]]) B.box(x, h, z, s, t, s, 1, 0, st, g, 2, 31);
+    B.box(x, .32, z, 2.5, .44, 2.5, 1, 0, P, w, 4, 31); B.box(x, .74, z, 2.6, .07, 2.6, 1, 0, G, gold, 4, 63);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { B.box(x + a * .98, .80, z + b * .98, .25, 2.0, .25, 1, 0, P, w, 4, 15); for (const h of [.86, 2.62]) B.box(x + a * .98, h, z + b * .98, .34, .10, .34, 1, 0, G, gold, 4, 63); }
+    B.box(x, 2.78, z, 2.5, .22, 2.5, 1, 0, P, w, 4, 63); B.box(x, 3.0, z, 2.95, .07, 2.95, 1, 0, G, gold, 4, 63);
+    let h = 3.07; for (const [r, q, t] of [[1.72, .95, .60], [1.22, .55, .62], [.74, .10, .82]]) { this.lathe(B, x, h, z, [[r * S, 0], [q * S, t]], 4, L('r_lanna'), hex(0xa8562f), Math.PI / 4, 2, false); for (const a of [-1, 1]) for (const b of [-1, 1]) this.bud(B, x + a * r * .96, h, z + b * r * .96, .07, .38, G, gold); h += t * .82; }
+    this.bud(B, x, h + .05, z, .11, 1.0, G, gold);
+    B.box(x, .81, z - .25, 1.1, .34, .5, 1, 0, P, hex(0x8c2f22), 4, 31); B.box(x, 1.15, z - .25, .74, .98, .14, 1, 0, G, gold, 4, 63); this.lathe(B, x, 2.13, z - .25, [[.37 * S, 0], [.05, .34]], 4, G, gold, Math.PI / 4, 2, false);
+    for (const a of [-.62, .62]) this.lathe(B, x + a, .81, z + .62, [[.10, 0], [.15, .10], [.16, .26], [.13, .30], [.17, .36], [.12, .50], [0, .56]], 9, P, hex(0xf0a21c)); this.lathe(B, x, .81, z + .60, [[.13, 0], [.20, .10], [.22, .22], [0, .20]], 10, P, hex(0x7d5a3a));
   }
 
   // ---------------------------------------------------------------- กำแพงเมืองอิฐ

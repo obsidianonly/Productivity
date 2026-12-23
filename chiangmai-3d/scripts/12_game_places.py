@@ -1,7 +1,7 @@
 """ขั้นที่ 12: การ์ดสถานที่ จุดวาร์ป และรถเข็นขายของ สำหรับเกม
 
 ใช้งาน:  python 12_game_places.py            (ต้องทำขั้นที่ 6 มาก่อน และมี Node.js)
-ผลลัพธ์: game/data/places.json, game/data/carts.json
+ผลลัพธ์: game/data/places.json, game/data/carts.json และแถว "x" ใน net.json (ช่วงถนนที่เดินทะลุไม่ได้)
 เนื้อเรื่องและแหล่งอ้างอิงเขียนไว้ใน game_places.json ส่วนตำแหน่งคำนวณจากแผนที่จริง
 """
 import json
@@ -52,9 +52,12 @@ def main():
             mine = [t for t in tem if (t["id"] == p["hall"] if "hall" in p else t["wat"] == k)]
             hall = next((t for t in mine if t["t"] == p.get("hallType")), None) or max(mine, key=lambda t: (t["k"] == "viharn", t["l"] * t["w"]))
             r = hall["l"] / 2 + 10
-            p["look"], p["at"] = [hall["x"], hall["y"]], [hall["x"] + math.cos(hall["a"]) * r, hall["y"] + math.sin(hall["a"]) * r]
+            p["size"] = hall["l"] / 2 + 2
+            p["look"] = [hall["x"], hall["y"]]
+            p["pin"] = "at" in p                                                     # กำหนดจุดยืนเองใน game_places.json
+            p.setdefault("at", [hall["x"] + math.cos(hall["a"]) * r, hall["y"] + math.sin(hall["a"]) * r])
         p["ring"] = k
-        want.append(p["at"])
+        want.append(p["at"] + p["look"] + [p.get("size", 4), p.get("gap", 11), int(p.get("pin", False))])
     res = json.loads(subprocess.run(["node", str(HERE / "game_warp.mjs"), str(GAME)], input=json.dumps(dict(warp=want, cart=CARTS)), capture_output=True, text=True, check=True).stdout)
     rows = []
     for p, (x, y, off) in zip(src, res["warp"]):
@@ -65,7 +68,11 @@ def main():
             print("  จุดยืนห่างจากที่ตั้งใจ %.0f ม." % off, p["name"])
     for name, data in (("places.json", rows), ("carts.json", res["cart"])):
         (GAME / "data" / name).write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in data) + "\n]\n", encoding="utf-8")
-    print(len(rows), "สถานที่", len(res["cart"]), "รถเข็น")
+    net = GAME / "data" / "net.json"
+    lines = [v for v in net.read_text(encoding="utf-8").splitlines()[1:-1] if not v.startswith('["x"')]
+    lines[-1] = lines[-1].rstrip(",") + ","
+    net.write_text("\n".join(["["] + lines + [json.dumps(["x", res["shut"]], separators=(",", ":")), "]"]) + "\n", encoding="utf-8")
+    print(len(rows), "สถานที่", len(res["cart"]), "รถเข็น", len(res["shut"]), "ช่วงถนนที่เดินทะลุไม่ได้")
     return rows
 
 

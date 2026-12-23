@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>เดินเวียงเชียงใหม่</title>
+<meta name="claude:search" content="เกมสามมิติสำหรับเดินสำรวจเมืองเก่าเชียงใหม่ภายในคูเมือง เดิน วิ่ง ไหว้พระ สะสมตราประทับตามวัด ประตูเมือง และแจ่งเมือง เปิดแผนที่เพื่อวาร์ป หรือให้ตัวละครเดินไปเอง ตึก ถนน คูน้ำ และดอยสุเทพวางตามแผนที่จริง มีรถแดง คนเดิน และนกพิราบ หน้าจอสีแดงแบบรถแดง ภาพเรียบง่ายกลางแดดบ่าย เป็นเกมแนวเดินเที่ยวเมืองคล้ายสตรีทวิว เล่นได้ทั้งคอมและมือถือ">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&amp;family=Chonburi&amp;display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage"><canvas id="view" aria-label="ฉากเมืองสามมิติ ลากเพื่อหันมอง"></canvas></div>
+<div id="poster"></div>
+
+<div id="hud" hidden>
+  <button id="menuBtn" class="round" aria-label="เปิดเมนู"></button>
+  <div id="lead">
+    <button id="quest" class="plate"><i id="needle"></i><span id="questText"><b id="questName"></b><span><span id="questGoal"></span> <span id="questFar"></span></span></span></button>
+    <button id="auto" class="pill"></button>
+  </div>
+  <div id="mapBox"><button id="mini" aria-label="เปิดแผนที่ใหญ่"><canvas id="miniMap"></canvas><b>น</b></button><p id="where"></p></div>
+  <div id="pin" aria-hidden="true"><i></i><span></span></div>
+  <p id="note" role="status"></p>
+  <article id="card" aria-live="polite"></article>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="pad"><button id="run" class="round" aria-pressed="false"></button><button id="jump" class="round"></button><button id="wai" class="round big"></button></div>
+  <p id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> เดิน <kbd>Shift</kbd> วิ่ง <span>ลากเมาส์</span> หันมอง <kbd>E</kbd> ไหว้ <kbd>G</kbd> เดินให้เอง <kbd>M</kbd> แผนที่</p>
+  <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</div>
+
+<section id="title" aria-labelledby="name">
+  <div id="board"><div id="sheet">
+    <h1 id="name">เดินเวียง<br>เชียงใหม่</h1>
+    <p id="intro">เดินเที่ยวเมืองเก่าในคูเมืองแบบสามมิติ <span class="n">ถนน ตึก วัด</span> <span class="n">และคูน้ำ</span>วางตามแผนที่จริง</p>
+    <fieldset id="who"><legend>เลือกคนเดิน</legend><div id="whoList"></div></fieldset>
+    <div id="go"><button id="start" class="go" disabled><i></i><span id="load">กำลังเตรียมเมือง</span></button><button id="fresh" class="ghost" hidden>เริ่มที่ประตูท่าแพ</button></div>
+    <p id="fine">แผนที่ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+  </div></div>
+</section>
+
+<section id="panel" role="dialog" aria-modal="true" aria-label="เมนูเกม" hidden>
+  <header><div id="tabs" role="tablist"></div><button id="close" class="round" aria-label="ปิดเมนู กลับไปเดิน"></button></header>
+  <div id="pMap" class="page" role="tabpanel">
+    <div id="mapPane"><canvas id="bigMap" aria-label="แผนที่ในคูเมือง ลากเพื่อเลื่อน แตะหมุดเพื่อเลือกสถานที่"></canvas><div id="zoom"><button id="zoomIn" class="round" aria-label="ขยายแผนที่">+</button><button id="zoomOut" class="round" aria-label="ย่อแผนที่">−</button><button id="toMe" class="round" aria-label="กลับมาตรงที่ยืนอยู่"></button></div><a class="mapcredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    <aside><input id="find" type="search" placeholder="ค้นหาวัดหรือสถานที่" aria-label="ค้นหาวัดหรือสถานที่" autocomplete="off"><div id="cats" class="chips"></div><ul id="list"></ul></aside>
+    <article id="spot" aria-live="polite"></article>
+  </div>
+  <div id="pBook" class="page" role="tabpanel" hidden></div>
+  <div id="pSet" class="page" role="tabpanel" hidden></div>
+  <div id="pHelp" class="page" role="tabpanel" hidden>
+    <h2>วิธีเล่น</h2>
+    <ol id="steps">
+      <li><b>เดินไปหาสถานที่</b> ลูกศรบนป้ายแดงชี้ทาง เส้นแดงบนแผนที่ย่อคือทางเดินที่สั้นที่สุด</li>
+      <li><b>ประทับตรา</b> พอถึงวัด ประตู หรือแจ่ง จะมีป้ายชื่อขึ้น กดปุ่มเพื่อไหว้หรือประทับตรา แล้วอ่านเรื่องของที่นั่น</li>
+      <li><b>เก็บให้ครบ</b> มี 5 ภารกิจ 55 สถานที่ ดูความคืบหน้าได้ในหน้าตราประทับ</li>
+    </ol>
+    <div class="cols">
+      <div><h3>มือถือและแท็บเล็ต</h3><dl><dt>เดิน</dt><dd>แตะค้างซ้ายล่างของจอแล้วลาก</dd><dt>หันมอง</dt><dd>ลากนิ้วที่อื่นบนจอ</dd><dt>ซูมกล้อง</dt><dd>ถ่างหรือหุบสองนิ้ว</dd><dt>วิ่ง โดด ไหว้</dt><dd>ปุ่มขวาล่าง</dd></dl></div>
+      <div><h3>คอมพิวเตอร์</h3><dl><dt>เดิน</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> หรือปุ่มลูกศร</dd><dt>วิ่ง</dt><dd>กด <kbd>Shift</kbd> ค้าง</dd><dt>หันมอง</dt><dd>กดเมาส์ค้างแล้วลาก</dd><dt>ซูมกล้อง</dt><dd>ลูกกลิ้งเมาส์ ซูมสุดเป็นมุมตาตัวเอง</dd><dt>ไหว้ ประทับตรา</dt><dd><kbd>E</kbd></dd><dt>โดด</dt><dd><kbd>Space</kbd></dd><dt>เดินให้เอง</dt><dd><kbd>G</kbd></dd><dt>แผนที่ ตราประทับ</dt><dd><kbd>M</kbd> <kbd>B</kbd></dd></dl></div>
+    </div>
+    <p>ไปไกล ๆ ไม่ต้องเดิน เปิดแผนที่ เลือกสถานที่ แล้วกด <b>วาร์ปไปที่นี่</b> ไหว้ใกล้คน เขาจะรับไหว้ เดินเข้าหานกพิราบ มันจะบินหนี</p>
+  </div>
+  <div id="pData" class="page" role="tabpanel" hidden></div>
+</section>
+<div id="veil"></div>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

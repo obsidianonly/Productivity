@@ -85,6 +85,28 @@ export class World {
     for (const k of L) { const i = k * 6, a = S[i], b = S[i + 1], c = S[i + 2] - a, d = S[i + 3] - b, m = c * c + d * d, t = m > 0 ? Math.min(1, Math.max(0, ((x - a) * c + (y - b) * d) / m)) : 0; if (Math.hypot(x - a - c * t, y - b - d * t) < R + S[i + 4] - .01) return true; }
     return false;
   }
+  /** หาทางเดินอ้อมสิ่งกีดขวางบนตาราง 0.7 ม. จาก a ไป b เฉพาะช่องที่ allow อนุญาต; คืนจุดต่อเนื่อง หรือ null */
+  plan(a, b, allow, limit = 9000, R = .32) {
+    const c = .7, W = 400, H = [], G = new Map(), from = new Map(), done = new Set(), id = (i, j) => (i + 200) * W + j + 200, P = (i, j) => [a[0] + i * c, a[1] + j * c];
+    const gi = Math.round((b[0] - a[0]) / c), gj = Math.round((b[1] - a[1]) / c), h = (i, j) => { const x = Math.abs(i - gi), y = Math.abs(j - gj); return Math.max(x, y) + .414 * Math.min(x, y); };
+    const push = q => { let i = H.push(q) - 1; while (i > 0) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } };
+    const pop = () => { const t = H[0], z = H.pop(); if (H.length) { H[0] = z; let i = 0; for (;;) { let k = i * 2 + 1; if (k >= H.length) break; if (k + 1 < H.length && H[k + 1][0] < H[k][0]) k++; if (H[i][0] <= H[k][0]) break; [H[i], H[k]] = [H[k], H[i]]; i = k; } } return t; };
+    G.set(id(0, 0), 0); push([h(0, 0), 0, 0]); let n = 0, end = null;
+    while (H.length && n++ < limit) {
+      const [, i, j] = pop(), k = id(i, j); if (done.has(k)) continue; done.add(k); if (Math.abs(i - gi) <= 1 && Math.abs(j - gj) <= 1) { end = [i, j]; break; }
+      const [x, y] = P(i, j), g = G.get(k);
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+        if (!u && !v) continue; const m = i + u, o = j + v, q = id(m, o); if (Math.abs(m) > 198 || Math.abs(o) > 198 || done.has(q)) continue;
+        const [X, Y] = P(m, o); if (!allow(X, Y)) continue; const w = g + (u && v ? 1.414 : 1) * (this.kind(X, Y) === 1 ? 1.45 : 1); if (w >= (G.get(q) ?? 1e9)) continue;
+        if (this.blocked(X, Y, R) || this.crosses(x, y, X, Y)) continue; G.set(q, w); from.set(q, [i, j]); push([w + h(m, o), m, o]);
+      }
+    }
+    if (!end) return null;
+    const L = []; for (let q = end; q; q = from.get(id(...q))) L.push(P(...q)); L.reverse(); if (!this.blocked(b[0], b[1], R) && !this.crosses(...L.at(-1), ...b)) L.push(b);
+    const out = [L[0]]; let i = 0; while (i < L.length - 1) { let j = Math.min(L.length - 1, i + 14); while (j > i + 1 && !this.open(L[i], L[j], R)) j--; out.push(L[j]); i = j; } return out;
+  }
+  /** เดินตรงจาก p ถึง q ได้โดยไม่ชนอะไรไหม */
+  open(p, q, R = .3) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(d / .35)); let x = p[0], y = p[1]; for (let k = 1; k <= n; k++) { const u = p[0] + (q[0] - p[0]) * k / n, v = p[1] + (q[1] - p[1]) * k / n; if (this.blocked(u, v, R) || this.crosses(x, y, u, v)) return false; x = u; y = v; } return true; }
   /** กล้อง: จากหัวผู้เล่นไปหากล้อง เจอกำแพงที่สูงกว่าแนวสายตาตรงไหนก่อน (คืนสัดส่วน 0-1) */
   sight(x0, y0, h0, x1, y1, h1) {
     const S = this.S, len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 4)), rx = x1 - x0, ry = y1 - y0; let best = 1;
@@ -93,7 +115,12 @@ export class World {
       const L = this.at(x0 + rx * k / n, y0 + ry * k / n); if (!L || seen.has(L)) continue; seen.add(L);
       for (const q of L) {
         const i = q * 6, h = S[i + 5]; if (h <= Math.min(h0, h1)) continue;
-        const a = S[i], b = S[i + 1], sx = S[i + 2] - a, sy = S[i + 3] - b, w = rx * sy - ry * sx; if (Math.abs(w) < 1e-9) continue;
+        const a = S[i], b = S[i + 1], sx = S[i + 2] - a, sy = S[i + 3] - b, w = rx * sy - ry * sx;
+        if (!sx && !sy && h > 2.5 && S[i + 4] > .25) {                                 // เสาซุ้มประตู: ก้อนใหญ่พอจะบังตัวละคร
+          const t = ((a - x0) * rx + (b - y0) * ry) / (len * len || 1), dx = x0 + rx * t - a, dy = y0 + ry * t - b, r = S[i + 4] + .08, e = r * r - dx * dx - dy * dy, c = t - Math.sqrt(Math.max(0, e)) / (len || 1);
+          if (e > 0 && c > 0 && c < best) best = c; continue;
+        }
+        if (Math.abs(w) < 1e-9) continue;
         const t = ((a - x0) * sy - (b - y0) * sx) / w, u = ((a - x0) * ry - (b - y0) * rx) / w;
         if (t > 0 && t < best && u >= -.02 && u <= 1.02 && h > h0 + (h1 - h0) * t) best = t;
       }

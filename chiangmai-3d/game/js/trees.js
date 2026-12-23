@@ -1,6 +1,6 @@
 // ต้นไม้ 2 หมื่นต้น: ใกล้ตัว = กิ่งใบจริงเป็นแผ่น, ไกล = ภาพถ่ายของต้นเดียวกัน (ถ่ายเองตอนเริ่มเกม)
 import * as T from '../lib/three.min.js';
-import { material } from './light.js';
+import { material, U } from './light.js';
 import { rnd } from './buf.js';
 
 const KIND = [ // รูปทรงแต่ละชนิด: ช่องใบ, จำนวนพุ่ม, ขนาดพุ่ม, ฐานเรือนยอด, แบน, สีลำต้น
@@ -85,12 +85,13 @@ vec3 leafLight(vec3 a, vec3 n, vec3 p, float shade, float sun) {
   return a * (uSunC * sun * (wrap * shade + thru * vec3(1.15, 1.25, .45)) + mix(uGndC * .8, uSkyC, n.y * .5 + .5) * o * (.35 + .75 * shade));
 }`;
 const NF = /* glsl */`
-uniform sampler2D uLeaf; uniform vec2 uFade;
+uniform sampler2D uLeaf; uniform vec2 uFade; uniform vec3 uHead;
 in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vC; flat in float vS; out vec4 o;
 ${LEAFLIT}
 void main() {
   float d = distance(vP.xz, uCam.xz), dz = hash(gl_FragCoord.xy);
   if (d > mix(uFade.x, uFade.y, dz)) discard;
+  if (d < 12.) { vec3 b = uHead - uCam, q = vP - uCam; float t = clamp(dot(q, b) / max(dot(b, b), 1e-3), 0., 1.); if (length(q - b * t) < mix(.35, 1.15, dz)) discard; }     // ใบไม้ที่บังตัวผู้เล่น
   vec3 n = normalize(vN);
   if (vC.a > .5) { float m = texture(uNoise, vec2(vP.x + vP.z, vP.y * .35) * .55).r; vec3 a = vC.rgb * (.65 + .7 * m); o = vec4(tone(haze(lit(a, n, vP, .85, sunlight(vP, n)), vP)), 1.); return; }
   vec4 t = texture(uLeaf, vT);
@@ -146,7 +147,7 @@ export class Trees {
       const c = Math.floor(x / 32) + ',' + Math.floor(y / 32); if (!this.cell.has(c)) this.cell.set(c, []); this.cell.get(c).push(i);
     });
     // ใบ: พลิกภาพให้ v ขึ้น (แถวบนของภาพ = v สูง)
-    this.mat = material({ vert: NV, frag: NF, own: { uLeaf: { value: leaf }, uFade: this.fade }, side: T.DoubleSide });
+    this.mat = material({ vert: NV, frag: NF, own: { uLeaf: { value: leaf }, uFade: this.fade, uHead: U.uHead }, side: T.DoubleSide });
     this.models = []; this.near = [];
     const cap = [70, 90, 90, 30, 40];
     for (let k = 0; k < KIND.length; k++) for (let v = 0; v < VAR; v++) {

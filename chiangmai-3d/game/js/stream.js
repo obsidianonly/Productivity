@@ -5,7 +5,7 @@ import { dropDetail } from './props.js';
 export class Stream {
   constructor(city, props, group) {
     this.city = city; this.props = props; this.group = group;
-    this.range = { base: 1600, temple: 620, far: 300, near: 105 };
+    this.range = { base: 1600, temple: 620, far: 300, near: 105 }; this.made = 0;
     this.t = [...city.tiles.values()].map(t => ({ t, k: t.k, cx: X0 + (t.i + .5) * TILE, cy: Y0 + (t.j + .5) * TILE, far: undefined, temple: undefined, near: undefined, d: 0 }));
   }
   /** ปรับว่าอะไรมองเห็น; budget = มิลลิวินาทีที่ยอมให้สร้างของใหม่ในเฟรมนี้ (คืน true ถ้ายังมีค้าง) */
@@ -25,7 +25,7 @@ export class Stream {
     for (const [, o, k] of todo) {
       if (n && performance.now() > end) return true;
       const g = k === 'near' ? this.props.detail(o.k) : this.props.mesh(o.k, k);
-      o[k] = g; if (g) this.group.add(g);
+      o[k] = g; this.made++; if (g) this.group.add(g);
       n++;
     }
     return false;
