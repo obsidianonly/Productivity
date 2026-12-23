@@ -41,7 +41,7 @@ def main(src, dst):
     d = ImageDraw.Draw(out)
     for i, (f, t) in enumerate(zip(use, LINES)):
         d.text((pad, h + pad + i * step), t, font=f, fill=(238, 240, 242) if i == 0 else (196, 202, 208))
-    out.save(dst, quality=93, subsampling=0)
+    out.save(dst, quality=95, subsampling=0)
     print("%s  %d x %d  (ตัวอักษร %d พิกเซล)" % (dst, *out.size, size))
 
 

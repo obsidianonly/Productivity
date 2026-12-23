@@ -21,6 +21,12 @@ HAZE_KM = 30.0                        # ยิ่งน้อยหมอกย�
 HAZE_NEAR, HAZE_FAR = (0.33, 0.44, 0.61), (0.60, 0.68, 0.78)   # สีหมอกระยะกลาง / ที่ขอบฟ้า
 CAM = dict(loc=(2450.0, -2050.0, 1400.0), heading=313.0, pitch=-18.2, lens=28.0)
 
+# สีบนหน้าจอทำงานของ Blender เท่านั้น (ภาพเรนเดอร์ใช้วัสดุจริง ไม่ใช้ค่าพวกนี้)
+SCREEN_ROAD = [(0.52, 0.52, 0.54), (0.68, 0.67, 0.64), (0.78, 0.76, 0.72), (0.84, 0.83, 0.80)]
+SCREEN_WATER = [(0.27, 0.55, 0.55), (0.40, 0.52, 0.50), (0.30, 0.50, 0.54)]
+SCREEN_BANK = [(0.56, 0.47, 0.37), (0.42, 0.45, 0.30), (0.42, 0.45, 0.30)]
+SCREEN_TREE = [(0.36, 0.53, 0.24), (0.42, 0.33, 0.24)]
+
 
 # ---------------------------------------------------------------- ตัวช่วยสร้างโหนด
 class Nodes:
@@ -250,7 +256,29 @@ def add_object(name, mesh, col):
     return o
 
 
-def mesh_from_npz(name, path, mats, col, colours=False, uv=False):
+def paint(me, rgb):
+    """สีของแต่ละจุดสำหรับหน้าจอทำงาน"""
+    a = me.color_attributes.new("col", "BYTE_COLOR", "POINT")
+    a.data.foreach_set("color_srgb", np.column_stack([rgb, np.ones(len(rgb))]).astype("f4").ravel())
+
+
+def from_photo(name, bounds, gain):
+    """อ่านสีจากภาพพื้นดินตามตำแหน่ง x, y (เฉลี่ย 3 x 3 พิกเซล)"""
+    img = bpy.data.images[name]
+    w, h = img.size
+    px = np.empty(w * h * 4, "f4")
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[..., :3]
+    x0, y0, x1, y1 = bounds
+
+    def f(x, y):
+        c = np.clip(((x - x0) / (x1 - x0) * w).astype(int), 1, w - 2)
+        r = np.clip(((y - y0) / (y1 - y0) * h).astype(int), 1, h - 2)
+        return np.clip(gain * sum(px[r + i, c + j] for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9, 0, 1)
+    return f
+
+
+def mesh_from_npz(name, path, mats, col, colours=False, uv=False, screen=None):
     d = np.load(path)
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(d["v"]))
@@ -268,6 +296,12 @@ def mesh_from_npz(name, path, mats, col, colours=False, uv=False):
         a = me.color_attributes.new("col", "BYTE_COLOR", "CORNER")
         c = np.repeat(d["col"], d["count"], 0)
         a.data.foreach_set("color", np.column_stack([c, np.ones(len(c), "f4")]).astype("f4").ravel())
+    elif callable(screen):
+        paint(me, screen(d["v"][:, 0], d["v"][:, 1]))
+    elif screen:
+        c = np.empty((len(d["v"]), 3))
+        c[d["loop"]] = np.repeat(np.array(screen)[d["mat"]], d["count"], 0)
+        paint(me, c)
     me.update(calc_edges=True)
     bad = me.validate(verbose=False)
     o = add_object(name, me, col)
@@ -275,7 +309,7 @@ def mesh_from_npz(name, path, mats, col, colours=False, uv=False):
     return o
 
 
-def grid_mesh(name, z, x0, y1, step, mat, col, drop=None, smooth=True):
+def grid_mesh(name, z, x0, y1, step, mat, col, drop=None, smooth=True, screen=None):
     ny, nx = z.shape
     x, y = np.meshgrid(x0 + step * np.arange(nx), y1 - step * np.arange(ny))
     z = z.copy()
@@ -289,6 +323,7 @@ def grid_mesh(name, z, x0, y1, step, mat, col, drop=None, smooth=True):
     me.loops.add(f.size); me.loops.foreach_set("vertex_index", f.ravel().astype("i4"))
     me.polygons.add(len(f)); me.polygons.foreach_set("loop_start", np.arange(0, f.size, 4, dtype="i4"))
     me.materials.append(mat)
+    paint(me, screen(v[:, 0], v[:, 1]))
     me.update(calc_edges=True)
     if smooth:
         me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
@@ -327,6 +362,10 @@ def tree_prototypes(M, light=False):
         me = bpy.data.meshes.new(f"ต้นไม้แบบ {k + 1}" + (" (เบา)" if light else ""))
         bm.to_mesh(me); bm.free()
         me.materials.append(M["leaf"]); me.materials.append(M["trunk"])
+        c = np.empty((len(me.vertices), 3))
+        for q in me.polygons:
+            c[list(q.vertices)] = SCREEN_TREE[q.material_index]
+        paint(me, c)
         col.objects.link(bpy.data.objects.new(me.name, me))
     return col
 
@@ -461,6 +500,7 @@ def workspace():
                     continue
                 sp.clip_start, sp.clip_end = 5.0, 150000.0
                 sp.shading.type, sp.shading.color_type, sp.shading.light = "SOLID", "VERTEX", "STUDIO"
+                sp.shading.background_type, sp.shading.background_color = "VIEWPORT", (0.42, 0.56, 0.72)
                 if sp.region_3d:
                     sp.region_3d.view_perspective = "CAMERA"
                     sp.region_3d.view_distance = 5000.0
@@ -477,12 +517,12 @@ def main(path):
     for key, name in (("general", "อาคารทั่วไป"), ("tall", "อาคารสูง 20 ม.ขึ้นไป"), ("temple", "วิหาร-อุโบสถ"),
                       ("chedi", "เจดีย์"), ("wall", "กำแพงเมือง-ประตู-แจ่ง")):
         mesh_from_npz(name, B / f"b_{key}.npz", slots, c_b, colours=True, uv=True)
-    mesh_from_npz("ถนน", B / "roads.npz", [M["asphalt"], M["concrete"], M["walk"], M["bridge"]], c_r)
-    mesh_from_npz("ผิวน้ำ", B / "water.npz", [M["moat"], M["river"], M["pond"]], c_w)
-    mesh_from_npz("ตลิ่ง", B / "banks.npz", [M["bank_moat"], M["bank"], M["bank"]], c_w)
-    mesh_from_npz("ผิวน้ำนอกเขต", B / "water_far.npz", [M["moat"], M["river"], M["pond"]], c_w)
+    mesh_from_npz("ถนน", B / "roads.npz", [M["asphalt"], M["concrete"], M["walk"], M["bridge"]], c_r, screen=SCREEN_ROAD)
+    mesh_from_npz("ผิวน้ำ", B / "water.npz", [M["moat"], M["river"], M["pond"]], c_w, screen=SCREEN_WATER)
+    mesh_from_npz("ตลิ่ง", B / "banks.npz", [M["bank_moat"], M["bank"], M["bank"]], c_w, screen=SCREEN_BANK)
+    mesh_from_npz("ผิวน้ำนอกเขต", B / "water_far.npz", [M["moat"], M["river"], M["pond"]], c_w, screen=SCREEN_WATER)
     trees(M, c_t)
-    mesh_from_npz("พื้นดินในเมือง", B / "zone_ground.npz", [M["zone"]], c_g)
+    mesh_from_npz("พื้นดินในเมือง", B / "zone_ground.npz", [M["zone"]], c_g, screen=from_photo("zone_color.jpg", C.ZONE, 1.45))
 
     x0, y0, x1, y1 = C.ZONE
     g = np.load(B / "ground.npz")
@@ -490,14 +530,16 @@ def main(path):
     def hole(x, y, z):      # กดภูมิประเทศใต้เขตเมืองลง ไม่ให้ชนกับพื้นดินละเอียด
         ins = (x > x0) & (x < x1) & (y > y0) & (y < y1)
         return np.where(ins, z - 25, z)
-    grid_mesh("ภูมิประเทศ-ดอยสุเทพ", g["z"], float(g["x0"]), float(g["y1"]), float(g["step"]), M["terrain"], c_g, hole)
+    grid_mesh("ภูมิประเทศ-ดอยสุเทพ", g["z"], float(g["x0"]), float(g["y1"]), float(g["step"]), M["terrain"], c_g, hole,
+              screen=from_photo("terrain_color.jpg", C.TERRAIN, 1.9))
     f = np.load(B / "far.npz")
     tx0, ty0, tx1, ty1 = C.TERRAIN
 
     def under(x, y, z):
         ins = (x > tx0 + 200) & (x < tx1 - 200) & (y > ty0 + 200) & (y < ty1 - 200)
         return np.where(ins, z - 400, z - 6)
-    grid_mesh("ภูเขาไกล", f["z"], float(f["x0"]), float(f["y1"]), float(f["step"]), M["far"], c_g, under)
+    grid_mesh("ภูเขาไกล", f["z"], float(f["x0"]), float(f["y1"]), float(f["step"]), M["far"], c_g, under,
+              screen=lambda x, y: np.full((len(x), 3), (0.50, 0.58, 0.56)))
     light_and_camera(c_l)
     render_settings()
     st = json.loads((B / "buildings.json").read_text())["stats"]
