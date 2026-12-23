@@ -34,7 +34,7 @@ class Person:
         keep = ~g[F].all(1)
         if hide is not None: keep &= ~hide(V[F], W[F])
         if cloth:
-            c = self.covered(V, M.normals(V, M.tris(np.asarray(F)))) & (W[:, [S['head'], S['neck']]].sum(1) < .5); edge = np.zeros(len(V), bool); edge[F[~c[F].all(1)].ravel()] = True; keep &= ~(c[F].all(1) & ~edge[F].any(1))
+            n0 = M.normals(V, M.tris(np.asarray(F))); c = self.covered(V, n0) & (W[:, [S['head'], S['neck']]].sum(1) < .5); V = V - n0 * (c * .009)[:, None]; edge = np.zeros(len(V), bool); edge[F[~c[F].all(1)].ravel()] = True; keep &= ~(c[F].all(1) & ~edge[F].any(1))
         isl = islands(FU, len(UV)); nose = V[F].mean(1); hd = W[F][:, :, S['head']].mean(1) > .9; face = isl[FU[:, 0]]; front = np.argmax(np.where(hd, nose[:, 2], -9)); headisl = face[front]; bodyisl = np.bincount(face).argsort()[::-1]; u = UV[FU].mean(1)
         F, FU, face, u = F[keep], FU[keep], face[keep], u[keep]; T, TU = M.tris(F), M.tris(FU); k = len(F); fi = np.concatenate([np.arange(k)] * 2)[self._ok(F)]; ishead = face[fi] == headisl; inner = np.isin(face[fi], [f for f in np.unique(face) if f != headisl and u[face == f][:, 0].mean() > .7 and u[face == f][:, 1].mean() < .16]); out = []
         N = M.normals(V, M.tris(np.asarray(H.Proxy(mesh).polys()[0] if mesh else self.F)))
@@ -161,6 +161,7 @@ class Person:
                 if b < 4000 and (q.name.startswith(('eyelashes', 'mouth', 'teeth', 'under', 'band', 'mknot', 'knot')) ): continue
                 if b < 9000 and q.name.startswith(('teeth', 'knot', 'mouth')): continue
                 f = p.F[names == i]; n = int(size[i] * scale); lo = 40 if b < 4000 else 90; n = max(n, min(lo, len(f)))
+                if b < 4000 and q.kind[0] == Part.CLOTH and len(f) > 900: out.append(M.far(p, f, 420)); continue
                 out.append(f if len(f) <= n * 1.1 else M.reduce_index(p, f, n, err=.25 if b < 4000 else .08, wu=.35 if b < 4000 else .8, wn=.25 if b < 4000 else .45, lock_border=False if q.name.startswith(('hair', 'body', 'head')) is False else False))
             L.append(np.concatenate(out))
         use = np.unique(np.concatenate([f.ravel() for f in L])); k = np.full(len(p.V), -1); k[use] = np.arange(len(use)); L = [k[f] for f in L]

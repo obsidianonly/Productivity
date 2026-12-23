@@ -78,7 +78,7 @@ export class Model {
 export class Cast {
   constructor(tex, { rows = 72, body = 1024 } = {}) {
     this.rows = rows; this.data = new Float32Array(COLS * 4 * rows); const t = this.tex = new T.DataTexture(this.data, COLS, rows, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true;
-    const own = this.own = { uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() } }, defs = { SCALE: '2.2' };
+    const own = this.own = { uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() } }, defs = { SCALE: '2.5' };
     this.mat = material({ vert: VERT, frag: FRAG, own, defs, side: T.DoubleSide }); this.mat.alphaToCoverage = true; this.flat = material({ vert: FLAT, frag: FLATF, own, defs, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp });
     this.scene = new T.Scene(); this.floor = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.floor.matrixWorldAutoUpdate = false; this.models = {}; this.light = null; if (body) this.shade(body);
   }
@@ -88,7 +88,7 @@ export class Cast {
   /** แผนที่เงาเฉพาะตัวละคร: แขนบังลำตัว คนบังคน */
   shade(size) {
     const d = new T.DepthTexture(size, size, T.UnsignedIntType); d.format = T.DepthFormat; d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; const rt = new T.WebGLRenderTarget(size, size, { depthTexture: d, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
-    const z = SUN.clone(), x = new T.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: this.own, defines: { SCALE: '2.2' }, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, vertexShader: 'precision highp float; precision highp int;\n' + SKIN + 'uniform mat4 viewMatrix, projectionMatrix; void main() { vec3 P, N; pose(P, N); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main() { o = vec4(1.); }' });
+    const z = SUN.clone(), x = new T.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: this.own, defines: { SCALE: '2.5' }, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, vertexShader: 'precision highp float; precision highp int;\n' + SKIN + 'uniform mat4 viewMatrix, projectionMatrix; void main() { vec3 P, N; pose(P, N); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main() { o = vec4(1.); }' });
     this.light = { rt, cam, x, y, z, mat, size }; this.own.uBody.value = d; this.mat.defines.BODY = (1.6 / size).toFixed(7); this.mat.needsUpdate = true;
   }
   begin() { this.row = 0; for (const k in this.models) this.models[k].n.fill(0); }

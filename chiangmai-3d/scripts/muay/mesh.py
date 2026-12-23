@@ -85,8 +85,15 @@ def reduce_index(p, F, n, wn=.6, wu=1.2, err=.05, lock_border=True, focus=None, 
     if len(G) > n * 1.35 and not lock_border and not welded:                    # ผ้าที่ลายแยกเป็นชิ้นเล็ก: เชื่อมจุดที่ตำแหน่งเดียวกันก่อนแล้วลดใหม่
         _, first, inv = np.unique(np.round(p.V / 2e-4).astype(np.int64), axis=0, return_index=True, return_inverse=True); H = first[inv.ravel()][F]; H = H[(H[:, 0] != H[:, 1]) & (H[:, 1] != H[:, 2]) & (H[:, 0] != H[:, 2])]
         G2 = reduce_index(p, H, n, wn, wu * .1, err * 1.6, False, focus, True); G = G2 if len(G2) < len(G) else G
-        if len(G) > n * 1.6 and err > .2: G = sloppy(p, G, int(n * 1.25))
+        soft = p.kind[F[0, 0]] in (Part.CLOTH, Part.SATIN, Part.HARD)                    # ผ้าและรองเท้าต้องคงรูป ใช้แบบหยาบเมื่อจำเป็นจริง ๆ
+        if err > .2 and len(G) > n * (6 if soft else 1.6): G = sloppy(p, G, int(n * (3 if soft else 1.4)))
     return G
+
+
+def far(p, F, n):
+    """ผ้าระดับไกล: เชื่อมจุดซ้ำ คงขอบชายเสื้อและปลายขากางเกงไว้ ขาจึงไม่หด"""
+    _, first, inv = np.unique(np.round(p.V / 2e-4).astype(np.int64), axis=0, return_index=True, return_inverse=True); H = first[inv.ravel()][F]; H = H[(H[:, 0] != H[:, 1]) & (H[:, 1] != H[:, 2]) & (H[:, 0] != H[:, 2])]
+    G = reduce_index(p, H, n, .3, .02, .06, True, None, True); return G if len(G) < n * 4 else sloppy(p, H, n * 3)
 
 
 def sloppy(p, F, n):
