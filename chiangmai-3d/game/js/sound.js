@@ -24,7 +24,7 @@ export class Sound {
       this.set(this.on);
     } catch { this.ctx = null; }
   }
-  set(on) { this.on = on; if (this.ctx) { this.out.gain.setTargetAtTime(on ? this.vol : 0, this.ctx.currentTime, .15); if (on) this.ctx.resume?.().catch(() => {}); } }
+  set(on) { this.on = on; if (this.ctx) { this.out.gain.setTargetAtTime(on ? this.vol * 1.9 : 0, this.ctx.currentTime, .15); if (on) this.ctx.resume?.().catch(() => {}); } }
   ready() { return this.ctx && this.on && this.ctx.state === 'running'; }
   /** เสียงโน้ตเดียว */
   tone(f, t, len, vol, type = 'sine', pan = 0, slide = 0) { const A = this.ctx, o = A.createOscillator(), g = this.gain(0); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.012, len * .2)); g.gain.exponentialRampToValueAtTime(.0004, t + len); o.connect(g); if (pan && A.createStereoPanner) { const p = A.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out); o.start(t); o.stop(t + len + .02); }
@@ -50,7 +50,7 @@ export class Sound {
     if (!this.ready()) return; const T = this.ctx.currentTime, to = (p, v, k = .3) => p.setTargetAtTime(v, T, k);
     to(this.city.gain, .05 + .12 * road, .8); to(this.leaf.gain, .006 + .016 * green * (1 + .5 * Math.sin(T * .23)), 1.2); to(this.bug.gain, .05 * Math.max(0, green - .25) * (.7 + .3 * Math.sin(T * .11)), 1.5); to(this.fry.gain, stall < 9 ? .014 * (1 - stall / 9) : 0, .4);
     if ((this.next.bird -= dt) < 0) { this.next.bird = rand(.6, 3.2) / (.35 + green); this.bird(); }
-    if ((this.next.bell -= dt) < 0) { this.next.bell = rand(2.5, 7); if (temple < 45) this.bell(.020 * (1 - temple / 45) + .003); }
+    if ((this.next.bell -= dt) < 0) { this.next.bell = rand(2.5, 7); if (temple < 45) this.bell(.032 * (1 - temple / 45) + .004); }
     const L = cars.map(c => [Math.hypot(c.x - x, c.y - y), c]).sort((a, b) => a[0] - b[0]);
     this.voices.forEach((v, i) => {
       const q = L[i]; if (!q || q[0] > 70) { to(v.g.gain, 0, .2); return; }

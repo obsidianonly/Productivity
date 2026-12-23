@@ -23,7 +23,7 @@ export class Player {
     if (this.wai > 0) { this.wai -= dt; if (want.v > .5 && this.wai < 1.1) this.wai = 0; else want = { x: 0, y: 0, v: 0 }; }
     if (want.v > 0) { const a = atan2(want.x, want.y), d = wrap(a - this.az); this.az = wrap(this.az + d * min(1, dt * (want.v > 3 ? 9 : 11))); const slow = max(.15, cos(d)); this.v += clamp(want.v * slow - this.v, -14 * dt, 9 * dt); } else this.v = max(0, this.v - 15 * dt);
     let nx = this.x, ny = this.y;
-    if (this.v > .01) { const s = this.v * dt; [nx, ny] = W.move(this.x, this.y, sin(this.az) * s, cos(this.az) * s); this.hit = W.hit >= W.border; }
+    if (this.v > .01) { const s = this.v * dt; [nx, ny] = W.move(this.x, this.y, sin(this.az) * s, cos(this.az) * s); this.hit = W.hit >= W.border || (W.hit >= 0 && !W.inPlay(this.x + sin(this.az) * 4, this.y + cos(this.az) * 4)); }
     if (push) { const [qx, qy] = push(nx, ny); if (qx !== nx || qy !== ny) [nx, ny] = W.move(nx, ny, qx - nx, qy - ny); }
     const mv = hypot(nx - this.x, ny - this.y); this.far += mv; this.x = nx; this.y = ny; const real = mv / max(dt, 1e-3); if (real < this.v * .6) this.v += (real - this.v) * min(1, dt * 8);
     const g = W.height(nx, ny); this.h += (g - this.h) * min(1, dt * 12);
@@ -34,7 +34,7 @@ export class Player {
   }
   /** หันกล้องตามนิ้ว/เมาส์ แล้ววางกล้องหลังไหล่โดยไม่ทะลุกำแพง */
   camera(dt, L, ax, idle, follow = true) {
-    this.yaw = wrap(this.yaw + L.dx); this.pitch = clamp(this.pitch - L.dy, -1.15, .62); this.dist = clamp(this.dist * (1 + L.zoom * .22), .5, 9);
+    this.yaw = wrap(this.yaw + L.dx); this.pitch = clamp(this.pitch - L.dy, -1.15, .62); this.dist = clamp(this.dist * Math.exp(L.zoom * .23), .5, 9);
     if (follow && ax.m > .2 && idle > .5) { const d = wrap(this.az - this.yaw); if (Math.abs(d) < 2.5) this.yaw = wrap(this.yaw + clamp(sin(d) * (1.5 + this.v * .12), -1.9, 1.9) * dt * min(1, (idle - .5) * 2)); if (idle > 1.4) this.pitch += (-.10 - this.pitch) * min(1, dt * .5); }
     const W = this.world, s = this.p.s; this.lift += (this.h + this.jump * .6 - this.lift) * min(1, dt * 14);
     const first = this.dist < .95, H = this.lift + (first ? 1.60 : 1.52) * s, c = cos(this.pitch), fx = sin(this.yaw) * c, fy = cos(this.yaw) * c, fz = sin(this.pitch);

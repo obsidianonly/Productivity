@@ -133,7 +133,13 @@ class Model:
                     o = len(v)
                     v += [(x + math.cos(a) * r0, y + math.sin(a) * r0, z0), (x + math.cos(b) * r0, y + math.sin(b) * r0, z0), (x + math.cos(b) * r1, y + math.sin(b) * r1, z1), (x + math.cos(a) * r1, y + math.sin(a) * r1, z1)]
                     f.append((o, o + 1, o + 2, o + 3) if r0 > 1e-4 and r1 > 1e-4 else (o, o + 1, o + 2) if r0 > 1e-4 else (o, o + 2, o + 3))
-                self.add(v, f, col if k is None else cols[k % len(cols)])
+                if k is None:
+                    self.add(v, f, col)
+                    continue
+                q = [np.array(v[t]) for t in f[0]]                                           # ผ้าร่มทีละกลีบ: แผ่นบางสองหน้า เห็นทั้งจากบนและล่าง
+                w = np.cross(q[1] - q[0], q[-1] - q[0])
+                w, e = w / np.linalg.norm(w) * .005, len(q)
+                self.add([tuple(p + w) for p in q] + [tuple(p - w) for p in q], [tuple(range(e)), tuple(range(2 * e - 1, e - 1, -1))] + [(t, (t + 1) % e, e + (t + 1) % e, e + t) for t in range(e)], cols[k % len(cols)])
 
 
 def cyl(x, y, z, r, w, n):

@@ -20,7 +20,7 @@ export class UI {
     $('run').ariaLabel = 'วิ่ง'; $('jump').ariaLabel = 'โดด'; $('wai').ariaLabel = 'ไหว้ หรือประทับตรา';
     for (const [id, f] of [['menuBtn', () => this.open('pMap')], ['quest', () => this.open('pBook')], ['mini', () => this.open('pMap')], ['auto', () => this.auto()], ['close', () => this.shut()], ['jump', () => this.action('jump')], ['wai', () => this.action('act')], ['run', () => { this.input.run = !this.input.run; $('run').setAttribute('aria-pressed', this.input.run); }], ['start', () => this.play(!!this.quest.s.at)], ['fresh', () => this.play(false)]]) $(id).addEventListener('click', f);
     $('tabs').append(...TABS.map(([id, i, name]) => { const b = h('button', { role: 'tab', id: 't-' + id, 'aria-controls': id, 'aria-selected': 'false', on: () => this.tab(id), svg: icon(i) }); b.append(h('span', {}, name)); return b; }));
-    $('whoList').append(...this.who('a')); game.events = { auto: (on, ok) => { this.autoOff(); if (ok === false) this.note('ทางนี้เดินให้เองไม่ได้ ลองเดินเองหรือวาร์ป'); }, border: () => { if (this.wall <= 0) { this.wall = 7; this.note('สุดเขตเวียงแล้ว เดินได้เฉพาะในคูเมือง'); } } };
+    $('whoList').append(...this.who('a')); game.events = { auto: (on, ok) => { this.autoOff(); const q = this.quest.goal; if (ok && q && hypot(q.x - game.P.x, q.y - game.P.y) < 8) game.face(q.lx, q.ly); if (ok === false) this.note('ทางนี้เดินให้เองไม่ได้ ลองเดินเองหรือวาร์ป'); }, border: () => { if (this.wall <= 0) { this.wall = 7; this.note('สุดเขตเวียงแล้ว เดินได้เฉพาะในคูเมือง'); } } };
     this.mapEvents(); this.data(); this.autoOff(); this.pinIcon = null;
     $('panel').addEventListener('keydown', e => { if (e.key !== 'Tab') return; const L = [...$('panel').querySelectorAll('button,input,a[href]')].filter(x => x.offsetParent); const a = L[0], z = L.at(-1); if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); } });
   }
@@ -30,8 +30,8 @@ export class UI {
   layout() { const g = this.game; if (g.mode === 'title') { const r = $('board').getBoundingClientRect(), W = innerWidth, H = innerHeight; g.shift = r.width > W * .8 ? [0, -r.height / H / 2, 1, 1 - r.height / H] : [r.width / W / 2, 0, 1 - r.width / W, 1]; g.cam.sh = -1; } if (!$('panel').hidden) this.drawMap(); }
   play(saved) {
     const g = this.game, q = this.quest, at = q.s.at; if (g.mode === 'play') return; this.sound.start(); this.sound.set(this.sound.on);
-    if (saved && at && !g.world.blocked(at[0], at[1], .2) && g.world.inPlay(at[0], at[1])) g.warp(...at); g.enter(g.still || (saved && at)); this.input.on = true; this.input.take(); $('title').classList.add('off'); setTimeout(() => { $('title').hidden = true; }, 700); $('hud').hidden = false; $('view').focus?.({ preventScroll: true });
-    this.sync(); this.t = 0; if (this.input.touch && !q.total) setTimeout(() => this.note('ลากวงกลมซ้ายล่างเพื่อเดิน ลากที่อื่นบนจอเพื่อหันมอง', 7), g.fly ? 2600 : 600);
+    if (saved && at) { const W = g.world; out: for (const r of [0, .5, 1, 1.5, 2.2, 3]) for (let k = 0; k < (r ? 8 : 1); k++) { const x = at[0] + r * cos(k * PI / 4), y = at[1] + r * sin(k * PI / 4); if (W.inPlay(x, y) && !W.blocked(x, y, .28)) { g.warp(x, y, at[2]); break out; } } } g.enter(g.still || (saved && at)); this.input.on = true; this.input.take(); $('title').classList.add('off'); setTimeout(() => { $('title').hidden = true; }, 700); $('hud').hidden = false; $('view').focus?.({ preventScroll: true });
+    this.sync(); this.t = 0; if (this.input.touch && !q.total) setTimeout(() => { if (!q.total && !this.paused && g.P.far < 6) this.note('ลากวงกลมซ้ายล่างเพื่อเดิน ลากที่อื่นบนจอเพื่อหันมอง', 7); }, g.fly ? 2600 : 600);
   }
   // ---------------------------------------------------------------- ทุกเฟรม
   frame(dt) {
@@ -48,7 +48,7 @@ export class UI {
     const { game: g, quest: q } = this, P = g.P, p = q.find(P.x, P.y), goal = q.next(P.x, P.y); q.s.at = [+P.x.toFixed(1), +P.y.toFixed(1), round(P.az * 180 / PI)]; this.saveT = (this.saveT || 0) + 1; if (this.saveT > 60) { this.saveT = 0; q.save(); }
     if (p !== this.near) { this.near = p; this.lost = 0; if (p) this.showCard(p); } const k = this.card; if (k && (k.open ? hypot(P.x - k.x, P.y - k.y) > 14 : !p && ++this.lost > 5)) this.hideCard();
     const w = p && (p.cat === 'wat' || p.cat === 'city') ? p.name : g.roads.street(P.x, P.y); if ($('where').textContent !== w) $('where').textContent = w;
-    this.track(goal); const M = q.mission, n = `${M.name} ${q.count(M)}/${M.keys.length}`; if ($('questName').textContent !== n) $('questName').textContent = n; const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }; if (this.shown !== (goal || 0)) { this.shown = goal || 0; $('questGoal').replaceChildren(...(goal ? nice(goal.name) : ['ครบทุกแห่งแล้ว'])); } put('questFar', goal ? metres(this.far(goal)) : ''); $('needle').style.visibility = goal ? '' : 'hidden'; $('auto').hidden = !goal;
+    this.track(goal); const M = q.mission, n = `${M.name} ${q.count(M)}/${M.keys.length}`; if ($('questName').textContent !== n) $('questName').textContent = n; const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; }; if (this.shown !== (goal || 0)) { this.shown = goal || 0; $('questGoal').replaceChildren(...(goal ? nice(goal.name) : ['ครบทุกแห่งแล้ว'])); } put('questFar', !goal ? '' : p === goal ? 'ถึงแล้ว' : metres(this.far(goal))); $('needle').style.visibility = goal ? '' : 'hidden'; $('auto').hidden = !goal; const L = $('lead').getBoundingClientRect(), m = $('mapBox').getBoundingClientRect(); this.box = [L.right, L.bottom, m.left, m.bottom];
   }
   far(p) { const P = this.game.P; return this.route?.goal === p ? max(0, this.route.P.len - this.route.s) + this.route.off : hypot(p.x - P.x, p.y - P.y); }
   track(goal) {
@@ -58,13 +58,15 @@ export class UI {
     R.pts = [[P.x, P.y], ...R.P.p.filter((_, i) => R.P.s[i] > R.s + 1)];
   }
   pin(goal, yaw) {
-    const e = $('pin'), g = this.game, P = g.P, d = goal ? hypot(goal.lx - P.x, goal.ly - P.y) : 0; if (!goal || d < 16 || this.card?.open || g.fly) { e.style.visibility = 'hidden'; return; } e.style.visibility = '';
+    const e = $('pin'), g = this.game, P = g.P, d = goal ? hypot(goal.lx - P.x, goal.ly - P.y) : 0; if (!goal || d < 16 || this.near === goal || this.card?.open || g.fly) { e.style.visibility = 'hidden'; return; } e.style.visibility = '';
     if (this.pinIcon !== goal) { this.pinIcon = goal; e.firstElementChild.innerHTML = `<svg viewBox="0 0 48 48" fill="currentColor">${art(goal)}</svg>`; }
     const t = metres(this.far(goal)), s = e.lastElementChild; if (s.textContent !== t) s.textContent = t; const W = g.w, H = g.h, [u, v, front] = g.project(goal.lx, goal.ly, goal.cat === 'wat' ? 9 : 6); const top = W < 760 ? 196 : 120, ok = front && u > .07 && u < .93 && v * H > top - 40 && v < .8; let x = u * W, y = max(top, v * H);
     if (!ok) { const a = wrap(atan2(goal.lx - P.x, goal.ly - P.y) - yaw); x = W / 2 + sin(a) * (W / 2 - 34); y = H * .46 - cos(a) * H * .2; y = min(H - 240, max(top, y)); }
+    const B = this.box, clear = (gap, low) => { y = max(y, (low + 74) * min(1, max(0, (100 - gap) / 60))); }; x = min(W - 34, max(34, x)); if (B) { clear(x - B[0], B[1]); if (H < 480) x = min(x, B[2] - 40); else clear(B[2] - x, B[3]); }        // ไม่ทับแถบภารกิจ (ซ้าย) และแผนที่เล็ก (ขวา) จอเตี้ยไม่มีที่ใต้แผนที่จึงหลบไปข้าง ๆ
+    if (this.card?.top) y = min(y, this.card.top - 8);
     e.classList.toggle('edge', !ok); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
-  note(t, s = 4.5) { const n = $('note'); n.textContent = t; n.classList.add('on'); this.noteT = s; }
+  note(t, s = 4.5) { const n = $('note'); if (this.card?.open) return; n.textContent = t; n.classList.add('on'); this.noteT = s; }
 
   // ---------------------------------------------------------------- ปุ่มและคีย์
   action(a, e) {
@@ -81,7 +83,7 @@ export class UI {
   /** ป้ายเล็กตอนเดินมาถึง */
   showCard(p) {
     const done = this.quest.has(p.key), c = $('card'), touch = document.documentElement.classList.contains('touch'); this.card = { p, open: false };
-    c.className = 'on'; c.replaceChildren(this.bar(p, done ? h('button', { cls: 'btn', on: () => this.tell(p) }, 'อ่านเรื่อง') : h('button', { cls: 'btn main', on: () => this.take(p) }, h('span', { svg: icon('wai') }), p.cat === 'wat' ? 'ไหว้พระ' : 'ประทับตรา', !touch && h('kbd', {}, 'E'))));
+    c.className = 'on'; c.replaceChildren(this.bar(p, done ? h('button', { cls: 'btn', on: () => this.tell(p) }, 'อ่านเรื่อง') : h('button', { cls: 'btn main', on: () => this.take(p) }, h('span', { svg: icon('wai') }), p.cat === 'wat' ? 'ไหว้พระ' : 'ประทับตรา', !touch && h('kbd', {}, 'E')))); this.card.top = c.offsetTop;
   }
   hideCard() { this.card = null; $('card').className = ''; }
   take(p) {
@@ -93,7 +95,7 @@ export class UI {
   }
   /** เปิดเรื่องของสถานที่ */
   tell(p, fresh = false, more = '') {
-    const q = this.quest, c = $('card'), P = this.game.P; this.card = { p, open: true }; const next = q.next(P.x, P.y); this.track(next);
+    const q = this.quest, c = $('card'), P = this.game.P; $('note').classList.remove('on'); this.card = { p, open: true }; const next = q.next(P.x, P.y); this.track(next);
     this.card.x = P.x; this.card.y = P.y; c.className = 'on open' + (fresh ? ' new' : ''); c.replaceChildren(this.bar(p),
       h('div', { cls: 'in' }, h('div', { cls: 'story' }, h('div', { svg: stamp(p, q.has(p.key)) }), h('p', {}, p.text)), more && h('p', { cls: 'full' }, more), next && h('p', { cls: 'next' }, 'ต่อไป ', h('b', {}, next.name), ' ' + metres(this.far(next))),
         h('div', { cls: 'btns' }, next && h('button', { cls: 'btn main', on: () => { this.hideCard(); this.auto(); } }, h('span', { svg: icon('walk') }), 'เดินไปให้เอง'), h('button', { cls: 'btn', on: () => this.hideCard() }, 'เดินต่อเอง'))));
@@ -127,9 +129,9 @@ export class UI {
   pick(p, centre = true) { this.picked = p; if (p && centre) { this.view.x = p.lx; this.view.s = max(this.view.s, 1.1); this.view.y = p.ly - (innerWidth > 760 ? 70 : 0) / this.view.s; this.keep(); } this.spot(); for (const b of $('list').querySelectorAll('button')) b.setAttribute('aria-current', p?.key ? b.dataset.k === p.key : false); this.drawMap(); }
   spot() {
     const p = this.picked, e = $('spot'), q = this.quest; if (!p) { e.replaceChildren(); return; } const P = this.game.P, d = hypot(p.x - P.x, p.y - P.y);
-    e.replaceChildren(h('h2', {}, nice(p.name)), h('p', { cls: 'en' }, [p.en, metres(d) + ' จากที่ยืนอยู่', p.key && (q.has(p.key) ? 'ประทับตราแล้ว' : 'ยังไม่ได้ประทับตรา')].filter(Boolean).join(' · ')), p.text && h('p', { cls: 'story' }, p.text),
+    e.replaceChildren(...[h('h2', {}, nice(p.name)), h('p', { cls: 'en' }, [p.en, metres(d) + ' จากที่ยืนอยู่', p.key && (q.has(p.key) ? 'ประทับตราแล้ว' : 'ยังไม่ได้ประทับตรา')].filter(Boolean).join(' · ')), p.text && h('p', { cls: 'story' }, p.text),
       h('div', { cls: 'btns' }, h('button', { cls: 'btn main', on: () => this.warp(p) }, 'วาร์ปไปที่นี่'), p.key && !q.has(p.key) && h('button', { cls: 'btn', on: () => { q.s.target = p.key; this.route = null; this.t = 0; this.shut(); this.look(); this.note(`นำทางไป${p.name}`); } }, 'นำทาง'), p.spot && h('button', { cls: 'btn', on: () => { this.shut(); if (this.game.autoTo(p.x, p.y)) { const b = $('auto'); b.classList.add('on'); b.innerHTML = icon('stop'); b.append('หยุดเดิน'); } } }, 'เดินไปให้เอง')),
-      p.src && h('p', { cls: 'src' }, 'อ่านเพิ่ม: ', ...p.src.flatMap((u, i) => [i ? ', ' : '', h('a', { href: u, target: '_blank', rel: 'noopener' }, host(u))])), h('button', { cls: 'x', 'aria-label': 'ปิด', on: () => this.pick(null), svg: icon('close') }));
+      p.src && h('p', { cls: 'src' }, 'อ่านเพิ่ม: ', ...p.src.flatMap((u, i) => [i ? ', ' : '', h('a', { href: u, target: '_blank', rel: 'noopener' }, host(u))])), h('button', { cls: 'x', 'aria-label': 'ปิด', on: () => this.pick(null), svg: icon('close') })].filter(Boolean));
   }
   warp(p) { this.picked = null; this.hideCard(); this.shut(); const v = $('veil'), g = this.game; v.classList.add('on'); this.input.on = false; setTimeout(() => { g.warp(p.x, p.y, p.az ?? g.C.yaw * 180 / PI); this.autoOff(); this.near = null; this.route = null; this.look(); setTimeout(() => { v.classList.remove('on'); this.input.on = $('panel').hidden; }, 120); }, g.still ? 30 : 300); }
   list() {

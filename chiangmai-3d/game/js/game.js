@@ -27,14 +27,14 @@ export const LEVEL = {
 export const LOOKS = {
   player: { name: 'นักเดิน', model: 'player', look: { 2: [0x2f8f8b, 0], 3: [0xc9b48a, 0], 8: [0xd9822b, 0], 5: [0xe9dfc6, 0], 4: [0xf2efe8, 0] } },
   sin: { name: 'สาวซิ่นลายเมือง', model: 'woman', look: { 0: [0xd9a680, -1], 1: [0x231a16, 0], 2: [0xf4ead8, 0], 3: [0x7a2440, .5], 9: [0xc9962f, 0] } },
-  mohom: { name: 'หนุ่มเสื้อหม้อห้อม', model: 'man', look: { 0: [0xc98f68, -1], 1: [0x1d1613, 0], 2: [0x27406b, 0], 3: [0x27406b, 0] } },
+  mohom: { name: 'หนุ่มเสื้อหม้อ\u2060ห้อม', model: 'man', look: { 0: [0xc98f68, -1], 1: [0x1d1613, 0], 2: [0x27406b, 0], 3: [0x27406b, 0] } },
   guest: { name: 'นักท่องเที่ยว', model: 'guest', look: { 0: [0xeac0a0, -1], 1: [0x7a4a2a, 0], 2: [0xf0c94a, .3], 3: [0x6b8fb0, 0] } },
 };
 const START = [815.6, -76.4, 271];
 
 export class Game {
   constructor(D, canvas, level, look) {
-    const q = LEVEL[level] || LEVEL.high; this.D = D; this.canvas = canvas; this.level = level; this.scale = 1; this.time = 0; this.mode = 'title'; this.guide = null; this.fly = null; this.shift = [0, 0, 1, 1]; this.events = {}; this.slow = [];
+    const q = LEVEL[level] || LEVEL.high; this.D = D; this.canvas = canvas; this.level = level; this.scale = 1; this.time = 0; this.mode = 'title'; this.guide = null; this.fly = null; this.shift = [0, 0, 1, 1]; this.turn = null; this.events = {}; this.slow = [];
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
     const d = n => D[`data/${n}.json`], info = D['tex/tiles.json'], sheet = k => [0, 1, 2, 3].map(i => D[`tex/${k}${i}.webp`]);
     U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(D['tex/shade.jpg']); U.uAO.value = mapTexture(D['tex/sky.jpg']);
@@ -45,7 +45,7 @@ export class Game {
     this.world = new World({ info: this.city.info, ...this.data, solids: [...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
     this.roads = new Roads(this.data.net); this.look = LOOKS[look] ? look : 'player';
     this.people = new People(d('people')); this.P = new Player({ world: this.world, people: this.people, look: LOOKS[this.look], at: START });
-    this.trees = new Trees(this.data.trees, D['tex/leaf.webp'], R); this.cars = new Vehicles(d('vehicles'), this.data.props); this.birds = new Birds(this.world, level === 'low' ? .4 : 1); this.life = new Life({ world: this.world, roads: this.roads, people: this.people, temples: this.data.temples, carts: this.data.carts, count: q.life });
+    this.trees = new Trees(this.data.trees, D['tex/leaf.webp'], R); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => this.world.height(x, y)); this.birds = new Birds(this.world, level === 'low' ? .4 : 1); this.life = new Life({ world: this.world, roads: this.roads, people: this.people, temples: this.data.temples, carts: this.data.carts, count: q.life });
     this.stream = new Stream(this.city, this.props, this.city.group); this.cam = new T.PerspectiveCamera(62, 1, .2, 3200);
     const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, { hills, disc } = makeHills(d('hills'));
     this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(hills, disc, makeSky());
@@ -69,7 +69,9 @@ export class Game {
   // ---------------------------------------------------------------- เดินเอง และวาร์ป
   autoTo(x, y) { const a = [this.P.x, this.P.y], r = this.roads.route(a, [x, y]); this.guide = r ? new Guide(this.world, this.roads.walkway(r, a, [x, y])) : null; return !!this.guide; }
   stopAuto() { this.guide = null; }
-  warp(x, y, az) { this.guide = null; this.P.put(x, y, az * PI / 180); this.life.clear(); this.stream.update(x, y, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; }
+  /** ค่อย ๆ หันไปหาจุดที่กำหนด (หยุดเองถ้าผู้เล่นหันหรือเดิน) */
+  face(x, y) { this.turn = { a: Math.atan2(x - this.P.x, y - this.P.y), t: 1.6 }; }
+  warp(x, y, az) { this.guide = this.turn = null; this.P.put(x, y, az * PI / 180); this.life.clear(); this.stream.update(x, y, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; }
   /** จากหน้าแรกเข้าเกม: กล้องบินลงมาหลังผู้เล่น */
   enter(quick) { this.mode = 'play'; this.fly = quick ? null : { t: 0, T: 2.4, a: { ...this.shot } }; }
 
@@ -79,6 +81,7 @@ export class Game {
     if (input) { input.idle += dt; L = input.take(); if (this.mode === 'play') ax = input.axis(); }
     if (ax.m > 0) { if (this.guide) { this.guide = null; this.emit('auto', false); } const s = sin(P.yaw), c = cos(P.yaw), sp = ax.run ? RUN : WALK; want = { x: s * ax.y + c * ax.x, y: c * ax.y - s * ax.x, v: sp * (ax.run ? max(.6, ax.m) : max(.45, ax.m)) }; }
     else if (this.guide) { const v = input?.run || input?.keys.has('Shift') ? RUN : WALK * 1.25, q = this.guide.step(P.x, P.y, dt, v); if (q) { want = { x: q[0], y: q[1], v }; ax = { x: 0, y: 1, m: 1 }; } else { const ok = !this.guide.fail; this.guide = null; this.emit('auto', false, ok); } }
+    if (this.turn) { const q = this.turn; if (want.v || L.dx || L.dy || (q.t -= dt) < 0) this.turn = null; else { const e = min(1, dt * 3.4), w = b => Math.atan2(sin(q.a - b), cos(q.a - b)) * e; P.yaw += w(P.yaw); P.az += w(P.az); } }
     P.walk(dt, want, (x, y) => life.push(x, y)); if (P.hit && want.v) this.emit('border');
     const E = P.camera(dt, L, ax, input?.idle ?? 9, this.follow !== false); let fov = this.lens; const cam = this.cam; let x = E.x, y = E.y, h = E.h, yaw = P.yaw, pitch = P.pitch, k = 1;
     if (this.mode === 'title') {                                                   // ประตูท่าแพกับดอยสุเทพ จัดภาพให้พอดีพื้นที่ที่แผงแดงไม่บัง

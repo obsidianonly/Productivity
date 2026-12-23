@@ -2,6 +2,7 @@
 import * as T from '../lib/three.min.js';
 import { material, SUN } from './light.js';
 import { SHADOW_FRAG, SHADOW_OPT } from './people.js';
+import { Contact } from './contact.js';
 
 const VERT = /* glsl */`
 uniform mat4 viewMatrix, projectionMatrix;
@@ -50,13 +51,14 @@ class Batch {
 }
 
 export class Vehicles {
-  constructor(rows, props) {
+  constructor(rows, props, ground = () => 0) {
     const own = { uSunV: { value: SUN } };
     this.mat = material({ vert: VERT, frag: FRAG }); this.smat = material({ vert: 'uniform vec3 uSunV;\n' + VERT, frag: SHADOW_FRAG, own, defs: { SHADOW: 1 }, ...SHADOW_OPT });
-    this.parked = new T.Group(); this.moving = new T.Group(); this.shadow = new T.Group(); this.B = {}; this.size = {};
+    this.parked = new T.Group(); this.moving = new T.Group(); this.shadow = new T.Group(); this.B = {}; this.size = {}; this.under = new Contact(300); this.underMove = new Contact(48); this.shadow.add(this.under.mesh, this.underMove.mesh);
     for (const [name, lod, p, n, k, idx] of rows) {
       const g = new T.BufferGeometry(), c = p.length / 3;
       g.setAttribute('position', new T.BufferAttribute(Float32Array.from(p, v => v / 1000), 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(n), 3, true)); g.setAttribute('aK', new T.BufferAttribute(Uint8Array.from(k), 2)); g.setIndex(new T.BufferAttribute(new Uint16Array(idx), 1));
+      if (!this.size[name]) { const b = [9, -9, 9, -9]; for (let i = 0; i < p.length; i += 3) if (p[i + 1] < 450) { const u = p[i] / 1000, w = p[i + 2] / 1000; b[0] = Math.min(b[0], u); b[1] = Math.max(b[1], u); b[2] = Math.min(b[2], w); b[3] = Math.max(b[3], w); } this.size[name] = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2]; } // ขนาดท้องรถ
       const b = (this.B[name] ||= { still: [], move: [] });
       const cap = name === 'bike' ? 420 : 160, s = b.still[lod] = new Batch(g, [this.mat], cap, false), v = b.move[lod] = new Batch(g, [this.mat, this.smat], 40, true);
       this.parked.add(s.m[0]); this.moving.add(v.m[0]); this.shadow.add(v.m[1]);
@@ -66,29 +68,31 @@ export class Vehicles {
     for (const r of props) if (r[0] === 'car' || r[0] === 'bike') {
       const v = r[4], bike = r[0] === 'bike', kind = bike ? 'bike' : v % 11 === 0 ? 'songthaew' : v % 13 === 5 ? 'tuktuk' : v % 5 < 2 ? 'pickup' : 'sedan';
       const rgb = lin(kind === 'songthaew' ? RED : kind === 'tuktuk' ? TUKC[v % 4] : bike ? BIKEC[v % 8] : CARC[(v * 7) % 10]);
-      const o = { kind, x: r[1], y: r[2], a: r[3] + Math.PI / 2, rgb, acc: v % 2 }, k = Math.floor(o.x / 64) + ',' + Math.floor(o.y / 64);
+      const o = { kind, x: r[1], y: r[2], h: ground(r[1], r[2]), a: r[3] + Math.PI / 2, rgb, acc: v % 2 }, k = Math.floor(o.x / 64) + ',' + Math.floor(o.y / 64);
       this.still.push(o); if (!this.cell.has(k)) this.cell.set(k, []); this.cell.get(k).push(o);
     }
     this.last = [1e9, 1e9]; this.near = 42; this.far = 210;
   }
+  /** เงาใต้ท้องรถหนึ่งคัน */
+  shade(C, o, h) { const [u, w, a, b] = this.size[o.kind], c = Math.cos(o.a), s = Math.sin(o.a), two = o.kind === 'bike'; C.push(o.x + c * u + s * w, h, -o.y - s * u + c * w, o.a, two ? .13 : a - .08, b - .08, two ? .24 : .34, two ? .62 : .86); }
   depthMaterial(shadow) { return this.dm ||= shadow.make(VERT, 'out vec4 o; void main() { o = vec4(1.); }'); }
   /** เลือกรถจอดรอบตัวมาวาด (ทำใหม่เมื่อเดินไปเกิน 6 ม.) */
   update(x, y, force = false) {
     if (!force && Math.hypot(x - this.last[0], y - this.last[1]) < 6) return false;
     this.last = [x, y];
-    for (const k in this.B) for (const b of this.B[k].still) b.reset();
+    for (const k in this.B) for (const b of this.B[k].still) b.reset(); this.under.reset();
     const R = Math.ceil(this.far / 64), ci = Math.floor(x / 64), cj = Math.floor(y / 64), L = [];
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const o of this.cell.get((ci + i) + ',' + (cj + j)) || []) { const d = Math.hypot(o.x - x, o.y - y); if (d < (o.kind === 'bike' ? this.far * .6 : this.far)) L.push([d, o]); }
     L.sort((a, b) => a[0] - b[0]);
-    for (const [d, o] of L) this.B[o.kind].still[d > this.near ? 1 : 0].push(o.x, 0, -o.y, o.a, o.rgb, o.acc);
-    for (const k in this.B) for (const b of this.B[k].still) b.flush();
+    for (const [d, o] of L) { this.B[o.kind].still[d > this.near ? 1 : 0].push(o.x, o.h, -o.y, o.a, o.rgb, o.acc); if (d < 66) this.shade(this.under, o, o.h); }
+    for (const k in this.B) for (const b of this.B[k].still) b.flush(); this.under.flush();
     return true;
   }
   /** รถที่กำลังวิ่ง: list = [{kind, x, y(แผนที่), h, a, rgb}] */
   draw(list, cx, cy) {
-    for (const k in this.B) for (const b of this.B[k].move) b.reset();
-    for (const o of list) { const d = Math.hypot(o.x - cx, o.y - cy); this.B[o.kind].move[d > this.near ? 1 : 0].push(o.x, o.h || 0, -o.y, o.a, o.rgb, o.acc || 0); }
-    for (const k in this.B) for (const b of this.B[k].move) b.flush();
+    for (const k in this.B) for (const b of this.B[k].move) b.reset(); this.underMove.reset();
+    for (const o of list) { const d = Math.hypot(o.x - cx, o.y - cy); this.B[o.kind].move[d > this.near ? 1 : 0].push(o.x, o.h || 0, -o.y, o.a, o.rgb, o.acc || 0); if (d < 60) this.shade(this.underMove, o, o.h || 0); }
+    for (const k in this.B) for (const b of this.B[k].move) b.flush(); this.underMove.flush();
   }
 }
 export const paint = lin;

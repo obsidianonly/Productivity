@@ -12,7 +12,7 @@ export const FILES = [
   { path: "data/signs.json", bytes: 56007 },
   { path: "data/temples.json", bytes: 8664 },
   { path: "data/trees.json", bytes: 467811 },
-  { path: "data/vehicles.json", bytes: 774943 },
+  { path: "data/vehicles.json", bytes: 836737 },
   { path: "data/wats.json", bytes: 5896 },
   { path: "tex/leaf.webp", bytes: 138484 },
   { path: "tex/mask0.webp", bytes: 11728 },

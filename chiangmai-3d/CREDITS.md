@@ -27,7 +27,16 @@ Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0) · Tree height
 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30
 ```
 
-## 3. ที่มาของข้อมูลแต่ละชุด
+## 3. เผยแพร่เกมหรือแจกไฟล์ในโฟลเดอร์ `game`
+
+เกมแสดงเครดิตครบแล้ว: "© OpenStreetMap contributors" ที่หน้าแรก มุมจอ และแผนที่ กับรายละเอียดทั้งหมดในเมนู "ที่มา" ห้ามเอาออก
+
+ข้อมูลเมืองใน `game/data` ดัดแปลงจาก OpenStreetMap และ Google Open Buildings จึงใช้สัญญาอนุญาต **ODbL 1.0** ใครนำข้อมูลนี้ไปดัดแปลงและแจกต่อต้องใช้สัญญาเดียวกัน
+ระบบวาดภาพ three.js ใช้สัญญาอนุญาต MIT (ข้อความเต็มอยู่ใน `game/lib/three.LICENSE.txt`) ต้องเก็บไฟล์นี้ไว้คู่กัน
+
+ภาพหน้าจอจากเกม ให้คงข้อความ "© OpenStreetMap contributors" ที่มุมจอไว้
+
+## 4. ที่มาของข้อมูลแต่ละชุด
 
 | ข้อมูล | ใช้ทำอะไร | สัญญาอนุญาต | สิ่งที่ดัดแปลง |
 |---|---|---|---|

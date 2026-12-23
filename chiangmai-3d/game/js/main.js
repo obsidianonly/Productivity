@@ -36,7 +36,7 @@ export async function boot(D, show) {
   let last = performance.now(), warm = 0, ear = 0, around = null;
   const loop = now => {
     if (app.dead) return; requestAnimationFrame(loop); const ms = now - last; last = now; if (app.hold || (ui.paused && game.mode === 'play')) { warm = 0; return; }
-    const dt = Math.min(.05, Math.max(.001, ms / 1000)); app.step(dt); warm++;
+    const dt = Math.min(.25, Math.max(.001, ms / 1000)); let t = dt; for (; t > .05; t -= .05) app.step(.05, false); app.step(t); warm++;   // เครื่องช้า: คำนวณหลายก้าวต่อหนึ่งภาพ ตัวละครจึงเดินเร็วเท่าเดิม
     if (!LEVEL[set.q] && warm > 45 && ms < 400) game.adapt(ms);
     if ((ear -= dt) < 0) { ear = .25; around = game.around(); } const C = game.C; if (around) sound.update(dt, { ...around, cars: game.life.cars, x: C.x, y: C.y, rx: C.fy, ry: -C.fx });
   };

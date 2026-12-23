@@ -1,6 +1,7 @@
 // ตัวละครทุกตัว: กระดูก 13 ชิ้นต่อคน คำนวณท่าเดิน/วิ่ง/ยืน/นั่ง/ไหว้ สด ๆ แล้วส่งให้การ์ดจอเป็นตารางเดียว
 import * as T from '../lib/three.min.js';
 import { material, U, SUN } from './light.js';
+import { Contact } from './contact.js';
 
 const NB = 13, NC = 11, WIDTH = NB * 3 + NC + 1;           // 3 ช่องต่อกระดูก + สี 11 ส่วน + ความสูงพื้น
 export const [SKIN, HAIR, SHIRT, PANTS, SHOES, EXTRA, DARK, TRIM] = Array(8).keys();
@@ -62,7 +63,7 @@ const mix = (a, b, t) => a + (b - a) * t, sat = v => Math.min(1, Math.max(0, v))
 
 export class People {
   constructor(rows, max = 110) {
-    this.rig = rows[0][1]; this.max = max; this.group = new T.Group(); this.shadow = new T.Group();
+    this.rig = rows[0][1]; this.max = max; this.group = new T.Group(); this.shadow = new T.Group(); this.under = new Contact(max); this.shadow.add(this.under.mesh);
     this.data = new Float32Array(WIDTH * max * 4);
     this.tex = new T.DataTexture(this.data, WIDTH, max, T.RGBAFormat, T.FloatType); this.tex.minFilter = this.tex.magFilter = T.NearestFilter;
     const own = { uPose: { value: this.tex }, uSunV: { value: SUN } };
@@ -132,7 +133,7 @@ export class People {
   /** วาดเฉพาะคนที่ส่งมา; far = ระยะที่เปลี่ยนเป็นแบบไกล */
   draw(list, cam, dt, far = 20, shadowFar = 45) {
     for (const k in this.models) for (const m of this.models[k]) m.n = m.sn = 0;
-    const S = [];
+    const S = []; this.under.reset();
     for (const p of list) {
       if (p.row < 0) continue;
       this.pose(p, dt);
@@ -140,9 +141,10 @@ export class People {
       if (p.hide) continue;
       m.rows.array[m.n++] = p.row;
       if (d < shadowFar && !p.noShadow) S.push([p, m]);
+      if (d < 45 && !p.sit) this.under.push(p.x, p.g ?? p.y, p.z, p.a, .16, .15, .20, .50 * Math.max(0, 1 - 2.2 * (p.jump || 0)));
     }
     for (const k in this.models) for (const m of this.models[k]) { m.a.g.instanceCount = m.n; m.a.m.visible = m.n > 0; m.b.g.instanceCount = 0; m.b.m.visible = false; if (m.n) m.rows.needsUpdate = true; }
     for (const [, m] of S) { m.b.g.instanceCount = m.n; m.b.m.visible = true; }
-    this.tex.needsUpdate = true;
+    this.under.flush(); this.tex.needsUpdate = true;
   }
 }
