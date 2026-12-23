@@ -4,7 +4,7 @@ import { undelta } from './buf.js';
 const X0 = -896, Y0 = -896, SIZE = 1792, CELL = 8, N = SIZE / CELL, TILE = 128, RES = 512;
 
 export class World {
-  constructor({ info, props, ground, temples, trees, area }) {
+  constructor({ info, props, ground, temples, trees, area, solids = [] }) {
     this.s = []; this.grid = new Array(N * N); this.ground = new Map(); this.raster = new Map();
     for (const g of ground) this.ground.set(g.i + ',' + g.j, g);
     // ตึก (ศาลาโล่ง = เดินลอดได้)
@@ -25,6 +25,7 @@ export class World {
       case 'pole': this.seg(r[1], r[2], r[1], r[2], .10, 8); break;
     }
     for (const t of trees) if (t[4] !== 2 && t[2] > 40) this.seg(t[0] / 10, t[1] / 10, t[0] / 10, t[1] / 10, t[4] === 0 ? .26 : .14, 2);
+    for (const [x0, y0, x1, y1, r, h] of solids) this.seg(x0, y0, x1, y1, r, h);               // แท่นอนุสาวรีย์ รถเข็น ฯลฯ
     // ตลิ่งคูน้ำ/สระ (เส้นตามขอบช่องข้อมูลไม่นับ)
     const edge = v => { const a = (v % TILE + TILE) % TILE; return Math.min(a, TILE - a) < .015; };
     for (const g of ground) for (const p of g.water || []) for (const d of p) {

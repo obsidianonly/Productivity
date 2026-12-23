@@ -1011,8 +1011,11 @@ def export(D):
     dump("props.json", P)
     dump("signs.json", [[q["name"], q["b"], q["e"], q["bay"], q["cat"]] for q in D["signs"]])
     N = [["n", *(int(round(v * 10)) for v in q)] for q in D["nodes"]]
+    street = sorted({e["name"] for e in D["edges"] if e["name"]})             # ชื่อถนน/ซอย: อ้างด้วยลำดับในรายการนี้
+    N += [["s", n] for n in street]
+    street = {n: k for k, n in enumerate(street)}
     N += [["e", e["a"], e["b"], round(e["w"] * 10), int(e["veh"]) + 2 * int(e["main"]) + 4 * int(e["foot"]) + 8 * int(e["major"]), e["one"], e["l"], e["r"],
-           [int(round(v * 10)) for q in e["pts"][1:-1] for v in q]] for e in D["edges"]]
+           [int(round(v * 10)) for q in e["pts"][1:-1] for v in q], street.get(e["name"], -1)] for e in D["edges"]]
     dump("net.json", N)
     dump("wats.json", [dict(id=w["id"], name=w["name"], en=w["en"], ring=delta(np.asarray(shapely.simplify(w["g"], 0.3).exterior.coords)[:-1])) for w in D["wats"]])
     dump("area.json", [dict(hull=delta(np.asarray(shapely.simplify(HULL, 0.5).exterior.coords)[:-1]), play=delta(np.asarray(shapely.simplify(PLAY, 0.3).exterior.coords)[:-1]))])

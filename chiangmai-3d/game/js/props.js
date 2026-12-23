@@ -3,6 +3,7 @@ import * as T from '../lib/three.min.js';
 import { Buf, undelta, rnd, hex, cross } from './buf.js';
 import { material } from './light.js';
 import { TILE, X0, Y0 } from './city.js';
+import { KINGS } from './life.js';
 
 const WHITE = [204, 204, 204, 0];
 const FENCE = [0xe9e2d2, 0xded4c0, 0xf0ebe0, 0xd3c3a4, 0xc9d0c8, 0xe3cdb0];
@@ -24,9 +25,19 @@ export class Props {
     for (const [, a, b] of this.d.wire) { const p = this.d.pole[a], q = this.d.pole[b]; add((p[1] + q[1]) / 2, (p[2] + q[2]) / 2, B => this.wire(B, p, q), false); }
     for (const r of this.d.plate) add(r[1], r[2], (B, S) => this.plate(B, S, r), false).text.push(r[4]);
     add(784, -76, B => this.thaphaeDoors(B));
+    add(KINGS.x, KINGS.y, B => this.kingsBase(B));
     this.markings();
     this.shops();
     this.signMat = null;
+  }
+
+  /** แท่นและขั้นบันไดของอนุสาวรีย์สามกษัตริย์ */
+  kingsBase(B) {
+    const { x, y, h } = KINGS, st = this.L('f_stone'), g = hex(0xcfc6b6), d = hex(0x8c7f70), P = this.L('plain');
+    for (const [w, l, z, t, c] of [[7.6, 10.4, 0, .16, g], [6.4, 9.2, .16, .16, g], [5.2, 8.0, .32, .16, g]]) B.box(x, z, -y, w, t, l, 1, 0, st, c, 2, 31);
+    B.box(x, .48, -y, 2.7, .22, 6.1, 1, 0, P, d, 2, 31); B.box(x, .70, -y, 2.3, h - .92, 5.7, 1, 0, st, hex(0xa89a86), 2, 15); B.box(x, h - .22, -y, 2.6, .22, 6.0, 1, 0, P, d, 2, 63);
+    B.box(x + 1.17, 1.0, -y, .04, .62, 3.4, 1, 0, P, hex(0x3b2f26), 2, 63);                                                    // แผ่นจารึก
+    for (const s of [-1, 1]) { B.box(x + 1.5, .48, -(y + s * 3.5), .8, .5, .8, 1, 0, st, g, 2, 31); this.lathe(B, x + 1.5, .98, -(y + s * 3.5), [[.18, 0], [.30, .16], [.34, .34], [.30, .36], [0, .30]], 10, P, hex(0x7d5a3a)); }
   }
 
   // ---------------------------------------------------------------- กำแพงเมืองอิฐ
