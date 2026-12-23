@@ -9,11 +9,13 @@ import { Temples } from './js/temples.js';
 import { Trees } from './js/trees.js';
 import { NearShadow } from './js/shadow.js';
 import { Stream } from './js/stream.js';
+import { People } from './js/people.js';
+import { Vehicles, paint, RED } from './js/vehicles.js';
 const q=new URLSearchParams(location.search);
-const names=['buildings','ground','signs','wats','props','net','temples','trees'];
+const names=['buildings','ground','signs','wats','props','net','temples','trees','people','vehicles'];
 const f=[...names.map(n=>({path:`data/${n}.json`,bytes:1e6})),...['tiles.json','shade.jpg','sky.jpg','leaf.webp',...[0,1,2,3].flatMap(k=>[`tiles${k}.webp`,`mask${k}.webp`])].map(n=>({path:'tex/'+n,bytes:2e5}))];
 const t0=performance.now(), D=await loadAll(f,()=>{}), t1=performance.now();
-const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); R.outputColorSpace=T.LinearSRGBColorSpace; R.toneMapping=T.NoToneMapping; R.setSize(innerWidth,innerHeight); document.body.append(R.domElement);
+const R=new T.WebGLRenderer({antialias:true,stencil:true,powerPreference:'high-performance'}); R.outputColorSpace=T.LinearSRGBColorSpace; R.toneMapping=T.NoToneMapping; R.setSize(innerWidth,innerHeight); document.body.append(R.domElement);
 const info=D['tex/tiles.json'];
 U.uNoise.value=noiseTexture(); U.uShade.value=mapTexture(D['tex/shade.jpg']); U.uAO.value=mapTexture(D['tex/sky.jpg']);
 const tex=tileArray(info,[0,1,2,3].map(k=>D[`tex/tiles${k}.webp`]),[0,1,2,3].map(k=>D[`tex/mask${k}.webp`]),+(q.get('s')||512),4);
@@ -24,7 +26,9 @@ let tri=0; for(const t of city.tiles.values()) tri+=city.build(t); city.waterMes
 const t3=performance.now();
 const trees=new Trees(D['data/trees.json'],D['tex/leaf.webp'],R);
 const S=new T.Scene(), S2=new T.Scene(), S3=new T.Scene(); S.add(city.group); S2.add(trees.group); S3.add(makeSky()); for(const s of [S,S2,S3]) s.matrixWorldAutoUpdate=false; R.autoClear=false; const sh=q.get('sh')==='0'?null:new NearShadow(R,2048,64);
+const ppl=new People(D['data/people.json']); const S4=new T.Scene(),S5=new T.Scene(); S4.add(ppl.group); S5.add(ppl.shadow); S4.matrixWorldAutoUpdate=S5.matrixWorldAutoUpdate=false; let cast=[]; const veh=new Vehicles(D['data/vehicles.json'],D['data/props.json']); let cars=[]; window.cars=l=>{cars=l.map(c=>({...c,rgb:paint(c.c)}));}; S4.add(veh.moving,veh.parked); S5.add(veh.shadow); const S6=new T.Scene(); S6.matrixWorldAutoUpdate=false;
+window.cast=(rows)=>{cast.forEach(p=>ppl.remove(p));cast=rows.map(r=>ppl.add({...r,z:-r.y0,y:r.g||0}));};
 const cam=new T.PerspectiveCamera(62,innerWidth/innerHeight,.2,3000);
-const stream=new Stream(city,props,city.group); window.view=(x,y,h,az,el=0,fov=62)=>{stream.update(x,y,1e9);cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(x,h,-y);const a=az*Math.PI/180,e=el*Math.PI/180;cam.lookAt(x+Math.sin(a)*Math.cos(e),h+Math.sin(e),-(y+Math.cos(a)*Math.cos(e)));cam.updateMatrixWorld();trees.update(x,y,true);U.uCam.value.copy(cam.position);const a0=performance.now();if(sh){trees.board.visible=false;sh.update(x+Math.sin(a)*28,-(y+Math.cos(a)*28),[[S,sh.solid],[S2,trees.depthMaterial(sh)]],true);trees.board.visible=true;}R.clear();R.render(S,cam);const i0={...R.info.render};R.render(S2,cam);const i1={...R.info.render};R.render(S3,cam);R.getContext().finish();return {ms:Math.round(performance.now()-a0),city:[i0.calls,i0.triangles],trees:[i1.calls,i1.triangles]}};
+const stream=new Stream(city,props,city.group); window.view=(x,y,h,az,el=0,fov=62)=>{stream.update(x,y,1e9);cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(x,h,-y);const a=az*Math.PI/180,e=el*Math.PI/180;cam.lookAt(x+Math.sin(a)*Math.cos(e),h+Math.sin(e),-(y+Math.cos(a)*Math.cos(e)));cam.updateMatrixWorld();trees.update(x,y,true);U.uCam.value.copy(cam.position);const a0=performance.now();veh.update(x,y,true);veh.draw(cars,x,y);if(sh){trees.board.visible=false;S6.add(veh.parked);sh.update(x+Math.sin(a)*28,-(y+Math.cos(a)*28),[[S,sh.solid],[S2,trees.depthMaterial(sh)],[S6,veh.depthMaterial(sh)]],true);trees.board.visible=true;S4.add(veh.parked);}R.clear();R.render(S,cam);const i0={...R.info.render};if(cast.length){ppl.draw(cast,cam.position,0,99);}R.render(S5,cam);R.render(S4,cam);R.render(S2,cam);const i1={...R.info.render};R.render(S3,cam);R.getContext().finish();return {ms:Math.round(performance.now()-a0),city:[i0.calls,i0.triangles],trees:[i1.calls,i1.triangles]}};
 window.ready={load:Math.round(t1-t0),tex:Math.round(t2-t1),build:Math.round(t3-t2),tri,tiles:city.tiles.size};
 </script></body></html>
