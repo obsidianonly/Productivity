@@ -33,6 +33,10 @@ DEM_TILES = ((18, 98), (18, 99), (19, 98))
 HEIGHT_URL = ("https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/"
               "30da4_2023_06_30/{tile}.tif")
 HEIGHT_TILES = {"N": "tile_pE1d0LR99wQ", "S": "tile_MTFlfMc8ZWo"}
+# ผังอาคาร Google Open Buildings v3 (ใช้เติมหลังที่ OpenStreetMap ยังไม่มี เฉพาะในเกม)
+OUTLINE_URL = ("https://storage.googleapis.com/open-buildings-data/v3/"
+               "polygons_s2_level_6_gzip_no_header/30db_buildings.csv.gz")
+OUTLINE_BOX = (98.960, 18.770, 99.015, 18.805)     # ลองจิจูด/ละติจูดรอบคูเมือง
 CANOPY_URL = ("https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/"
               "alsgedi_global_v6_float/chm/132201300.tif")
 S2_SCENE = "S2A_47QMA_20261211_0_L2A"

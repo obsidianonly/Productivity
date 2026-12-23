@@ -1,8 +1,10 @@
 """ขั้นที่ 1: ดาวน์โหลดข้อมูลแผนที่ฟรีทั้งหมด (ไม่ต้องสมัครสมาชิก ไม่ต้องมี API key)
 
-ใช้งาน:  python 01_fetch_data.py [osm] [dem] [height] [canopy] [satellite]
-ไม่ใส่ชื่อ = ดาวน์โหลดทุกอย่าง (ราว 0.3 GB) ไฟล์ที่มีอยู่แล้วจะข้ามไป
+ใช้งาน:  python 01_fetch_data.py [osm] [dem] [height] [canopy] [satellite] [outline]
+ไม่ใส่ชื่อ = ดาวน์โหลดทุกอย่าง (ราว 0.5 GB) ไฟล์ที่มีอยู่แล้วจะข้ามไป
 """
+import csv
+import gzip
 import http.client
 import io
 import os
@@ -187,8 +189,26 @@ def satellite(band):
     return path
 
 
+def outline(_):
+    """ผังอาคาร Google Open Buildings v3: ไล่อ่านไฟล์ทั้งแถบ (206 MB) แล้วเก็บเฉพาะรอบคูเมือง"""
+    path = C.DATA / "gob" / "cm_polygons.csv"
+    if path.exists():
+        return path
+    w, s, e, n = C.OUTLINE_BOX
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    with urllib.request.urlopen(C.OUTLINE_URL, timeout=120) as r, open(part, "w", newline="", encoding="utf-8") as o:
+        out = csv.writer(o, lineterminator="\n")
+        for row in csv.reader(io.TextIOWrapper(gzip.GzipFile(fileobj=r), encoding="utf-8")):      # lat, lon, พื้นที่, ความมั่นใจ, WKT, plus code
+            if s < float(row[0]) < n and w < float(row[1]) < e:
+                out.writerow(row)
+    part.replace(path)
+    return path
+
+
 JOBS = dict(osm=(osm, [(x,) for x in C.OSM_LAYERS]), dem=(dem, C.DEM_TILES), height=(height, [(k,) for k in C.HEIGHT_TILES]),
-            canopy=(canopy, [("",)]), satellite=(satellite, [(b,) for b in ("B02", "B03", "B04", "B08")]))
+            canopy=(canopy, [("",)]), satellite=(satellite, [(b,) for b in ("B02", "B03", "B04", "B08")]),
+            outline=(outline, [("",)]))
 
 
 def run(name, fn, args):

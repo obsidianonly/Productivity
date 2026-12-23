@@ -1,6 +1,6 @@
 # ข้อมูลดิบและไฟล์กลาง สร้างใหม่ได้จากสคริปต์
-data/
-build/
+/data/
+/build/
 __pycache__/
 .venv/
 *.blend1
