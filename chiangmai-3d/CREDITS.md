@@ -1,0 +1,42 @@
+# เครดิตและสัญญาอนุญาตของข้อมูล
+
+ข้อมูลทุกชุดใช้ได้ฟรี รวมถึงงานเชิงพาณิชย์ เงื่อนไขหลักคือ **ต้องแสดงเครดิต**
+
+## 1. เผยแพร่ภาพหรือวิดีโอ
+
+`chiangmai_moat.jpg` มีแถบเครดิตครบแล้ว ใช้ได้ทันที
+ถ้าตัดแถบออกหรือเรนเดอร์ภาพใหม่ ให้วางข้อความนี้บนภาพหรือติดกับภาพ ในจุดที่คนดูเห็นได้โดยไม่ต้องกดอะไร:
+
+```
+Map data © OpenStreetMap contributors, available under the Open Database License (ODbL) – openstreetmap.org/copyright
+Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+Building heights: Google Open Buildings 2.5D Temporal (CC BY 4.0) · Tree heights: Meta & World Resources Institute (CC BY 4.0) · Contains modified Copernicus Sentinel data 2026
+```
+
+บนเว็บ ให้ทำคำว่า OpenStreetMap เป็นลิงก์ไปที่ https://www.openstreetmap.org/copyright
+
+## 2. แจกไฟล์ .blend หรือข้อมูล 3 มิติ
+
+ใส่เครดิตข้อ 1 แล้วทำเพิ่มอีก 2 อย่าง:
+
+1. แจ้งว่า "ข้อมูลส่วนที่มาจาก OpenStreetMap ใช้สัญญาอนุญาต ODbL 1.0" คนที่รับไฟล์ไปดัดแปลงและแจกต่อต้องใช้สัญญาเดียวกันกับส่วนนี้
+   ไฟล์ `chiangmai_moat.blend` ในโฟลเดอร์นี้ใช้เงื่อนไขนี้แล้ว
+2. แนบข้อความของ Copernicus:
+
+```
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30
+```
+
+## 3. ที่มาของข้อมูลแต่ละชุด
+
+| ข้อมูล | ใช้ทำอะไร | สัญญาอนุญาต | สิ่งที่ดัดแปลง |
+|---|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) ฉบับส่งออกโดย [HOT](https://data.humdata.org/dataset/hotosm_tha_buildings) (ข้อมูล ณ 2 ธ.ค. 2026) | ผังอาคาร ถนน คูเมือง แม่น้ำ กำแพงเมือง | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | ตัดเฉพาะเขต เติมความสูงและหลังคา |
+| [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | ความสูงภูเขาและพื้นดิน | [สัญญาใช้ฟรีของ Copernicus](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N18_00_E098_00_DEM/INFO/eula_F.pdf) | กรองที่ราบให้เหลือระดับพื้นดิน |
+| [Google Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1) (ปี 2023) | ความสูงอาคารที่ OSM ไม่ได้ระบุจำนวนชั้น | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | สรุปเป็นค่าเดียวต่ออาคาร |
+| [Meta & World Resources Institute, High Resolution Canopy Height Maps](https://registry.opendata.aws/dataforgood-fb-forests/) (Tolan et al. 2023, ภาพต้นทาง © 2016 Maxar) | ตำแหน่งและความสูงต้นไม้ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | หายอดไม้จากแผนที่ความสูง |
+| Sentinel-2 L2A ภาพวันที่ 11 ธ.ค. 2026 (Contains modified Copernicus Sentinel data 2026) | สีพื้นดิน สีหลังคา ความเขียว | [ใช้ฟรี ต้องอ้างอิง](https://ads.atmosphere.copernicus.eu/licences/ec-sentinel) | ปรับสีและลบเงาบนภูเขา |
+
+ห้ามทำให้เข้าใจว่าเจ้าของข้อมูลเหล่านี้รับรองหรือสนับสนุนงานชิ้นนี้
+
+เอกสารนี้เป็นสรุปเพื่อใช้งาน ไม่ใช่คำปรึกษาทางกฎหมาย

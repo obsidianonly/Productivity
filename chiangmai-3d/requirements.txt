@@ -1,0 +1,10 @@
+# ต้องใช้ Python 3.13 (โมดูล bpy 5.2 รองรับรุ่นนี้)
+bpy==5.2.6
+numpy==2.5.5
+scipy==1.18.1
+shapely==2.2.0
+rasterio==1.5.2
+pyproj==3.8.0
+pyarrow==27.0.0
+mapbox_earcut==2.1.0
+pillow==13.0.0
