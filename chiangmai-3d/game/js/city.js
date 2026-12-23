@@ -33,12 +33,14 @@ void main() {
     float g = texture(uAO, cityUV(vP)).g + (macro - .5) * .55;
     vec4 a = textureGrad(uTex, vec3(f, F_DIRT), gx, gy), b = textureGrad(uTex, vec3(f, F_GRASS), gx, gy), c = textureGrad(uTex, vec3(f, F_CONC), gx, gy);
     float far = step(894., max(abs(vP.x), abs(vP.z)));
-    t = mix(mix(c, a, smoothstep(.10, .34, g + (big - .5) * .3)), b, smoothstep(.40, .62, max(g, far * .7)));
+    t = mix(mix(c * .80, a, smoothstep(.04, .24, g + (big - .5) * .4)), b, smoothstep(.30, .55, max(g, far * .7)));
     t.a = .5;
   } else {
     if (pick.y > 1.) layer += floor(hash(vec2(cell.x * 1.7 + seed * 3.1, (low ? 7. : cell.y * 2.3) + seed)) * pick.y * .9999);
     t = textureGrad(uTex, vec3(f, layer), gx, gy);
   }
+  bool gold = layer == 251.;                                // ปิดทอง: สะท้อนฟ้าเป็นสีทอง
+  if (gold) t = vec4(vec3(.62), 1.);
   vec3 albedo = t.rgb * mix(vec3(1.), vC.rgb * 1.25, smoothstep(.55, .95, t.a));
   albedo *= mix(1., .80 + .40 * macro, .75);
   float up = step(.7, n.y);
@@ -51,6 +53,10 @@ void main() {
     float fr = .10 + .75 * pow(1. - max(dot(n, v), 0.), 4.);
     vec3 env = mix(uGndC * .55, skyColor(vec3(r.x, abs(r.y), r.z)), smoothstep(.02, .30, r.y + (macro - .5) * .12)) * mix(.45, 1., skyOpen(vP));
     c = mix(c, env, fr * glass) + uSunC * 2.2 * sun * glass * pow(max(dot(r, uSun), 0.), 180.);
+  }
+  if (gold) {
+    vec3 r = reflect(-v, normalize(n + (vec3(macro, big, texture(uNoise, vP.xy * .35).b) - .5) * .35));
+    c = c * .55 + vC.rgb * (skyColor(vec3(r.x, abs(r.y), r.z)) * smoothstep(-.35, .35, r.y) * .85 * skyOpen(vP) + uSunC * sun * (.55 * pow(max(dot(r, uSun), 0.), 12.) + 1.4 * pow(max(dot(r, uSun), 0.), 90.)));
   }
   o = vec4(tone(haze(c, vP)), 1.);
 }`;
@@ -83,7 +89,7 @@ const PAINTS = [0xf1ece0, 0xf1ece0, 0xece3cf, 0xe7d9b8, 0xe9e7e1, 0xdcd6c8, 0xd9
 const WATPAINT = [0xf2eee4, 0xf2eee4, 0xeadfc6, 0xe6d3a6];
 const HOTELS = [0xf0ebe0, 0xe8dcc4, 0xd8cbb2, 0xefeae2, 0xc9a884, 0xe9e2d2];
 // สีหลังคาเรียงตาม buildings.py: ดินเผาใหม่ ดินเผาเก่า น้ำตาล ปูนเก่า เทาอ่อน ขาว เทาเข้ม เขียว น้ำเงิน
-const ROOFC = [0xb4603f, 0x9a5b41, 0x7a5442, 0x8f8a80, 0xb4b0a6, 0xd6d3ca, 0x605e5b, 0x4f7059, 0x4d6c90];
+const ROOFC = [0xb0694c, 0x95604a, 0x785948, 0x8f8a80, 0xb0aca2, 0xcfccc4, 0x62605d, 0x587360, 0x567191];
 const WHITE = [204, 204, 204, 0];
 
 export function layerTable(names) {

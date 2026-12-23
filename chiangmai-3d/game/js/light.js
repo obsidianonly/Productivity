@@ -2,7 +2,7 @@
 import * as T from '../lib/three.min.js';
 
 // ทิศดวงอาทิตย์ต้องตรงกับ SUN_AZ, SUN_EL ใน scripts/06_game_world.py (แผนที่เงาอบไว้ตามทิศนี้)
-const AZ = 232 * Math.PI / 180, EL = 44 * Math.PI / 180;
+const AZ = 122 * Math.PI / 180, EL = 43 * Math.PI / 180;
 export const SUN = new T.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL));
 
 const one = (px, fmt = T.RGBAFormat) => { const t = new T.DataTexture(new Uint8Array(px), 1, 1, fmt); t.needsUpdate = true; return t; };
@@ -66,8 +66,8 @@ vec3 skyColor(vec3 d) {
 }
 vec3 lit(vec3 albedo, vec3 n, vec3 p, float ao, float sun) {
   float d = max(dot(n, uSun), 0.) * sun;
-  float o = skyOpen(p) * ao;
-  vec3 amb = mix(uGndC * (.45 + .55 * o), uSkyC, n.y * .5 + .5) * o;
+  float o = (.26 + .74 * skyOpen(p)) * ao;                  // ใต้ร่มไม้ยังได้แสงสะท้อนจากรอบข้าง
+  vec3 amb = mix(uGndC * (.6 + .4 * o), uSkyC, n.y * .5 + .5) * o;
   return albedo * (uSunC * d + amb);
 }
 vec3 haze(vec3 c, vec3 p) {
