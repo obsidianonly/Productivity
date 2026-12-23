@@ -60,9 +60,9 @@ void main() {
 }`;
 // เงาทาบพื้น: กดทุกจุดลงระนาบพื้นตามแนวแดด
 const FLAT = SKIN + /* glsl */`
-uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uSun, uCam; uniform highp sampler2D uFoot; out float vD;
-void main() { vec3 P, N; pose(P, N); float g = px(175 + 0).z; vec4 f = px(187); float y = f.x + .015; vec3 q = P - uSun * (max(P.y - y, 0.) / uSun.y); q.y = y; vD = f.y; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); gl_Position.z -= 4e-5 * gl_Position.w; }`;
-const FLATF = /* glsl */`in float vD; out vec4 o; void main() { o = vec4(vec3(.40, .43, .52) * vD + (1. - vD), 1.); }`;
+uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uSun, uCam; out float vD; out vec3 vQ;
+void main() { vec3 P, N; pose(P, N); float g = px(175 + 0).z; vec4 f = px(187); float y = f.x + .015; vec3 q = P - uSun * (max(P.y - y, 0.) / uSun.y); q.y = y; vQ = q; vD = f.y; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); gl_Position.z -= 4e-5 * gl_Position.w; }`;
+const FLATF = /* glsl */`in float vD; in vec3 vQ; out vec4 o; void main() { float s = sunlight(vQ, vec3(0., 1., 0.)) * vD * (1. - smoothstep(48., 74., distance(vQ, uCam))); o = vec4(mix(vec3(1.), vec3(.47, .52, .61), s), 1.); }`;
 
 export class Model {
   /** หนึ่งแบบตัวละคร: ผิว 3 ระดับความละเอียด และตารางตัวที่จะวาดในเฟรมนี้ */
@@ -70,8 +70,8 @@ export class Model {
     this.name = d.name; this.rig = new Rig(d); this.d = d; const a = d.a, base = { position: [a.pos, 4, true], aN: [a.nrm, 4, true], aUV: [a.uv, 2, true], aK: [a.key, 4, false], aB: [a.bone, 4, false], aW: [a.wgt, 4, true] };
     const at = {}; for (const k in base) at[k] = new T.BufferAttribute(base[k][0], base[k][1], base[k][2]); const ib = new T.BufferAttribute(a.idx, 1);
     for (let i = 0; i < 4; i++) { const m = new Int8Array(d.n * 4); for (let v = 0; v < d.n; v++) for (let j = 0; j < 4; j++) m[v * 4 + j] = a.mor[v * 16 + i * 4 + j]; at['aM' + i] = new T.BufferAttribute(m, 4, true); }
-    this.lod = d.lod.map(([o, n]) => { const g = new T.InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(ib); g.setDrawRange(o, n); const r = new T.InstancedBufferAttribute(new Float32Array(cap), 1); r.setUsage(T.DynamicDrawUsage); g.setAttribute('iRow', r); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5); return g; });
-    this.n = [0, 0, 0]; this.cap = cap;
+    const geo = ([o, n]) => { const g = new T.InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(ib); g.setDrawRange(o, n); const r = new T.InstancedBufferAttribute(new Float32Array(cap), 1); r.setUsage(T.DynamicDrawUsage); g.setAttribute('iRow', r); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5); return g; };
+    this.lod = d.lod.map(geo); this.low = d.lod.slice(-2).map(geo); this.n = [0, 0, 0]; this.s = [0, 0]; this.cap = cap;          // low = ร่างหยาบสำหรับเงาบนพื้น
   }
 }
 
@@ -83,7 +83,7 @@ export class Cast {
     this.scene = new T.Scene(); this.floor = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.floor.matrixWorldAutoUpdate = false; this.models = {}; this.light = null; if (body) this.shade(body);
   }
   add(d, cap) {
-    const m = this.models[d.name] = new Model(d, cap); m.mesh = m.lod.map(g => { const a = new T.Mesh(g, this.mat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.scene.add(a); return a; }); m.flat = m.lod.slice(1).map(g => { const a = new T.Mesh(g, this.flat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.floor.add(a); return a; }); return m;
+    const m = this.models[d.name] = new Model(d, cap); m.mesh = m.lod.map(g => { const a = new T.Mesh(g, this.mat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.scene.add(a); return a; }); m.flat = m.low.map(g => { const a = new T.Mesh(g, this.flat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.floor.add(a); return a; }); return m;
   }
   /** แผนที่เงาเฉพาะตัวละคร: แขนบังลำตัว คนบังคน */
   shade(size) {
@@ -91,13 +91,13 @@ export class Cast {
     const z = SUN.clone(), x = new T.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: this.own, defines: { SCALE: '2.5' }, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, vertexShader: 'precision highp float; precision highp int;\n' + SKIN + 'uniform mat4 viewMatrix, projectionMatrix; void main() { vec3 P, N; pose(P, N); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }', fragmentShader: 'precision mediump float; out vec4 o; void main() { o = vec4(1.); }' });
     this.light = { rt, cam, x, y, z, mat, size }; this.own.uBody.value = d; this.mat.defines.BODY = (1.6 / size).toFixed(7); this.mat.needsUpdate = true;
   }
-  begin() { this.row = 0; for (const k in this.models) this.models[k].n.fill(0); }
+  begin() { this.row = 0; for (const k in this.models) { this.models[k].n.fill(0); this.models[k].s.fill(0); } }
   /** a = { model, body, face:[4], sweat, hurt, alpha, flash, tint: Float32Array(36), floor, shadow }, lod 0-2 */
   push(a, lod) {
     const m = a.model, L = Math.min(lod, m.lod.length - 1); if (this.row >= this.rows || m.n[L] >= m.cap) return false; const r = this.row++, o = r * COLS * 4, D = this.data; a.body.extra(); a.body.write(D, o); let q = o + 696; const f = a.face; D[q] = f[0]; D[q + 1] = f[1]; D[q + 2] = f[2]; D[q + 3] = f[3]; D[q + 4] = a.sweat; D[q + 5] = a.hurt; D[q + 6] = a.alpha ?? 1; D[q + 7] = a.flash || 0; q += 8; for (let i = 0; i < 11; i++, q += 4) { D[q] = a.tint[i * 3]; D[q + 1] = a.tint[i * 3 + 1]; D[q + 2] = a.tint[i * 3 + 2]; } D[q] = a.floor || 0; D[q + 1] = a.shadow ?? 1;
-    m.lod[L].attributes.iRow.array[m.n[L]++] = r; return true;
+    m.lod[L].attributes.iRow.array[m.n[L]++] = r; const w = L < 2 ? 0 : 1; if ((a.shadow ?? 1) > 0 && m.s[w] < m.cap) m.low[w].attributes.iRow.array[m.s[w]++] = r; return true;
   }
-  end() { if (this.row) this.tex.needsUpdate = true; for (const k in this.models) { const m = this.models[k]; m.lod.forEach((g, i) => { const n = m.n[i]; g.instanceCount = n; m.mesh[i].visible = n > 0; if (i || m.lod.length === 1) m.flat[Math.max(i - 1, 0)].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); } }
+  end() { if (this.row) this.tex.needsUpdate = true; for (const k in this.models) { const m = this.models[k]; m.lod.forEach((g, i) => { const n = m.n[i]; g.instanceCount = n; m.mesh[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); m.low.forEach((g, i) => { const n = m.s[i]; g.instanceCount = n; m.flat[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); } }
   /** วาดแผนที่เงารอบจุด (x,y,z) รัศมี r เมตร */
   cast(R, x, y, z, r) {
     const L = this.light; if (!L) return; const { cam, rt } = L, px = 2 * r / L.size, p = new T.Vector3(x, y, z), a = Math.round(p.dot(L.x) / px) * px, b = Math.round(p.dot(L.y) / px) * px, o = new T.Vector3().addScaledVector(L.x, a).addScaledVector(L.y, b).addScaledVector(L.z, p.dot(L.z) + 28);

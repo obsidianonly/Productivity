@@ -13,7 +13,7 @@ export class Fighter {
   /** o = { name, team: hero|gang|folk|cop, model, size, tint, x, z, yaw, hp, brk, pow, stance, skilled, giant, weapon, rate } */
   constructor(F, { x, z, yaw = 0, ...o }) {
     Object.assign(this, { F, id: ID++, name: '', team: 'gang', hp: 45, brk: 30, pow: 1, stance: 'brawl', skilled: false, giant: false, weapon: null, rate: 1, tough: 1 }, o); this.hpMax = this.hp; this.brkMax = this.brk;
-    this.a = new Actor(F.lib, o.model, { x, z, yaw, size: o.size || 1.72, tint: o.tint, stance: 'st.stand' }); this.a.gripTo = .2; this.a.sweat = o.sweat ?? .15;
+    this.a = o.actor || new Actor(F.lib, o.model, { x, z, yaw, size: o.size || 1.72, tint: o.tint, stance: 'st.stand' }); this.a.gripTo = .2; this.a.sweat = o.sweat ?? .15;
     this.s = 'free'; this.st = 0; this.mode = 'calm'; this.want = { x: 0, z: 0, face: null }; this.vx = this.vz = 0; this.gc = 'st.stand'; this.gt = 9; this.mv = null; this.fired = 0; this.target = null; this.foe = null; this.sta = this.staMax = 100; this.rest = 0; this.will = 0; this.safe = 0; this.since = 9; this.out = false; this.vis = true; this.buff = 0; this.g0 = F.world.height(x, z); this.a.g = this.a.floor = this.g0; this.onEnd = null; this.lie = 0; this.combo = 0; this.mad = 0;
   }
   get x() { return this.a.x; } get z() { return this.a.z; } get yaw() { return this.a.yaw; }

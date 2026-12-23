@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#345}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="view"></canvas><script type="module">
+import { FILES } from './js/files.js';
+import { unpack } from './js/load.js';
+import { Stage } from './js/stage.js';
+import { heroTint, lookOf } from './js/looks.js';
+import { feel } from './js/feel.js';
+import { Sound } from './js/sound.js';
+const q = new URLSearchParams(location.search), D = {}, t0 = performance.now();
+await Promise.all(FILES.map(async f => { const b = await (await fetch('../' + f.path)).blob(); D[f.path] = f.path.endsWith('.json') ? JSON.parse(await b.text()) : f.path.endsWith('.bin') ? await unpack(b) : await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }));
+const t1 = performance.now(), S = window.S = new Stage(D, document.getElementById('view'), q.get('q') || 'high'), t2 = performance.now(); window.lookOf = lookOf; window.heroTint = heroTint;
+const [x, z, yaw] = (q.get('at') || '800,76,-1.57').split(',').map(Number), who = q.get('who') || 'heroM';
+S.enter({ model: S.cast.models[who], size: who === 'heroF' ? 1.66 : 1.74, tint: heroTint(who, q.get('fit') || (who === 'heroF' ? 'kram' : 'daeng')), x, z, yaw, hp: 100, brk: 46, skills: {} });
+S.extra = feel(S, new Sound()); await S.build(() => {}); S.resize(); S.warp(x, z, yaw); window.t = { load: t1 - t0, make: t2 - t1, build: performance.now() - t2 };
+const none = { dx: 0, dy: 0, zoom: 0 }; window.go = (n, dt = 1 / 60, L = none) => { for (let i = 0; i < n; i++) S.tick(dt, L); S.render(); }; window.ok = true;
+</script></body></html>

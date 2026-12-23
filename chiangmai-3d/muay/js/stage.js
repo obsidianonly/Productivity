@@ -1,0 +1,105 @@
+// เวทีของเกม: เมืองเดิมทั้งเมือง + ตัวละครใหม่ + การต่อสู้ วาดรวมทุกเฟรม (ไม่ยุ่งกับข้อความบนจอ)
+import * as T from '../../game/lib/three.min.js';
+import { U } from '../../game/js/light.js';
+import { tileArray, mapTexture, noiseTexture } from '../../game/js/load.js';
+import { City } from '../../game/js/city.js';
+import { Props } from '../../game/js/props.js';
+import { Temples } from '../../game/js/temples.js';
+import { Trees } from '../../game/js/trees.js';
+import { NearShadow } from '../../game/js/shadow.js';
+import { Stream } from '../../game/js/stream.js';
+import { People } from '../../game/js/people.js';
+import { Vehicles } from '../../game/js/vehicles.js';
+import { World } from '../../game/js/world.js';
+import { Roads, Guide } from '../../game/js/roads.js';
+import { KINGS, SHRINE } from '../../game/js/life.js';
+import { Birds } from '../../game/js/birds.js';
+import { Contact } from '../../game/js/contact.js';
+import { makeSky } from '../../game/js/sky.js';
+import { makeHills } from '../../game/js/hills.js';
+import { undelta } from '../../game/js/buf.js';
+import { Cast, skinArray, freeReader } from './cast.js';
+import { Clips } from './clips.js';
+import { Folk, Town } from './folk.js';
+import { Fight } from './fight.js';
+import { Hero } from './hero.js';
+import { Brain } from './brain.js';
+import { Cam } from './camera.js';
+import { FX } from './fx.js';
+import { Gear } from './gear.js';
+
+const { sin, cos, hypot, min, max, PI, floor } = Math;
+export const LEVEL = {
+  high: { px: 2, tex: 512, aniso: 8, skin: 1024, body: 1536, shadow: [2048, 64], trees: [55, 65], range: { base: 1600, temple: 620, far: 300, near: 105 }, park: 210, haze: .00062, board: 900, people: 20, near: 7.5, mid: 24, folk: 40, fx: 1, life: { walk: 32, car: 18, hall: 4, reach: 110, far: 220 } },
+  mid: { px: 1.5, tex: 384, aniso: 4, skin: 512, body: 1024, shadow: [1536, 48], trees: [36, 44], range: { base: 1300, temple: 420, far: 210, near: 75 }, park: 150, haze: .0008, board: 620, people: 14, near: 5, mid: 17, folk: 26, fx: .8, life: { walk: 19, car: 11, hall: 3, reach: 90, far: 190 } },
+  low: { px: 1, tex: 256, aniso: 2, skin: 512, body: 0, shadow: null, trees: [18, 24], range: { base: 800, temple: 280, far: 140, near: 52 }, park: 90, haze: .0017, board: 420, people: 9, near: 3, mid: 11, folk: 15, fx: .5, life: { walk: 10, car: 6, hall: 1, reach: 66, far: 150 } },
+};
+
+export class Stage {
+  constructor(D, canvas, level) {
+    const q = LEVEL[level] || LEVEL.high; Object.assign(this, { D, canvas, level }); this.scale = 1; this.time = 0; this.slow = [];
+    const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
+    const d = n => D[`game/data/${n}.json`], t = n => D[`game/tex/${n}`], info = t('tiles.json'), sheet = k => [0, 1, 2, 3].map(i => t(`${k}${i}.webp`));
+    U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
+    this.data = Object.fromEntries(['buildings', 'ground', 'signs', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts', 'places'].map(n => [n, d(n)]));
+    this.city = new City(this.data, info.names, this.tex); this.props = new Props(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples);
+    const box = (x, y, w, l, h) => [[x - w, y - l, x + w, y - l], [x + w, y - l, x + w, y + l], [x + w, y + l, x - w, y + l], [x - w, y + l, x - w, y - l]].map(s => [...s, .06, h]);
+    this.world = new World({ info: this.city.info, ...this.data, solids: [...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
+    this.wats = this.data.wats.map(w => { const p = undelta(w.ring); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { p, a, b, c, e }; });
+    this.roads = new Roads(this.data.net); this.people = new People(d('people'));
+    // ตัวละครใหม่
+    const ims = Array.from({ length: 21 }, (_, i) => D[`muay/tex/cast-${String(i).padStart(2, '0')}.webp`]); this.cast = new Cast(skinArray(ims, q.skin, min(q.aniso, 4)), { rows: 84, body: q.body }); freeReader(); for (const k in D) if (k.startsWith('muay/data/cast-')) this.cast.add(D[k], /hero/.test(k) ? 4 : /boss|kru/.test(k) ? 6 : 26); this.lib = new Clips(D['muay/data/clips.bin']);
+    this.foot = new Contact(180); this.folk = new Folk({ lib: this.lib, models: this.cast.models, people: this.people, max: q.folk + 14 });
+    const W = this.world; this.ground = { move: (x, z, dx, dz, r) => { const a = W.move(x, -z, dx, -dz, r); if (this.life) { const b = this.life.push(a[0], a[1], r); if (b[0] !== a[0] || b[1] !== a[1]) { const c = W.move(a[0], a[1], b[0] - a[0], b[1] - a[1], r); return [c[0], -c[1]]; } } return [a[0], -a[1]]; }, height: (x, z) => W.height(x, -z), blocked: (x, z, r) => W.blocked(x, -z, r) };
+    this.F = new Fight({ lib: this.lib, world: this.ground }); this.brain = new Brain(this.F); this.fx = new FX(); this.fx.level = q.fx; this.gear = new Gear();
+    this.trees = new Trees(this.data.trees, t('leaf.webp'), R); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); this.birds = new Birds(W, level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
+    this.stream = new Stream(this.city, this.props, this.city.group); this.cam3 = new T.PerspectiveCamera(58, 1, .12, 3200); this.cam = new Cam(W, this.cam3);
+    const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, { hills, disc } = makeHills(d('hills'));
+    this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow, this.foot.mesh); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(hills, disc, makeSky()); this.sGear = S(this.gear.group);
+    this.near = null; this.shadowAt = 0; this.C = { x: 0, y: 0, fx: 1, fy: 0, yaw: 0 }; this.P = { x: 0, y: 0, v: 0, h: 0, az: 0, yaw: 0 }; this.quality(level, true); this.drawn = [];
+  }
+  /** ตัวเอก */
+  enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); return h; }
+  sync() { const h = this.F.hero, P = this.P; P.x = h.x; P.y = -h.z; P.v = hypot(h.vx, h.vz); P.h = h.a.g; P.az = PI - h.yaw; P.yaw = this.C.yaw; }
+  async build(progress) {
+    const L = [...this.city.tiles.values()], rest = () => new Promise(r => setTimeout(r)); let t = performance.now(), n = 0;
+    for (const o of L) { this.city.build(o); n++; if (performance.now() - t > 40) { progress(n / L.length * .85); await rest(); t = performance.now(); } } this.city.waterMesh(); progress(.9); await rest(); this.stream.update(this.P.x, this.P.y, 1e9); progress(1); await rest();
+  }
+  quality(level, first = false) {
+    const q = this.q = LEVEL[level]; this.level = level; U.uHaze.value = q.haze; Object.assign(this.stream.range, q.range); this.trees.fade.value.set(...q.trees); this.trees.far.value = q.board; this.cars.far = q.park; this.life.count = q.life; this.scale = 1; this.fx.level = q.fx; this.folk.max = q.folk + 14;
+    if (this.near) { this.near.dispose(); this.near = null; } if (q.shadow) this.near = new NearShadow(this.R, ...q.shadow); this.trees.last = this.cars.last = [1e9, 1e9]; this.dirty = true; if (!first) { this.stream.update(this.P.x, this.P.y, 60); this.resize(); }
+  }
+  resize() { const c = this.canvas, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.R.setPixelRatio(min(devicePixelRatio || 1, this.q.px) * this.scale); this.R.setSize(w, h, false); const a = this.cam3.aspect = w / h; this.cam.lens = min(74, max(54, 2 * Math.atan(Math.tan(22 * PI / 180) / a) * 180 / PI)); }
+  /** อยู่ในเขตวัดไหม (งดใช้กำลัง) */
+  holy(x, z) { const y = -z; for (const w of this.wats) { if (x < w.a || x > w.c || y < w.b || y > w.e) continue; const p = w.p; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return true; } return false; }
+  /** จุดว่างใกล้ (x,z) ให้คนยืนได้ */
+  free(x, z, r = .4, far = 14, road = true) { const W = this.world, ok = (a, b) => W.inPlay(a, -b) && !W.blocked(a, -b, r) && W.kind(a, -b) !== 4 && (road || W.kind(a, -b) !== 1); if (ok(x, z)) return [x, z]; for (let d = .6; d < far; d += .7) for (let k = 0, n = Math.ceil(d * 5); k < n; k++) { const t = k / n * 2 * PI + d, a = x + sin(t) * d, b = z + cos(t) * d; if (ok(a, b) && !W.crosses(a, -b, a + .01, -b)) return [a, b]; } return null; }
+  warp(x, z, yaw) { const h = this.F.hero, a = h.a; h.settle(0); h.vx = h.vz = 0; a.warpTo(x, z, yaw); a.g = a.floor = this.ground.height(x, z); this.cam.put(yaw); this.sync(); this.life.clear(); this.stream.update(x, -z, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; this.fx.clear(); }
+  /** ทางเดินไปยังจุดหมาย */
+  autoTo(x, y) { const a = [this.P.x, this.P.y], r = this.roads.route(a, [x, y]); this.guide = r ? new Guide(this.world, this.roads.walkway(r, a, [x, y])) : null; return !!this.guide; }
+
+  // ---------------------------------------------------------------- หนึ่งก้าวเวลา
+  tick(rdt, L) {
+    const { F, H, life, P } = this, h = F.hero, eye = this.cam3.position; F.update(rdt); const dt = F.dt; H.update(dt, rdt); this.brain.update(dt); this.time += dt; U.uTime.value = this.time; this.sync();
+    const C = this.C = this.cam.update(rdt, L, H, F, this); H.view = this.cam.dir; P.yaw = C.yaw; life.update(dt, P, C); this.birds.update(dt, P, C); const m = this.stream.made; this.busy = this.stream.update(P.x, P.y, 3); if (this.stream.made !== m) this.dirty = true; this.trees.update(C.x, C.y); this.cars.update(C.x, C.y);
+    F.pose(eye); for (const f of F.list) f.a.lod = this.lodOf(f, eye); this.drawn = this.folk.update(life.list, dt, eye, h, this.q); this.people.draw(life.list.filter(p => !p.folk), eye, dt, this.q.people); this.cars.draw(life.carList, C.x, C.y); this.fx.update(dt);
+    this.gear.begin(); const K = this.cast, N = this.foot; K.begin(); N.reset(); const put = (a, lod) => { if (!K.push(a, lod)) return; if (lod < 2) this.steps(a); }; for (const f of F.list) if (f.vis && this.sees(f.x, f.z, f.a.g)) { put(f.a, f.a.lod); if (f.weapon) this.gear.hold(f); } for (const [p, lod] of this.drawn) if (this.sees(p.x, p.z, p.y)) put(p.actor, lod); K.end(); N.flush(); this.gear.end(); this.extra?.(dt, rdt);
+  }
+  lodOf(f, e) { const d = hypot(f.x - e.x, f.z - e.z); return f === this.F.hero ? (d < 18 ? 0 : 1) : d < this.q.near * 1.5 ? 0 : d < this.q.mid * 1.3 ? 1 : 2; }
+  sees(x, z, y) { const C = this.C, dx = x - C.x, dy = -z - C.y, d = dx * C.fx + dy * C.fy; return d > -2.2 && dx * dx + dy * dy < 130 * 130 && (d > hypot(dx, dy) * .30 || dx * dx + dy * dy < 9); }
+  /** เงานุ่มใต้ฝ่าเท้าสองข้าง (หรือใต้ตัวเมื่อล้ม) */
+  steps(a) { const p = a.body.p, g = a.floor, N = this.foot; if (p[1] - g < .42 * a.sc) { N.push(p[0], g, p[2], a.yaw, .28, .62, .30, .55); return; } for (const i of [16, 20]) { const y = p[i * 3 + 1] - g; if (y < .45) N.push(p[i * 3], g, p[i * 3 + 2], a.yaw, .045, .10, .09, .62 * (1 - y / .45)); } }
+  render() {
+    const { R, near, C, P, cast } = this, cam = this.cam3; R.info.reset();
+    if (near) { const r = near.r * .44, cx = P.x + C.fx * r, cz = -(P.y + C.fy * r); this.shadowAt -= 1; if (this.shadowAt <= 0 || this.dirty) { const b = this.trees.board; b.visible = false; if (near.update(cx, cz, [[this.sCity, near.solid], [this.sTree, this.trees.depthMaterial(near)], [this.sPark, this.cars.depthMaterial(near)]], this.dirty)) { this.shadowAt = 6; this.dirty = false; } b.visible = true; } }
+    const h = this.focus || this.F.hero; if (cast.light && cast.row) cast.cast(R, h.x + C.fx * .8, h.a.g + .9, h.z - C.fy * .8, this.near ? 4.6 : 3.6);
+    R.autoClear = false; R.clear(); R.render(this.sCity, cam); R.render(this.sShade, cam); R.render(cast.floor, cam); R.render(this.sLive, cam); R.render(cast.scene, cam); R.render(this.sGear, cam); R.render(this.sPark, cam); R.render(this.sTree, cam); R.render(this.sFar, cam); R.render(this.fx.scene, cam);
+  }
+  /** ปรับความละเอียดเองเมื่อเครื่องวาดไม่ทัน */
+  adapt(ms) { const S = this.slow; S.push(ms); if (S.length < 80) return false; const m = [...S].sort((a, b) => a - b)[56]; S.length = 0; if (m > 24 && this.scale > .72) { this.scale *= .85; this.resize(); return true; } if (m > 27 && this.level !== 'low') { this.quality(this.level === 'high' ? 'mid' : 'low'); return true; } if (m > 30 && this.scale > .5) { this.scale *= .85; this.resize(); return true; } return false; }
+  /** จุดในโลก -> ตำแหน่งบนจอ (0-1) และอยู่หน้ากล้องไหม */
+  project(x, y, z) { const v = this.v ||= new T.Vector3(); v.set(x, y, z).applyMatrix4(this.cam3.matrixWorldInverse); const front = v.z < -.1; v.applyMatrix4(this.cam3.projectionMatrix); return [v.x * .5 + .5, .5 - v.y * .5, front]; }
+  around() {
+    const { P, trees, roads, life } = this; let n = 0; const ci = floor(P.x / 32), cj = floor(P.y / 32); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += (trees.cell.get((ci + i) + ',' + (cj + j)) || []).length; let road = 0; for (const e of roads.around(P.x, P.y)) if (e.main) for (const p of e.p) road = max(road, 1 - hypot(p[0] - P.x, p[1] - P.y) / 70); let temple = 99, stall = 99; for (const o of life.temples) temple = min(temple, hypot(o.t.x - P.x, o.t.y - P.y)); for (const o of life.carts) stall = min(stall, hypot(o.x - P.x, o.y - P.y)); return { green: min(1, n / 90), road, temple, stall };
+  }
+}
