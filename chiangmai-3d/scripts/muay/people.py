@@ -50,7 +50,7 @@ class Person:
         p = H.Proxy(name); V, D = self.fit(p); W = p.skin(self.W); W = np.maximum(W, 0); W /= np.maximum(W.sum(1, keepdims=True), 1e-9); F, FU = p.polys(); F, FU = np.asarray(F), np.asarray(FU); l, put = X.place(name); lab = islands(F, p.n); low = np.array([W[lab == c][:, [S[n + s] for n in ('thigh', 'shin', 'thighTw', 'knee', 'hip') for s in 'LR']].sum(1).mean() for c in range(lab.max() + 1)]); bot = low[lab] > .30; keep = np.ones(len(F), bool)
         if drop: keep = ~np.array([drop(V[lab == c].mean(0), bool(low[c] > .30), c) for c in range(lab.max() + 1)])[lab[F[:, 0]]]
         if hide: self.gone |= {int(v) for v in p.gone if hide is True or hide(self.P[int(v)])}
-        T = M.tris(F); N = M.normals(V, T); V = V + N * grow; T, TU = M.tris(F[keep]), M.tris(FU[keep]); q = Part.split(V, T, TU, p.uv, N=N, W=W, layer=l, slot=np.where(bot, slots[1], slots[0]), kind=kind, M=D, nl=slot2, name=name2 or name); q.UV = put(q.UV)
+        T = M.tris(F); N = M.normals(V, T); V = V + N * grow; ok = self._ok(F[keep]); both = lambda f: np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])[ok]; T, TU = both(F[keep]), both(FU[keep]); q = Part.split(V, T, TU, p.uv, N=N, W=W, layer=l, slot=np.where(bot, slots[1], slots[0]), kind=kind, M=D, nl=slot2, name=name2 or name); q.UV = put(q.UV)
         if tris: q = q.simplify(tris, lock_border=True)
         self.parts.append(q); return q
 
@@ -93,6 +93,28 @@ class Person:
         for s in 'LR': A, K = J[I['thigh' + s]], J[I['shin' + s]]; t = (sk.P - A) @ unit(K - A) / np.linalg.norm(K - A); pick |= (legs > .5) & (t < .30) & (sk.P[:, 1] < y1) & (np.sign(sk.P[:, 0]) == (1 if s == 'L' else -1))
         q = G.shell(sk, None, None, pick, .0022, X.LAYER['gear'], X.GEAR['cloth'], (J[0], J[0] + np.array([0, .2, 0])), 9, Part.ROPE, 'under'); q.slot[:] = 9; self.parts.append(q)
 
+    # ------------------------------------------------------------ ของแต่งตัวคนเมือง
+    @property
+    def eye(self): return H.joints(self.P)['eye.L____head']
+
+    def cap(self, police=False, back=False, slot=6, puff=.018):
+        l, uv = X.swatch('white'); ps, (c, x, y, z, a, r, top) = G.cap(self.sk, self.eye, l, uv, slot, puff=puff, police=police, back=back)
+        for q in self.parts:                                                          # ตัดผมส่วนที่อยู่ในหมวก
+            if not q.name.startswith('hair'): continue
+            m = q.V[q.F].mean(1) - c; hgt = m @ y; ang = np.arctan2(m @ x, m @ z) % (2 * np.pi); rad = np.hypot(m @ x, m @ z); q.F = q.F[~((hgt > -.004) | ((hgt > -.02) & (m @ z > .05)))]
+        self.parts += ps
+
+    def mask(self, slot=6): q = G.mask(self.sk, self.eye, X.LAYER['gear'], X.GEAR['cloth'], slot); self.parts.append(q)
+
+    def belt(self, buckle='steel', slot=5, off=.016):
+        l, uv = X.swatch('white'); q, c, W = G.belt(self.sk, l, uv, slot, off=off); self.parts.append(q); l, uv = X.swatch(buckle); self.parts.append(G.ball(c, .021, W, l, uv, 255, Part.METAL, (1, .8, .28), name='buckle'))
+
+    def chain(self, metal='gold', r=.0042, drop=.085): l, uv = X.swatch(metal); self.parts.append(G.chain(self.sk, l, uv, 255, r, drop))
+
+    def far_hair(self):
+        h = [q for q in self.parts if q.name.startswith('hair') and len(q.F)]
+        if h: q = G.scalp(self.sk, h[0], self.eye); l, uv = X.swatch('gray'); q.layer[:] = l; q.UV[:] = uv; self.parts.append(q)
+
     def wrapped(self, V, W, s, ropes=.55, m=0.):
         J = self.rig.J; fo = J[I['fore' + s]]; kn = getattr(self.rig, 'knuckle' + s); d = unit(kn - fo); L = np.linalg.norm(kn - fo); t = (V - fo) @ d / L; g = lambda *n: W[..., [S[k + s] for k in n]].sum(-1); return (g('fore', 'foreTw', 'hand', 'f1', 'f2', 'f3', 't1', 't2') > .75) & (t > 1 - ropes + m) & (g('f1', 'f2', 'f3') < .62 - m * 10) & (g('t1', 't2') < .55 - m * 10), t
 
@@ -114,17 +136,26 @@ class Person:
     # ------------------------------------------------------------ รวมชิ้นและทำระดับความละเอียด
     def build(self, budget=(None, 7000, 1500), ao=True, keep1=()):
         """budget = จำนวนสามเหลี่ยมรวมโดยประมาณของแต่ละระดับ (None = เต็ม)"""
-        p = M.merge(self.parts); names = np.concatenate([np.full(len(q.F), i) for i, q in enumerate(self.parts)]); 
+        self.far_hair(); p = M.merge(self.parts); names = np.concatenate([np.full(len(q.F), i) for i, q in enumerate(self.parts)]); 
         if ao:
             step = p; u, inv = np.unique(np.round(p.V / .0012).astype(int), axis=0, return_index=False, return_inverse=True); first = np.full(len(u), -1); inv = inv.ravel(); first[inv[::-1]] = np.arange(len(p.V))[::-1]; big = np.isin(p.kind, [Part.SKIN, Part.CLOTH, Part.SATIN, Part.HARD, Part.ROPE]); occ = p.F[~np.isin(p.kind[p.F[:, 0]], [Part.HAIR, Part.EYE])]; a = M.ao(p.V[first], p.N[first], p.V, occ, 40, .30); p.ao = np.clip(.12 + .95 * a[inv] ** .85, 0, 1); p.ao[p.kind == Part.EYE] = 1; hr = p.kind == Part.HAIR; p.ao[hr] = np.clip(p.ao[hr] * 1.15 + .1, 0, 1)
         full = len(p.F); L = []; w = {'body': 1., 'head': 2.6, 'mouth': .1, 'teeth': .5, 'eyes_low-poly': 3}
-        for b in budget:
-            if b is None: L.append(p.F); continue
-            size = np.array([len(q.F) * (w.get(q.name, 1. if not q.name.startswith('hair') else .8)) for q in self.parts], float); scale = b / size.sum(); out = []
+        for lv, b in enumerate(budget):
+            if b is None: L.append(p.F[names != [i for i, q in enumerate(self.parts) if q.name == 'scalp'][0]] if any(q.name == 'scalp' for q in self.parts) else p.F); continue
+            fixed = sum(len(q.F) for q in self.parts if q.name.startswith('hair')) * .72 if lv == 0 else 0; size = np.array([0 if (q.name == 'scalp' and lv == 0) or (q.name.startswith('hair') and lv == 0) else len(q.F) * (w.get(q.name, 1. if not q.name.startswith('hair') else .5)) for q in self.parts], float); scale = max(b - fixed, b * .5) / size.sum(); out = []
             for i, q in enumerate(self.parts):
+                if q.name == 'scalp':
+                    if lv: f = p.F[names == i]; out.append(M.reduce_index(p, f, min(len(f), 260 if b > 2500 else 120), err=.2, wu=.05, wn=.2, lock_border=False))
+                    continue
+                if q.name.startswith('hair') and lv == 0: f = p.F[names == i]; out.append(M.reduce_index(p, f, int(len(f) * .72), err=.03, wu=.8, wn=.2, lock_border=False)); continue
+                if q.name.startswith('hair') and b < 2500 and not q.name.startswith(('hair_pony', 'hair_braid', 'hair_long', 'hair_bob', 'hair_rehman')): continue
                 if b < 4000 and (q.name.startswith(('eyelashes', 'mouth', 'teeth', 'under', 'band', 'mknot', 'knot')) ): continue
                 if b < 9000 and q.name.startswith(('teeth', 'knot', 'mouth')): continue
                 f = p.F[names == i]; n = int(size[i] * scale); lo = 40 if b < 4000 else 90; n = max(n, min(lo, len(f)))
                 out.append(f if len(f) <= n * 1.1 else M.reduce_index(p, f, n, err=.25 if b < 4000 else .08, wu=.35 if b < 4000 else .8, wn=.25 if b < 4000 else .45, lock_border=False if q.name.startswith(('hair', 'body', 'head')) is False else False))
             L.append(np.concatenate(out))
+        use = np.unique(np.concatenate([f.ravel() for f in L])); k = np.full(len(p.V), -1); k[use] = np.arange(len(use)); L = [k[f] for f in L]
+        for a in ('V', 'UV', 'W', 'N', 'layer', 'nl', 'slot', 'kind', 'ao', 'M', 'lock'):
+            x = getattr(p, a, None)
+            if x is not None: setattr(p, a, x[use])
         J, B = R.bind(self.rig, self.tail, self.band); return p, L, J, B

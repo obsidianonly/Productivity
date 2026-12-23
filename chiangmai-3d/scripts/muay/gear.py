@@ -122,3 +122,61 @@ def ball(c, r, W, layer, uvc, slot, kind, sq=(1, 1, 1), axes=None, nu=8, nv=6, n
     a = np.linspace(0, 2 * np.pi, nu + 1); b = np.linspace(0, np.pi, nv + 1); D = np.stack([np.outer(np.sin(b), np.cos(a)), np.outer(np.cos(b), np.ones(nu + 1)), np.outer(np.sin(b), np.sin(a))], -1) * np.asarray(sq); D = D if axes is None else D @ np.asarray(axes).T; V, F, _ = M.grid(c + D * r); UV = np.tile(uvc, (len(V), 1)); p = Part(V, F, UV, np.tile(W, (len(V), 1)), layer, slot=slot, kind=kind, name=name); p.N = weld_normals(p.V, p.F)
     if ((p.V - c) * p.N).sum() < 0: p.F = p.F[:, ::-1]; p.N = -p.N
     return p
+
+
+# ---------------------------------------------------------------- ของแต่งตัวคนเมือง
+def dome(sk, eye, puff=.016, lift=.030, tilt=6.):
+    """ทรงหัวสำหรับหมวก: จุดกลาง แกนเอียง รัศมีรอบหัวที่ขอบหมวก และความสูงกระหม่อม"""
+    c = np.array([0, eye[1] + lift, eye[2] - .078]); t = np.radians(tilt); z = np.array([0, -np.sin(t), np.cos(t)]); y = np.array([0, np.cos(t), np.sin(t)]); x = np.array([1., 0, 0]); a, r = around(sk, c, x, z, 49, 0, 2 * np.pi, .3); r = np.maximum(r, hull(np.r_[r[:-1], r[0]], a)) + puff; r = (r + r[::-1]) / 2; top = np.linalg.norm(sk.ray(c, y, .3)[0] - c) + puff; return c, x, y, z, a, r, top
+
+
+def rows(P, W, layer, uvc, slot, kind, name):
+    V, F, _ = M.grid(np.array(P)); p = Part(V, F, np.tile(uvc, (len(V), 1)), np.tile(W, (len(V), 1)), layer, slot=slot, kind=kind, name=name); p.N = weld_normals(p.V, p.F); c = p.V.mean(0)
+    if ((p.V - c) * p.N).sum() < 0: p.F = p.F[:, ::-1]; p.N = -p.N
+    return p
+
+
+def cap(sk, eye, layer, uvc, slot=6, kind=5, puff=.018, police=False, back=False):
+    """หมวกแก๊ป หรือหมวกตำรวจทรงหม้อตาล (ไม่มีตราจริง)"""
+    c, x, y, z, a, r, top = dome(sk, eye, puff); W = np.eye(R.NS)[S['head']]; d = np.sin(a)[:, None] * x + np.cos(a)[:, None] * z; P = []; out = []
+    if police:
+        P = [c + d * r[:, None] + y * h for h in (0., .012, .034)]; f = .5 + .5 * np.cos(a)
+        for k, e, h in ((1.06, .010, .046), (1.20, .030, .062), (1.24, .032, .070), (1.18, .026, .080), (.80, .0, .086), (.35, .0, .082), (.02, .0, .080)): P.append(c + d * (r * k + e * .2)[:, None] + y * (h + .016 * f * min(1, k))[:, None])
+        out.append(rows(P[2:], W, layer, uvc, slot, 1, 'cap')); out.append(rows([p * 1. for p in P[:3]], W, layer, uvc, 7, 5, 'capband'))
+    else:
+        for u in np.linspace(0, 1, 10): t = u * np.pi / 2; P.append(c + d * (r * np.cos(t) ** .72)[:, None] + y * (np.sin(t) ** .95 * top))
+        out.append(rows(P, W, layer, uvc, slot, 1, 'cap')); out.append(ball(c + y * (top + .001), .0065, W, layer, uvc, slot, 1, (1, .6, 1), name='capknob'))
+    s = -1 if back else 1; b = np.linspace(-1.12, 1.12, 17); i0 = np.interp(b % (2 * np.pi) if not back else b + np.pi, a, r); L = .052 if police else .070; Q = []
+    for u in np.linspace(0, 1, 5): e = np.sin(b)[:, None] * x * (1 if not back else 1) + np.cos(b)[:, None] * z * s; Q.append(c + e * (i0 - .002)[:, None] + z * s * (L * u * np.cos(b * 1.32) ** .8)[:, None] - y * (.004 + (.026 if police else .012) * u * np.cos(b) + .010 * u * np.sin(b) ** 2)[:, None])
+    top_ = rows(Q, W, layer, uvc, 7 if police else slot, 5 if police else 1, 'visor'); bot = rows([q - y * .0025 for q in Q], W, layer, uvc, 7 if police else slot, 5 if police else 1, 'visor'); bot.F = bot.F[:, ::-1]; bot.N = -bot.N
+    if (top_.N @ y).mean() < 0: top_.F = top_.F[:, ::-1]; top_.N = -top_.N; bot.F = bot.F[:, ::-1]; bot.N = -bot.N
+    return out + [top_, bot], (c, x, y, z, a, r, top)
+
+
+def mask(sk, eye, layer, box, slot=6):
+    """ผ้าปิดปากจมูก"""
+    P = sk.P; W = sk.W; hd = W[:, [S['head'], S['neck']]].sum(1) > .8; ear = eye[2] - .085; pick = hd & (P[:, 1] < eye[1] - .016 - np.clip(eye[2] + .012 - P[:, 2], 0, .1) * .25) & (P[:, 1] > eye[1] - .150) & (P[:, 2] > ear - .01); c = np.array([0, eye[1] - .08, eye[2] - .07]); off = np.full(len(P), .0045); return shell(sk, None, None, pick, off, layer, box, (c - [0, .08, 0], c + [0, .08, 0]), slot, 1, 'mask', seam=(0, 0, -1))
+
+
+def belt(sk, layer, uvc, slot=5, h=.020, off=.016):
+    """เข็มขัดหนังกับหัวเข็มขัด"""
+    J = sk.rig.J; y0 = J[I['spine1']][1] + .004; a = np.linspace(0, 2 * np.pi, 41); x, z = np.array([1., 0, 0]), np.array([0, 0, 1.]); c = np.array([0, y0, J[I['hips']][2] + .01]); r = np.array([np.linalg.norm(sk.ray(c, np.sin(t) * x + np.cos(t) * z, .3)[0] - c) for t in a]); r = np.maximum(r, hull(np.r_[r[:-1], r[0]], a)) + off; d = np.sin(a)[:, None] * x + np.cos(a)[:, None] * z; W = np.zeros(R.NS); W[S['hips']] = .45; W[S['spine1']] = .55
+    p = rows([c + d * (r - .004)[:, None] - [0, h, 0], c + d * r[:, None] - [0, h, 0], c + d * r[:, None] + [0, h, 0], c + d * (r - .004)[:, None] + [0, h, 0]], W, layer, uvc, slot, 5, 'belt'); return p, c + z * (r[0] + .003), W
+
+
+def chain(sk, layer, uvc, slot=255, r=.0042, drop=.085):
+    """สร้อยคอเส้นใหญ่"""
+    J = sk.rig.J; n = J[I['neck']]; c = n + np.array([0, .0, .0]); a = np.linspace(0, 2 * np.pi, 48, endpoint=False); P = []
+    for t in a:
+        f = .5 + .5 * np.cos(t); o = c + np.array([0, -.012 - drop * f ** 1.6, .03 * f]); q, m = sk.ray(o, np.array([np.sin(t), .0, np.cos(t)]), .3); P.append(q + m * .010)
+    V, F, UV = M.tube(np.array(P), r, 6, up=(0, 1, 0), closed=True, uv=(0, 0, 1, 1)); W = sk.weight(V, 6); p = Part(V, F, np.tile(uvc, (len(V), 1)), W, layer, slot=slot, kind=6, name='chain'); p.N = weld_normals(p.V, p.F); return p
+
+
+def scalp(sk, hair, eye):
+    """แผ่นผมทึบแนบหัว ใช้แทนเส้นผมเมื่ออยู่ไกล"""
+    t = BVHTree.FromPolygons([tuple(v) for v in hair.V], [tuple(map(int, f)) for f in hair.F]); N = M.normals(sk.P, M.tris(sk.F)); hd = np.nonzero((sk.W[:, S['head']] > .85) & (sk.P[:, 1] > eye[1] - .09))[0]; off = np.zeros(len(sk.P)); pick = np.zeros(len(sk.P), bool); face = (sk.P[:, 2] > eye[2] - .035) & (sk.P[:, 1] < eye[1] + .035)
+    for i in hd:
+        if face[i]: continue
+        h = t.ray_cast(Vector(sk.P[i] + N[i] * .05), Vector(-N[i]), .055)
+        if h[0] is not None: pick[i] = True; off[i] = np.clip(.05 - h[3], .003, .022)
+    return shell(sk, None, None, pick, off * .8 + .001, hair.layer if np.isscalar(hair.layer) else hair.layer[0], (0, 0, 1, 1), (np.zeros(3), np.array([0, 1., 0])), 4, 1, 'scalp')

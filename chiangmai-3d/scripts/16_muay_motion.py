@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 
 def key(a):
     import act
-    w = lambda x: {k: v for k, v in vars(x).items() if k not in ('a', 'st', 'st1')} | dict(st=repr({k: v for k, v in vars(x.st).items() if k != 'pose'}), st1=repr({k: v for k, v in vars(x.st1).items() if k != 'pose'}))
-    d = {k: v for k, v in vars(a).items() if k not in ('A', 'V', 'who', 'pos', 'aims', 'oris', 'res')}; return hashlib.sha1((repr(d) + ''.join(repr(sorted((k, repr(v)) for k, v in w(x).items())) for x in a.who) + repr([(x[0].b, *x[1:]) for x in a.pos + a.aims + a.oris]) + open(act.S.__file__).read() + open(act.__file__).read().split('def solve(')[0]).encode()).hexdigest()[:16]
+    src = ''.join(l for l in open(act.__file__) if not l.startswith('STANCE[')).split('# --- รายงาน')[0]; w = lambda x: {k: v for k, v in vars(x).items() if k not in ('a', 'st', 'st1', 'lift')} | dict(st=repr({k: v for k, v in vars(x.st).items() if k != 'pose'}), st1=repr({k: v for k, v in vars(x.st1).items() if k != 'pose'}))
+    d = {k: v for k, v in vars(a).items() if k not in ('A', 'V', 'who', 'pos', 'aims', 'oris', 'res')}; return hashlib.sha1((repr(d) + ''.join(repr(sorted((k, repr(v)) for k, v in w(x).items())) for x in a.who) + repr([(x[0].b, *x[1:]) for x in a.pos + a.aims + a.oris]) + open(act.S.__file__).read() + src).encode()).hexdigest()[:16]
 
 
 def one(name):

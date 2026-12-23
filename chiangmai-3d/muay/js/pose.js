@@ -69,7 +69,7 @@ export class Body {
     for (let s = 0; s < 2; s++) {
       const g = s ? -1 : 1, c = (6 + 4 * s) * 4, a = c + 4, f = c + 8, h = c + 12, t = (14 + 4 * s) * 4, n = t + 4, b = (HELP + 7 * s) * 4, cp = p => p;
       untwist(C, 0, q, a, 'arm', g, 0); mul(C, 4, w, c, C, 0); mix(w, b, w, c, C, 4, .5); untwist(C, 0, q, a, 'arm', g, .5); mul(w, b + 4, w, c, C, 0); mix(w, b + 8, w, a, w, f, .5);
-      const y = Math.atan2(q[h + 1], q[h + 3]); C[8] = 0; C[9] = Math.sin(y * .5); C[10] = 0; C[11] = Math.cos(y * .5); mul(w, b + 12, w, f, C, 8);
+      const y = q[h + 3] < 0 ? Math.atan2(-q[h + 1], -q[h + 3]) : Math.atan2(q[h + 1], q[h + 3]); C[8] = 0; C[9] = Math.sin(y * .5); C[10] = 0; C[11] = Math.cos(y * .5); mul(w, b + 12, w, f, C, 8);
       untwist(C, 0, q, t, 'thigh', g, 0); mul(C, 4, w, 0, C, 0); mix(w, b + 16, w, 0, C, 4, .5); untwist(C, 0, q, t, 'thigh', g, .5); mul(w, b + 20, w, 0, C, 0); mix(w, b + 24, w, t, w, n, .5);
       const at = (i, j) => { p[i * 3] = p[j * 3]; p[i * 3 + 1] = p[j * 3 + 1]; p[i * 3 + 2] = p[j * 3 + 2]; }, B0 = HELP + 7 * s, A = a / 4; at(B0, A); at(B0 + 1, A); at(B0 + 2, A + 1); at(B0 + 3, A + 1); at(B0 + 4, t / 4); at(B0 + 5, t / 4); at(B0 + 6, n / 4);
       // นิ้วมือ: 0 = แบผ่อนคลาย, 1 = กำหมัด, ลบ = เหยียดตรง

@@ -8,7 +8,7 @@ import numpy as np
 import solve as S, rig as R
 from solve import I, FPS
 
-BUCKET = [48, 72, 96, 128, 160, 200]
+BUCKET = [48, 72, 96, 128, 160, 200, 344]
 HOME = os.path.dirname(os.path.abspath(__file__))
 _man = _pri = None; _fn = {}
 
@@ -94,7 +94,7 @@ class Who:
     """คนหนึ่งคนในฉาก"""
     def __init__(s, act, b, stance, at=(0, 0, 0), end=None, st_end=None):
         s.a, s.b, s.st, s.at, s.R, s.st1 = act, b, STANCE[stance], np.array([at[0], 0, at[1]], float), rotY(at[2]), STANCE[st_end or stance]; s.yaw = at[2]; s.end = end or (0, 0, 0); s.k_pel = []; s.k_ch = []; s.k_look = []; s.feet = {'L': [], 'R': []}; s.hands = {'L': [], 'R': []}; s.free = {'L': [], 'R': []}
-        s.wp, s.wc, s.wpel = 1., 1., 1.; s.open = [True, True]; s.nophys = []; s.pal = {'L': None, 'R': None}; s.wguard = 1.; s.lookw = 1.; s.armdown = .035
+        s.wp, s.wc, s.wpel = 1., 1., 1.; s.open = [True, True]; s.nophys = []; s.pal = {'L': None, 'R': None}; s.wguard = 1.; s.lookw = 1.; s.armdown = .035; s.lift = None
     def W(s, v): return s.R @ np.asarray(v, float) + s.at
     # --- คำสั่งกำกับ
     def pel(s, *k): s.k_pel += k; return s
@@ -190,11 +190,11 @@ def build(a):
                 if r_ is None: x, z, y0 = k[2:5]; y1 = k[5] if len(k) > 5 and k[5] is not None else y0; h0 = k[6] if len(k) > 6 else 0.; h1 = k[7] if len(k) > 7 else h0; r_ = (x, z, y0, y1, h0, h1)
                 ks.append((k[0], k[1], *r_))
             BA, HE, WW, SW = np.zeros((T, 3)), np.zeros((T, 3)), np.zeros(T), np.zeros(T); con = np.zeros(T); hee = np.zeros(T)
-            def pose(k, u):
-                y = np.radians(k[4] + (k[5] - k[4]) * sm(u)); h = k[6] + (k[7] - k[6]) * sm(u); l = np.sqrt(max(flen ** 2 - h * h, 1e-6)); return np.array([k[2], .004, k[3]]), np.array([k[2] - np.sin(y) * l, .004 + h, k[3] - np.cos(y) * l]), h
+            def pose(k, u, i=None):
+                y = np.radians(k[4] + (k[5] - k[4]) * sm(u)); h = k[6] + (k[7] - k[6]) * sm(u) + (w.lift[q][i] if w.lift and i is not None else 0); l = np.sqrt(max(flen ** 2 - h * h, 1e-6)); return np.array([k[2], .004, k[3]]), np.array([k[2] - np.sin(y) * l, .004 + h, k[3] - np.cos(y) * l]), h
             for i, tt in enumerate(t):
                 for k in ks:
-                    if k[0] - 1e-6 <= tt <= k[1] + 1e-6: BA[i], HE[i], hee[i] = pose(k, np.clip((tt - k[0]) / max(k[1] - k[0], 1e-6), 0, 1)); WW[i] = 1; con[i] = 1; break
+                    if k[0] - 1e-6 <= tt <= k[1] + 1e-6: BA[i], HE[i], hee[i] = pose(k, np.clip((tt - k[0]) / max(k[1] - k[0], 1e-6), 0, 1), i); WW[i] = 1; con[i] = 1; break
                 else:
                     pr = [k for k in ks if k[1] < tt]; nx = [k for k in ks if k[0] > tt]
                     if pr and nx:
@@ -302,7 +302,31 @@ def seed(a, d, tg, T):
             q = R.log; import pack; x = pack.quat(L[b, :, i]); s = np.sign((x[1:] * x[:-1]).sum(-1)); s[s == 0] = 1; x[1:] *= np.cumprod(s)[:, None]; x = np.stack([np.convolve(np.pad(x[:, j], 2, 'edge'), k, 'valid') for j in range(4)], 1); L[b, :, i] = pack.matrix(x / np.linalg.norm(x, axis=1, keepdims=True))
 
 
+def lifts(a, r, d, n):
+    """ส้นเท้าที่กดลงไม่ได้ (ข้อเท้างอเกินหรือขาตึง) ต้องยกขึ้นกี่เมตรในแต่ละเฟรม"""
+    from scipy.ndimage import maximum_filter1d, gaussian_filter1d
+    m = man(); cw = np.asarray(d['cw']); T = len(cw); out = {}; mx = 0.; cn, cb, co = np.asarray(d['cn']), np.asarray(d['cb']), np.asarray(d['co'])
+    for w in a.who:
+        for q in 'LR':
+            b_, o_ = m.pt['heel' + q]; c = [c for c in range(S.NC) if cn[c] == b_ and cb[c] == w.b and np.allclose(co[c], o_)][0]; on = cw[:n, c] > 20; up = np.maximum(r['P'][:, c, 1] - r['tgt'][:, c, 1], 0) * 1.5
+            j = [i for i in range(len(S.LB)) if S.LB[i] == I['foot' + q] and S.LA[i] == 0]; ex = np.max([np.maximum(-r['lim'][w.b][:, i], 0) for i in j], 0) if j else np.zeros(n); h = np.where(on, np.maximum(up, .20 * np.sin(np.minimum(ex * 1.35, 1.))), 0); h[h < .006] = 0; mx = max(mx, h.max())
+            g = np.zeros(T); k = np.arange(n); fade = np.clip(k / 6, 0, 1) * (1 if w.st1.lie else np.clip((n - 1 - k) / 6, 0, 1)); g[:n] = np.where(on, np.minimum(gaussian_filter1d(maximum_filter1d(h, 7), 2.2), .15), 0) * fade; out[w.b, q] = g
+    return out, mx
+
+
 def solve(a, it=30, polish=30, log=True, start=None):
+    for k in range(3):
+        a = solve1(a, it if k == 0 else 10, polish, False, start); r = a.res
+        if k == 2 or a.name.startswith('stance.'): break
+        g, mx = lifts(a, r, r['d'], r['n'])
+        if mx < .012: break
+        for w in a.who: w.lift = {q: (w.lift[q] if w.lift else 0) + g[w.b, q] for q in 'LR'}
+        start = r['state']
+    if log: report(a); print(f"{a.name:14s} T{r['n']:3d} รอบส้น {k} ", ' '.join(f'{k}{v:.0f}' for k, v in r['E'].items() if v > .5))
+    return a
+
+
+def solve1(a, it=30, polish=30, log=True, start=None):
     """ก้าวใหญ่แบบคำนวณความโค้งใหม่ทุกครั้งจนใกล้คำตอบ แล้วเก็บละเอียดด้วยก้าวเล็กบนความโค้งเดิม"""
     d, n = build(a); vg, curve, full, cost, w2, w3, ex = fn(); T, B = d['root'].shape[:2]; t0 = time.time(); x0 = np.zeros((T, B, 69)); lam = 1e-2; nt = ne = small = 0
     if start is not None: d['root'], d['L'] = start
@@ -342,6 +366,7 @@ def solve(a, it=30, polish=30, log=True, start=None):
     return a
 
 
+# --- รายงาน
 def report(a):
     """ความคลาดเคลื่อน: จุดเป้าสำคัญ (ซม.) เท้าไถล (ซม.) ข้อต่อเกิน (องศา)"""
     r, d, n = a.res, a.res['d'], a.res['n']; m = man(); out = []; nm = {(b, tuple(np.round(o, 5))): k for k, (b, o) in m.pt.items()}; cw = np.asarray(d['cw'])[:n]; e = np.linalg.norm((r['P'] - r['tgt']) * np.asarray(d['cx']), axis=2) * 100

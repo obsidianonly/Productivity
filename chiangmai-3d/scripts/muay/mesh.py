@@ -75,13 +75,25 @@ class Part:
         return self.take(reduce_index(self, self.F, n, wn, wu, err, lock_border, focus))
 
 
-def reduce_index(p, F, n, wn=.6, wu=1.2, err=.05, lock_border=True, focus=None):
+def reduce_index(p, F, n, wn=.6, wu=1.2, err=.05, lock_border=True, focus=None, welded=False):
     import ctypes as c; from meshoptimizer._loader import lib
     f = lib.meshopt_simplifyWithAttributes; P = c.POINTER; f.restype = c.c_size_t; f.argtypes = [P(c.c_uint), P(c.c_uint), c.c_size_t, P(c.c_float), c.c_size_t, c.c_size_t, P(c.c_float), c.c_size_t, P(c.c_float), c.c_size_t, P(c.c_ubyte), c.c_size_t, c.c_float, c.c_uint, P(c.c_float)]
     A = np.concatenate([p.N, p.UV] + ([focus[:, None]] if focus is not None else []) + [p.W[:, :22] * .35], 1)[:, :28]; A = np.ascontiguousarray(A, np.float32); aw = np.ones(A.shape[1], np.float32); aw[:3] = wn; aw[3:5] = wu
     I = np.ascontiguousarray(F, np.uint32).ravel(); V = np.ascontiguousarray(p.V, np.float32); out = np.zeros_like(I); lock = np.ascontiguousarray(p.lock, np.uint8); g = lambda a, t: a.ctypes.data_as(P(t))
     k = f(g(out, c.c_uint), g(I, c.c_uint), len(I), g(V, c.c_float), len(V), 12, g(A, c.c_float), A.shape[1] * 4, g(aw, c.c_float), len(aw), g(lock, c.c_ubyte), int(n) * 3, float(err), 1 if lock_border else 0, None)
-    return out[:k].reshape(-1, 3).astype(np.int64)
+    G = out[:k].reshape(-1, 3).astype(np.int64)
+    if len(G) > n * 1.35 and not lock_border and not welded:                    # ผ้าที่ลายแยกเป็นชิ้นเล็ก: เชื่อมจุดที่ตำแหน่งเดียวกันก่อนแล้วลดใหม่
+        _, first, inv = np.unique(np.round(p.V / 2e-4).astype(np.int64), axis=0, return_index=True, return_inverse=True); H = first[inv.ravel()][F]; H = H[(H[:, 0] != H[:, 1]) & (H[:, 1] != H[:, 2]) & (H[:, 0] != H[:, 2])]
+        G2 = reduce_index(p, H, n, wn, wu * .1, err * 1.6, False, focus, True); G = G2 if len(G2) < len(G) else G
+        if len(G) > n * 1.6 and err > .2: G = sloppy(p, G, int(n * 1.25))
+    return G
+
+
+def sloppy(p, F, n):
+    """ลดแบบไม่สนรอยต่อ ใช้กับระดับไกลเท่านั้น"""
+    import ctypes as c; from meshoptimizer._loader import lib
+    f = lib.meshopt_simplifySloppy; P = c.POINTER; I = np.ascontiguousarray(F, np.uint32).ravel(); V = np.ascontiguousarray(p.V, np.float32); out = np.zeros_like(I); g = lambda a, t: a.ctypes.data_as(P(t)); e = c.c_float(0)
+    k = f(g(out, c.c_uint), g(I, c.c_uint), len(I), g(V, c.c_float), len(V), 12, int(n) * 3, c.c_float(.2), c.byref(e)); G = out[:k].reshape(-1, 3).astype(np.int64); return G if 0 < len(G) < len(F) else F
 
 
 def merge(parts):

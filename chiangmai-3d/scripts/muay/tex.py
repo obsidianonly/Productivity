@@ -8,12 +8,12 @@ N = 1024
 T = lambda n: H.ASSETS + 'textures/' + n
 # กรอบตัดของผิวตัวเอก: ลำตัวแผ่นหนึ่ง หัวอีกแผ่นหนึ่ง (x0, y0, x1, y1 นับจากมุมบนซ้ายของภาพ)
 BODY, HEAD = (0, 0, .757, 1), (.636, .145, 1, .862)
-NAMES = ['heroM', 'headM', 'heroF', 'headF', 'mid', 'old', 'oldF', 'shirt', 'long', 'tee', 'jacket', 'white', 'packA', 'packB', 'shoes', 'hairA', 'hairB', 'gear', 'misc']
+NAMES = ['heroM', 'headM', 'heroF', 'headF', 'mid', 'old', 'oldF', 'shirt', 'long', 'tee', 'jacket', 'white', 'packA', 'packB', 'shoes', 'hairA', 'hairB', 'gear', 'misc', 'packC', 'tattoo']
 LAYER = {n: i for i, n in enumerate(NAMES)}
 PACK = dict(outfit_male_casualsuit03=('packA', 0, 1), outfit_male_worksuit01=('packA', 1, 1), outfit_female_casualsuit01=('packA', 0, 0), outfit_female_casualsuit02=('packA', 1, 0), outfit_female_sportsuit01=('packB', 0, 1), outfit_female_elegantsuit01=('packB', 1, 1),
-            outfit_toigo_dress_with_tiered_skirt=('packB', 0, 0), outfit_toigo_halter_dress_midi=('packB', 1, 0))
+            outfit_toigo_dress_with_tiered_skirt=('packB', 0, 0), outfit_toigo_halter_dress_midi=('packB', 1, 0), **{'outfit_toigo_male_double-breasted_suit': ('packC', 0, 1)}, hat_fedora01=('packC', 1, 1))
 SINGLE = dict(outfit_male_casualsuit01='shirt', outfit_male_casualsuit02='long', outfit_male_casualsuit04='tee', outfit_male_casualsuit05='jacket', outfit_male_casualsuit06='white')
-HAIR = dict(hair_short01=('hairA', 0, 1), hair_short02=('hairA', 1, 1), hair_short03=('hairA', 0, 0), hair_short04=('hairA', 1, 0), hair_ponytail01=('hairB', 0, 1), hair_bob01=('hairB', 1, 1), hair_bob02=('hairB', 0, 0), hair_braid01=('hairB', 1, 0))
+HAIR = dict(hair_short01=('hairA', 0, 1), hair_short02=('hairA', 1, 1), hair_short03=('hairA', 0, 0), hair_short04=('hairA', 1, 0), hair_ponytail01=('hairB', 0, 1), hair_bob01=('hairB', 1, 1), hair_bob02=('hairB', 0, 0), hair_braid01=('hairB', 1, 0), hair_rehmanpolanski_hair_bun_brown=('packC', 0, 0), hair_long01=('packC', 1, 0))
 SHOES = dict(shoes_shoes01=(0, 2), shoes_shoes02=(1, 2), shoes_shoes03=(2, 2), shoes_shoes04=(0, 1), shoes_shoes05=(1, 1), shoes_shoes06=(2, 1))
 
 
@@ -54,6 +54,17 @@ def dye(name, size, heal=None, src=None, contrast=1.):
 
 def hair(name, size):
     im = Image.open(T(name + '_dye.png')).convert('RGBA').resize((size, size), Image.LANCZOS); a = np.asarray(im, np.float32); g = gray(a[..., :3]); m = a[..., 3] > 40; g = g / max(np.percentile(g[m], 92), 1) * 235; g = np.clip(g, 0, 255); q = np.repeat(g[..., None], 3, 2); q = Q.grow(q, a[..., 3] > 24, 40); return Q.layer(q, alpha=a[..., 3])
+
+
+def felt(size):
+    a = gray(Q.load(T('outfit_fedora01.jpg'), size)); a = np.clip(a / np.percentile(a, 90) * 225, 0, 255); return Q.layer(np.repeat(a[..., None], 3, 2), Q.bump(a, 1.2, 12, .5))
+
+
+def ink(im):
+    """รอยสักลายคลื่นและเปลวไฟบนแขน อก และหลัง (ลายประดิษฐ์ ไม่ใช่ยันต์)"""
+    P = H.body(sex=1, muscle=.84, weight=.4, height=.68); F, FU, UV = H.faces(); import mesh as M_; keep = (FU >= 0).all(1); x0, y0, x1, y1 = BODY; uv = np.stack([(UV[:, 0] - x0) / (x1 - x0), 1 - ((1 - UV[:, 1]) - y0) / (y1 - y0)], 1); at = np.zeros((len(UV), 3)); at[FU.ravel()] = P[F.ravel()]; pos, msk = Q.raster(uv, M_.tris(FU[keep]), at, N, N); pos = Q.grow(pos, msk, 8)
+    J = H.joints(P); X, Y, Z = pos[..., 0], pos[..., 1], pos[..., 2]; sh = J.get('upperarm01.L____head', np.array([.18, 1.45, 0])); d = np.abs(X); arm = np.clip((d - .145) / .02, 0, 1) * np.clip((Y - .78) / .04, 0, 1) * np.clip(((np.abs(X) - .145) * 1.0 + 0) / .01, 0, 1); ln = np.hypot(d - sh[0], Y - sh[1]); back = np.clip((-Z - .015) / .02, 0, 1) * np.clip((Y - 1.02) / .05, 0, 1) * np.clip((1.52 - Y) / .03, 0, 1) * np.clip((.165 - d) / .02, 0, 1)
+    ang = np.arctan2(Z, d - sh[0] - .02); w1 = np.sin(ln * 62 + 1.7 * np.sin(ang * 2 + ln * 14)); w2 = np.sin(ang * 3 + ln * 30); pa = np.clip((w1 + .55 * w2 - .15) * 3.5, 0, 1) * np.clip((.36 - ln) / .03, 0, 1) * arm; r = np.hypot(X, (Y - 1.30)); t = np.arctan2(X, Y - 1.30); pb = np.clip((np.sin(r * 70 - 2.2 * np.cos(t * 6)) * np.cos(t * 3 + r * 9) - .05) * 4., 0, 1) * np.clip((.20 - r) / .02, 0, 1) * back; k = nd.gaussian_filter(np.clip(pa + pb, 0, 1), .8)[..., None] * .80; o = im.astype(np.float32).copy(); o[..., :3] = o[..., :3] * (1 - k) + (o[..., :3] * np.array([.16, .22, .26]) + np.array([6, 12, 16])) * k; return np.clip(o, 0, 255).astype(np.uint8)
 
 
 def rope(w, h, strands, tilt=.0, twist=9, seed=0):
@@ -100,9 +111,9 @@ def build():
     L['heroM'], L['headM'] = B('skin_young_asian_male.jpg'); L['heroF'], L['headF'] = B('skin_young_asian_female.jpg')
     L['mid'], L['old'], L['oldF'] = skin('skin_middleage_asian_male.jpg'), skin('skin_old_asian_male.jpg'), skin('skin_old_asian_female.jpg')
     L['shirt'] = dye('outfit_male_casualsuit01', N); L['long'] = dye('outfit_male_casualsuit02', N, [(.555, .165, .062, .062)], [(-.38, .10)]); L['tee'] = dye('outfit_male_casualsuit04', N, [(.555, .165, .062, .062)], [(-.38, .10)]); L['jacket'] = dye('outfit_male_casualsuit05', N); L['white'] = dye('outfit_male_casualsuit06', N, [(.24, .135, .05, .03), (.555, .16, .10, .045)], [(0, .12), (0, .12)])
-    for l in ('packA', 'packB'): L[l] = np.zeros((N, N, 4), np.uint8); L[l][..., 3] = 128
+    for l in ('packA', 'packB', 'packC'): L[l] = np.zeros((N, N, 4), np.uint8); L[l][..., 3] = 128
     fix = dict(outfit_female_casualsuit01=([(.78, .23, .075, .09)], [(-.55, .0)]), outfit_female_casualsuit02=([(.78, .23, .075, .09)], [(-.55, .0)]))
-    for n, (l, x, y) in PACK.items(): h, s = fix.get(n, (None, None)); paste(L[l], dye(n, N // 2, h, s), x * N // 2, (1 - y) * N // 2)
+    for n, (l, x, y) in PACK.items(): h, s = fix.get(n, (None, None)); paste(L[l], dye(n, N // 2, h, s) if not n.startswith('hat') else felt(N // 2), x * N // 2, (1 - y) * N // 2)
     for l in ('hairA', 'hairB'): L[l] = np.zeros((N, N, 4), np.uint8)
     for n, (l, x, y) in HAIR.items(): paste(L[l], hair(n, N // 2), x * N // 2, (1 - y) * N // 2)
     s = N // 3; L['shoes'] = np.full((N, N, 4), 128, np.uint8)
@@ -114,7 +125,7 @@ def build():
     e = np.asarray(Image.open(T('eyes_darkbrown.png')).convert('RGB').resize((N // 4, N // 4), Image.LANCZOS), np.float32); paste(M, Q.layer(e * (1.0, .97, .94)), 0, N * 3 // 4)
     S = dict(mouth=(96, 24, 26), teeth=(226, 220, 206), black=(14, 14, 16), white=(236, 234, 228), gold=(214, 164, 60), steel=(168, 172, 178), brown=(84, 54, 34), red=(168, 28, 30), wood=(150, 104, 62), gum=(150, 60, 62), gray=(128, 128, 128), blue=(32, 56, 110))
     for i, (n, c) in enumerate(S.items()): x, y = N // 2 + (i % 8) * 64, N * 3 // 4 + (i // 8) * 64; M[y:y + 64, x:x + 64] = (*c, 128); SWATCH[n] = ((x + 32) / N, 1 - (y + 32) / N)
-    L['misc'] = M; return L
+    L['misc'] = M; L['tattoo'] = ink(L['heroM']); return L
 
 
 # ตำแหน่งสีล้วนใช้ได้แม้ยังไม่ได้วาดแผ่น
