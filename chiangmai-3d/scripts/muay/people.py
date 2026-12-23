@@ -27,12 +27,14 @@ class Person:
     def fit(self, p):
         V = p.fit(self.P); return V, np.stack([p.fit(q) - V for q in self.PM], 1)
 
-    def skin(self, body, head=None, mesh=None, under=True, hide=None, slot=0):
+    def skin(self, body, head=None, mesh=None, under=True, hide=None, slot=0, cloth=False):
         """ผิวร่าง; body/head = ชั้นลาย (head=None ใช้ภาพเดียวทั้งตัว)"""
         if mesh: p = H.Proxy(mesh); V, D = self.fit(p); W = p.skin(self.W); F, FU = p.polys(); UV = p.uv; g = np.array([int(r[np.argmax(w)]) in self.gone for r, w in zip(p.refs, p.w)])
         else: V = self.P[:13380]; D = np.stack([q[:13380] - V for q in self.PM], 1); W = self.W[:13380]; F, FU, UV = self.F, self.FU, self.UV; g = np.zeros(13380, bool); g[[v for v in self.gone if v < 13380]] = True
         keep = ~g[F].all(1)
         if hide is not None: keep &= ~hide(V[F], W[F])
+        if cloth:
+            c = self.covered(V, M.normals(V, M.tris(np.asarray(F)))) & (W[:, [S['head'], S['neck']]].sum(1) < .5); edge = np.zeros(len(V), bool); edge[F[~c[F].all(1)].ravel()] = True; keep &= ~(c[F].all(1) & ~edge[F].any(1))
         isl = islands(FU, len(UV)); nose = V[F].mean(1); hd = W[F][:, :, S['head']].mean(1) > .9; face = isl[FU[:, 0]]; front = np.argmax(np.where(hd, nose[:, 2], -9)); headisl = face[front]; bodyisl = np.bincount(face).argsort()[::-1]; u = UV[FU].mean(1)
         F, FU, face, u = F[keep], FU[keep], face[keep], u[keep]; T, TU = M.tris(F), M.tris(FU); k = len(F); fi = np.concatenate([np.arange(k)] * 2)[self._ok(F)]; ishead = face[fi] == headisl; inner = np.isin(face[fi], [f for f in np.unique(face) if f != headisl and u[face == f][:, 0].mean() > .7 and u[face == f][:, 1].mean() < .16]); out = []
         N = M.normals(V, M.tris(np.asarray(H.Proxy(mesh).polys()[0] if mesh else self.F)))
@@ -120,6 +122,13 @@ class Person:
 
     def ankled(self, V, W, s, m=0.):
         r = self.rig; K, A = r.J[I['shin' + s]], r.J[I['foot' + s]]; t = (V - A) @ unit(K - A); tz = (V - A) @ r.B[I['foot' + s]][:, 2]; low = W[..., [S[n + s] for n in ('shin', 'foot', 'toe')]].sum(-1) > .9; return low & (t < .085 - m) & (tz < .075 - m) & ~((tz < -.018) & (t < -.022))
+
+    def covered(self, V, N, far=.05):
+        """จุดผิวที่อยู่ใต้เสื้อผ้า (ยิงรังสีออกไปเจอผ้า หรือโผล่พ้นผ้าเล็กน้อย)"""
+        import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector
+        q = [p for p in self.parts if p.kind[0] in (Part.CLOTH, Part.HARD) and not p.name.startswith(('hair', 'eye'))]; m = M.merge(q); t = BVHTree.FromPolygons([tuple(v) for v in m.V], [tuple(map(int, f)) for f in m.F]); out = np.zeros(len(V), bool)
+        for i, (v, n) in enumerate(zip(V, N)): out[i] = t.ray_cast(Vector(v - n * .003), Vector(n), far)[0] is not None or t.ray_cast(Vector(v), Vector(-n), .012)[0] is not None
+        return out
 
     def under_gear(self, wraps=True, ankles=True, shorts=True):
         """ซ่อนผิวที่อยู่ใต้กางเกงมวย เชือก และแองเกิล กันผิวทะลุ"""

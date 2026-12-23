@@ -27,7 +27,7 @@ class Clip {
 
 export class Clips {
   constructor(h) {
-    this.size = h.size; this.leg = h.leg; this.stand = h.stand; const N = h.a.f.length;
+    this.size = h.size; this.leg = h.leg; this.stand = h.stand; this.sole = h.sole; this.ball = h.ball; this.pts = h.pts; const N = h.a.f.length;
     // ผลต่างอันดับสอง -> ค่าจริง
     const open = (z, w) => { const x = new Int16Array(z.length), y = new Int16Array(w); for (const m of Object.values(h.clips)) for (let b = 0; b < m.b; b++) { const s = (m.o + b * m.n) * w; for (let k = 0; k < w; k++) { x[s + k] = z[s + k]; y[k] = 0; } for (let t = 1; t < m.n; t++) for (let k = 0; k < w; k++) { const i = s + t * w + k; y[k] = t === 1 ? z[i] : y[k] + z[i]; x[i] = x[i - w] + y[k]; } } return x; };
     this.q = open(h.a.q, NQ); this.r = open(h.a.r, 3); this.a = open(h.a.a, 3); this.f = h.a.f; this.c = {}; for (const k in h.clips) this.c[k] = new Clip(this, k, h.clips[k]); this.frames = N;

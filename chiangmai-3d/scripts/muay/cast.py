@@ -23,7 +23,7 @@ def street(q, outfit, hair='hair_short01', skin=('heroM', 'headM'), shoes='shoes
     if hair: q.wear(hair, (4, 4), Part.HAIR)
     if outfit: q.wear(outfit, slots, drop=(lambda c, low, i: low and not bottom or (not low) and not top), hide=True if top else (lambda v: v[1] < q.rig.J[1][1] - .01))
     if shoes: q.wear(shoes, (5, 5), Part.HARD)
-    q.eyes(lashes, brow); q.teeth(); q.skin(skin[0], skin[1], mesh)
+    q.eyes(lashes, brow); q.teeth(); q.skin(skin[0], skin[1], mesh, cloth=bool(outfit))
     if cap: q.cap(**cap)
     if mask: q.mask()
     if belt: q.belt(belt, off=off)

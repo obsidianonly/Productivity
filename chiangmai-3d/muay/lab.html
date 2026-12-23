@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ห้องดูท่า</title><style>html,body{margin:0;height:100%;background:#8a97a5}canvas{display:block}</style></head><body><script type="module">
 // หน้าสำหรับตรวจตัวละครและท่าทาง (ใช้ตอนทำงานเท่านั้น ไม่รวมในเกม)
-import * as T from '../game/lib/three.min.js'; import { U } from '../game/js/light.js'; import { unpack } from './js/load.js'; import { Cast, skinArray } from './js/cast.js'; import { Body, B, exp } from './js/pose.js';
+import * as T from '../game/lib/three.min.js'; import { U } from '../game/js/light.js'; import { unpack } from './js/load.js'; import { Cast, skinArray } from './js/cast.js'; import { Body, B, exp } from './js/pose.js'; import { Clips } from './js/clips.js'; import { Actor } from './js/anim.js';
 const q = new URLSearchParams(location.search), R = new T.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.setPixelRatio(+(q.get('dpr') || 1)); R.setSize(innerWidth, innerHeight); R.autoClear = false; document.body.append(R.domElement);
 const names = (q.get('cast') || 'heroM,heroF').split(','), size = +(q.get('size') || 1024), n = 21, bm = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 const [ims, ds] = await Promise.all([Promise.all(Array.from({ length: n }, (_, i) => bm(`tex/cast-${String(i).padStart(2, '0')}.webp`))), Promise.all(names.map(async m => unpack(await (await fetch(`data/cast-${m}.bin`)).blob())))]);
@@ -10,15 +10,20 @@ const { material } = await import('../game/js/light.js'); ground.material = mate
 const S0 = new T.Scene(); S0.add(ground); const cam = new T.PerspectiveCamera(35, innerWidth / innerHeight, .05, 400);
 const hex = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; }, tint = a => Float32Array.from(a.flatMap(h => typeof h === 'string' ? hex(h) : h));
 const LOOK = { heroM: ['#e0b48f', '#b3121b', '#f0b429', '#e6d9bd', '#17120f', '#ffffff', '#c8102e', '#ffe08a', '#f4c542', '#101014', '#ffffff', '#ffffff'], heroF: ['#eec3a0', '#14326b', '#e9e4d8', '#e6d9bd', '#1b1310', '#ffffff', '#c8102e', '#ffe08a', '#f4c542', '#101014', '#ffffff', '#ffffff'] };
-let list = [];
-window.lab = { S0, cast, cam, R, B, T, U, exp, Body, list,
+let list = []; const clips = q.get('noclips') ? null : new Clips(await unpack(await (await fetch('data/clips.bin')).blob()));
+window.lab = { S0, clips, Actor,
+  /** นักแสดงที่เล่นท่าได้ */
+  man(name, o = {}) { const a = new Actor(clips, cast.models[name], { size: 1.72, tint: tint(o.look || LOOK[name] || LOOK.heroM), ...o }); a.sweat = .5; list.push(a); return a; },
+  step(dt) { for (const a of list) if (a.step) { const w = a.step(dt); if (w) a.put(w[0], w[1], w[2], w); } for (const a of list) if (a.pose) a.pose(dt); },
+  /** แผ่นภาพหลายช่วงเวลา: times = เวลาที่จะถ่าย (วินาที), on(t) = สั่งท่าระหว่างทาง */
+  film(times, on, { cols = 6, w = 300, h = 380, cam: K, dt = 1 / 60 } = {}) { const c = document.createElement('canvas'), rows = Math.ceil(times.length / cols); c.width = w * cols; c.height = h * rows; const g = c.getContext("2d"); R.setSize(w, h); this.asp = w / h; let t = 0, i = 0, n = 0; while (i < times.length && n++ < 4000) { on?.(t, dt); this.step(dt); t += dt; if (t >= times[i] - 1e-6) { K(this, t); this.draw(0, 2.4); g.drawImage(R.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h); g.fillStyle = '#fff'; g.font = '15px sans-serif'; g.fillText(t.toFixed(2), (i % cols) * w + 8, Math.floor(i / cols) * h + 20); i++; } } R.domElement.remove(); document.body.append(c); c.style.width = '100%'; return c; }, cast, cam, R, B, T, U, exp, Body, list,
   actor(name, look) { const m = cast.models[name], b = new Body(m.rig), a = { model: m, body: b, face: [0, 0, 0, 0], sweat: .55, hurt: 0, tint: tint(look || LOOK[name] || LOOK.heroM), floor: 0, shadow: 1 }; b.root = [0, m.rig.stand, 0]; list.push(a); return a; },
   clear() { list.length = 0; }, pose(a, rv) { a.body.q.fill(0); for (let i = 0; i < 22; i++) a.body.q[i * 4 + 3] = 1; for (const k in rv) { const [x, y, z] = rv[k].map(v => v * Math.PI / 180); exp(a.body.q, B[k] * 4, x, y, z); } a.body.fk(); },
   /** ท่าหลายจังหวะเรียงกัน: c = { r: [[x,y,z]], q: [[88 เลข]] }, at = ลำดับเฟรม; dx = ระยะห่าง, two = คู่ต่อสู้ */
   strip(c, at, { dx = 1.2, cols = 99, dz = 2.2, name = 'heroM', yaw = 0, k = c.k || 1, grip = [1, 1], hold = false, name2 = 'heroF' } = {}) {
     const one = (r, q, i, nm, g) => { const a = this.actor(nm), b = a.body, C = Math.cos(yaw), S = Math.sin(yaw), col = i % cols, row = Math.floor(i / cols); const p = [...r]; if (hold) { p[0] -= c.r[at[i]][0]; p[2] -= c.r[at[i]][2]; } b.root = [C * p[0] + S * p[2] + (col - (Math.min(cols, at.length) - 1) / 2) * dx, p[1], -S * p[0] + C * p[2] - row * dz]; for (let j = 0; j < 88; j++) b.q[j] = q[j]; const h = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], o = b.q.slice(0, 4); b.q[0] = h[3] * o[0] + h[1] * o[2]; b.q[1] = h[3] * o[1] + h[1] * o[3]; b.q[2] = h[3] * o[2] - h[1] * o[0]; b.q[3] = h[3] * o[3] - h[1] * o[1]; b.grip = g; b.fk(); return a; };
     at.forEach((f, i) => { one(c.r[f], c.q[f], i, name, c.g ? c.g[f] : grip); if (c.r2) one(c.r2[f], c.q2[f], i, name2, c.g2 ? c.g2[f] : grip); }); },
-  look(px, py, pz, tx, ty, tz, fov = 35) { cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); },
+  look(px, py, pz, tx, ty, tz, fov = 35) { cam.fov = fov; cam.aspect = lab.asp || innerWidth / innerHeight; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); },
   draw(lod = 0, r = 3) { cast.begin(); for (const a of list) cast.push(a, a.lod ?? lod); cast.end(); let x = 0, z = 0; for (const a of list) { x += a.body.p[0] / list.length; z += a.body.p[2] / list.length; } cast.cast(R, x, 1, z, r); R.setClearColor(0x9fb0c0); R.clear(); R.render(S0, cam); R.render(cast.floor, cam); R.render(cast.scene, cam); R.getContext().finish(); return R.info.render.triangles; } };
 window.ready = true;
 </script></body></html>
