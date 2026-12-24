@@ -14,6 +14,8 @@ export class Save {
   constructor(ids, zones, fits) { this.a = [ids, zones, fits]; this.s = clean(null, ...this.a); this.ok = true; }
   load() { try { const t = localStorage.getItem(KEY); if (t) this.s = clean(JSON.parse(t), ...this.a); } catch { this.ok = false; } return this.s; }
   put() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); this.ok = true; } catch { this.ok = false; } }
+  /** รับสถานะจากหน้าเดิมตอนหน้าอัปเดต */
+  take(o) { this.s = clean(o, ...this.a); }
   /** เริ่มใหม่ทั้งหมด (คงการตั้งค่า) */
   wipe() { const set = this.s.set; this.s = fresh(); this.s.set = set; this.put(); return this.s; }
 }

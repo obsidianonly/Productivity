@@ -14,7 +14,7 @@ export const EVENTS = {
 };
 const JEER = ['มองอะไร เดี๋ยวเจอดี', 'อย่ามายุ่ง', 'อยากเจ็บตัวหรือไง', 'พวกเรา จัดการมัน'], HURTB = ['โอ๊ย', 'ไปก่อนละ', 'พวกเรา ถอย', 'คนนี้ของจริง'];
 export class Story {
-  constructor({ S, nav, grow, save, police, say, ui, snd }) { Object.assign(this, { S, nav, grow, save, police, say, ui, snd }); this.F = S.F; this.ev = null; this.wait = 4; this.boss = null; this.gone = []; this.goal = null; this.t = 0; this.crowd = []; S.crowd = this.crowd; this.zone = null; this.stop = false; this.bossSoon = 0; }
+  constructor({ S, nav, grow, save, police, say, ui, snd }) { Object.assign(this, { S, nav, grow, save, police, say, ui, snd }); this.F = S.F; this.ev = null; this.wait = 4; this.boss = null; this.gone = []; this.goal = null; this.t = 0; this.crowd = []; S.crowd = this.crowd; this.zone = null; this.stop = false; this.bossSoon = 0; grow.extra = f => this.bonus(f); }
   st(id) { return this.save.s.zone[id] ||= { p: 100, done: false, met: false }; } get cleared() { return ZONES.filter(z => this.save.s.zone[z.id]?.done).length; } get open() { return this.cleared >= 8; }
   level(z) { const n = min(8, this.cleared), b = z?.last ? 26 : 1 + 3 * n; return min(32, max(b, this.save.s.lv - 5)); }
   next(x, y) { let b = null, d = 1e18; for (const z of ZONES) { if (this.st(z.id).done || z.last && !this.open) continue; const q = hypot(z.at[0] - x, z.at[1] - y); if (q < d) { d = q; b = z; } } return b; }
@@ -69,7 +69,8 @@ export class Story {
   }
   /** ของที่ระลึกจากหัวหน้าแก๊งที่ชนะแล้ว: เพิ่มความสามารถเล็กน้อยถาวร */
   items() { return ZONES.filter(z => this.save.s.zone[z.id]?.done).map(z => z.boss.item); }
-  apply() { const f = this.F.hero, g = this.grow; if (!f) return; g.apply(); const L = this.items(), sum = k => L.reduce((a, i) => a + (i[k] || 0), 0), m0 = f.mul, m1 = f.mulFor, B = { punch: 1 + sum('punch'), kick: 1 + sum('kick'), close: 1 + sum('close') }; f.mul = m => m0(m) * (B[m.s || 'punch'] || 1); f.mulFor = k => m1(k) * (B[g.type[k.id]] || 1); const r = f.hp / f.hpMax; f.hpMax += sum('hp'); f.hp = r * f.hpMax; f.staMax += sum('sta'); f.crit += sum('crit'); f.wgain *= 1 + sum('wgain'); f.wit += sum('wit') * .0045; }
+  apply() { this.grow.apply(); }
+  bonus(f) { const g = this.grow, L = this.items(), sum = k => L.reduce((a, i) => a + (i[k] || 0), 0), m0 = f.mul, m1 = f.mulFor, B = { punch: 1 + sum('punch'), kick: 1 + sum('kick'), close: 1 + sum('close') }; f.mul = m => m0(m) * (B[m.s || 'punch'] || 1); f.mulFor = k => m1(k) * (B[g.type[k.id]] || 1); const r = f.hp / f.hpMax; f.hpMax += sum('hp'); f.hp = r * f.hpMax; f.staMax += sum('sta'); f.crit += sum('crit'); f.wgain *= 1 + sum('wgain'); f.wit += sum('wit') * .0045; }
   // ---------------------------------------------------------------- ทุกเฟรม
   update(dt, rdt) {
     const F = this.F, h = F.hero, S = this.S, s = this.save.s; this.t += dt; const z = zoneAt(h.x, -h.z); if (z !== this.zone) { const old = this.zone; this.zone = z; if (old) this.ui.zone(z, this.st(z.id), z.last && !this.open); if (!this.ev && !this.boss) this.wait = max(this.wait, 2.5); }

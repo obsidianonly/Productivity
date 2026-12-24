@@ -29,6 +29,6 @@ export class Grow {
   /** ใส่ค่าทั้งหมดลงนักสู้ */
   apply(f = this.f, H = this.H) {
     if (!f) return; this.f = f; if (H) this.H = H; const v = k => this.val(k), r = f.hpMax ? f.hp / f.hpMax : 1, hard = this.s.set.hard; f.hpMax = round(100 + 6 * v('body') + 2 * (this.s.lv - 1)); f.hp = max(1, r * f.hpMax); f.brkMax = 46 + 1.6 * v('body'); f.brk = min(f.brkMax, max(f.brk, 1)); f.staMax = 100 + 4 * v('breath'); f.regen = 1 + .035 * v('breath'); f.sta = min(f.staMax, f.sta); f.wit = .22 + .0045 * v('wit') + (hard === 'easy' ? .08 : hard === 'hard' ? -.04 : 0); f.wide = .02 * v('wit') + (hard === 'easy' ? .35 : hard === 'hard' ? -.15 : 0); f.crit = .03 + .008 * v('wit'); f.wgain = 1 + .05 * v('will'); f.tough = (hard === 'easy' ? .62 : hard === 'hard' ? 1.25 : 1) / (1 + .012 * v('body')); f.pow = 1;
-    f.mul = m => 1 + .04 * v(m.s || 'punch'); f.mulFor = s => 1 + .04 * v(this.type[s.id] || 'close'); f.skill = 1; f.bpow = 1 + .012 * v('close'); if (this.H) this.H.speed = 1 + .003 * (v('punch') + v('kick')) / 2;
+    f.mul = m => 1 + .04 * v(m.s || 'punch'); f.mulFor = s => 1 + .04 * v(this.type[s.id] || 'close'); f.skill = 1; f.bpow = 1 + .012 * v('close'); if (this.H) this.H.speed = 1 + .003 * (v('punch') + v('kick')) / 2; this.extra?.(f);
   }
 }

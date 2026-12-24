@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>มวยเวียงเชียงใหม่</title>
+<meta name="claude:search" content="เกมต่อสู้มวยไทยสามมิติในเมืองเก่าเชียงใหม่ตามแผนที่จริง เลือกนักมวยชายหรือหญิง เดินช่วยชาวบ้าน สู้อันธพาลและโจร ปราบแก๊งทีละย่านจนได้ชกหัวหน้าแก๊ง เก็บเลเวล อัปค่าพลัง ฝึกที่ค่ายมวย ปลดแม่ไม้ ลูกไม้ และท่าเสริม 43 ท่าด้วยการกดปุ่มตามลำดับ เล่นได้ทั้งคอมและมือถือ หน้าตาแบบใบปิดมวย แดง ขาว น้ำเงิน เป็นเกมแอ็กชันแนวเดินสำรวจเมืองและเก็บเลเวล">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&amp;family=Kanit:ital,wght@0,600;0,800;1,800;1,900&amp;display=swap">
+<link rel="stylesheet" href="muay/css/muay.css">
+</head>
+<body class="at-title">
+<div id="stage"><canvas id="view" aria-label="ฉากเมืองเชียงใหม่สามมิติ"></canvas></div>
+<div id="cine" aria-hidden="true"></div>
+<div id="hurt" aria-hidden="true"></div>
+<div id="float" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="vital">
+    <button id="meBtn" aria-label="เปิดหน้าตัวละคร"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle id="xpRing" cx="32" cy="32" r="28" pathLength="100"/></svg><b id="lv">1</b><span>เลเวล</span></button>
+    <div id="bars">
+      <div class="bar hp" role="img" aria-label="พลังชีวิต"><em id="hpGhost"></em><i id="hpBar"></i><span id="hpText"></span></div>
+      <div class="bar sta" role="img" aria-label="ลมหายใจ"><i id="staBar"></i></div>
+      <div class="bar will" role="img" aria-label="ใจสู้"><i id="willBar"></i></div>
+      <p id="purse"><span id="money"></span><button id="points" hidden></button></p>
+    </div>
+  </div>
+  <div id="lead">
+    <div id="goal"><i id="needle"></i><p><b id="goalName"></b><span id="goalSub"></span></p></div>
+    <button id="auto" class="pill"></button>
+  </div>
+  <div id="mapBox"><button id="mini" aria-label="เปิดแผนที่ใหญ่"><canvas id="miniMap"></canvas></button><p id="where"></p><button id="menuBtn" class="round" aria-label="เปิดเมนู"></button></div>
+  <div id="stars" role="status" hidden><span></span><b></b></div>
+  <div id="boss" hidden><p><b id="bossName"></b><span id="bossSub"></span></p><div class="bar"><em id="bossGhost"></em><i id="bossBar"></i></div></div>
+  <p id="note" role="status"></p>
+  <div id="pay" role="status"></div>
+  <div id="big" aria-hidden="true"></div>
+  <div id="call" aria-hidden="true"></div>
+  <div id="combo" aria-hidden="true"><b></b><span>ครั้งติด</span></div>
+  <div id="hints" aria-hidden="true"></div>
+  <div id="drill" hidden></div>
+  <div id="tutor" hidden></div>
+  <button id="use" hidden></button>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="pad"></div>
+  <p id="keys"></p>
+  <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</div>
+
+<div id="plate" aria-live="polite" hidden></div>
+<section id="talk" role="dialog" aria-label="คุยกับครู" hidden></section>
+<section id="done" role="dialog" aria-modal="true" aria-label="ผลการชก" hidden></section>
+
+<section id="title" aria-labelledby="name">
+  <h1 id="name"><span>มวยเวียง</span><span>เชียงใหม่</span></h1>
+  <div id="card">
+    <p id="intro">เดินในคูเมืองเชียงใหม่ตามแผนที่จริง ช่วยชาวบ้าน ปราบแก๊งทีละย่าน ฝึกแม่ไม้มวยไทยให้ครบ 43 ท่า</p>
+    <div class="line"><b>นักมวย</b><div id="who" class="seg" role="group" aria-label="เลือกนักมวย"></div></div>
+    <div class="line"><b>ชุด</b><div id="fits" class="fits" role="group" aria-label="เลือกชุด"></div></div>
+    <div class="line"><b>ความยาก</b><div id="hard" class="seg" role="group" aria-label="เลือกความยาก"></div></div>
+    <button id="start" class="go" disabled><i></i><span id="load">กำลังเตรียมเมือง</span></button>
+    <p id="fresh" hidden></p>
+    <p id="fine">แผนที่ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> ตัวละคร แก๊ง และเหตุการณ์เป็นเรื่องแต่ง</p>
+  </div>
+</section>
+
+<section id="panel" role="dialog" aria-modal="true" aria-label="เมนูเกม" hidden>
+  <header><div id="tabs" role="tablist"></div><button id="close" class="round" aria-label="ปิดเมนู กลับไปเล่น"></button></header>
+  <div id="pMe" class="page two" role="tabpanel" hidden>
+    <div class="win"><div id="who2" class="seg" role="group" aria-label="เลือกนักมวย"></div><div id="fits2" class="fits" role="group" aria-label="เลือกชุด"></div></div>
+    <div id="sheet" class="side"></div>
+  </div>
+  <div id="pBook" class="page two" role="tabpanel" hidden>
+    <div class="col"><div class="win"><div id="speed" class="seg" role="group" aria-label="ความเร็วภาพ"></div></div><article id="move" aria-live="polite"></article></div>
+    <div class="side"><div id="chips" class="chips"></div><div id="moves"></div></div>
+  </div>
+  <div id="pMap" class="page" role="tabpanel" hidden>
+    <div id="mapPane"><canvas id="bigMap" aria-label="แผนที่ในคูเมือง ลากเพื่อเลื่อน แตะหมุดเพื่อเลือก"></canvas><div id="zoom"><button id="zoomIn" class="round" aria-label="ขยายแผนที่">+</button><button id="zoomOut" class="round" aria-label="ย่อแผนที่">−</button><button id="toMe" class="round" aria-label="กลับมาตรงที่ยืนอยู่"></button></div><a class="mapcredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    <aside><article id="spot" aria-live="polite"></article><ul id="zones"></ul></aside>
+  </div>
+  <div id="pSet" class="page text" role="tabpanel" hidden></div>
+  <div id="pHelp" class="page text" role="tabpanel" hidden></div>
+  <div id="pData" class="page text" role="tabpanel" hidden></div>
+</section>
+<div id="veil"></div>
+<script type="module" src="muay/js/boot.js"></script>
+</body>
+</html>
