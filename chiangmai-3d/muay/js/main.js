@@ -111,7 +111,7 @@ export class Play {
   // ---------------------------------------------------------------- หนึ่งก้าว
   steer(dt) {
     const { S, input, ui } = this, H = S.H, h = S.F.hero, a = input.axis(), D = H.dir, y = S.cam.dir ?? S.cam.yaw; if (a.m > .3 && S.guide) S.guide = null; if (S.guide && (S.H.near < 7 || this.camp.run || h.s === 'down')) { S.guide = null; if (S.H.near < 7) ui.note('เจอศัตรู หยุดเดินเอง', 2); }
-    if (S.guide && this.goTo && ui.goal?.x !== undefined && ui.goal.kind === 'event' && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > 14 && this.follow) this.walk(ui.goal.x, ui.goal.y, true);
+    if (S.guide && this.goTo && ui.goal?.x !== undefined && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > 14 && this.follow) this.walk(ui.goal.x, ui.goal.y, true);
     if (S.guide && this.goTo && hypot(this.goTo[0] - S.P.x, this.goTo[1] - S.P.y) < 2.3) { S.guide = null; } if (S.guide) { const P = S.P, d = S.guide.step(P.x, P.y, dt, max(1.2, hypot(h.vx, h.vz))); if (!d) { if (S.guide.fail) ui.note('ไปต่อเองไม่ได้ เดินต่อด้วยตัวเองนะ', 3); S.guide = null; D.m = 0; H.run = false; } else { D.x = d[0]; D.z = -d[1]; D.m = 1; const far = hypot(this.goTo[0] - P.x, this.goTo[1] - P.y) > 24; this.dash = far && (this.dash ? h.sta > 12 : h.sta > h.staMax * .7); H.run = this.dash; } return; }
     D.x = sin(y) * a.y - cos(y) * a.x; D.z = cos(y) * a.y + sin(y) * a.x; D.m = a.m; H.run = a.run && a.m > .3;
   }

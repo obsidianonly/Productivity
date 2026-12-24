@@ -10,8 +10,8 @@ export function feel(S, snd) {
       case 'window': snd.focus(a.fine); break;
       case 'swing': snd.whoosh({ p: .25, k: .75, n: .5, e: .4 }[c] || .4); if (random() < .4) snd.kiai(tone(a)); break;
       case 'tell': { const q = where(a); if (q[0] < 6) { fx.tell(a, b, d / a.a.rate); snd.tell(b); setTimeout(() => { if (a.s === 'atk') snd.whoosh(.55, q[0], q[1]); }, max(0, d - .12) * 1000 / max(.2, F.scale)); } break; }
-      case 'skill': snd.skill(); snd.kiai(tone(H), true); cam.skill(c || { A: H, V: null }, S.F.list); break;
-      case 'skillhit': if (d) { cam.shake(.055); fx.dust(c[0], c[1], c[2], 4, 1.4, .12); snd.crowd(S.watchers || 0); } break;
+      case 'skill': snd.skill(); snd.kiai(tone(H), true); cam.skill(c || { A: H, V: null }, S.crowd?.length ? S.F.list.concat(S.crowd) : S.F.list); break;
+      case 'skillhit': if (d) { cam.shake(.055); fx.dust(c[0], c[1], c[2], 4, 1.4, .12); snd.crowd(S.crowd?.length || S.watchers || 0); for (const q of S.crowd || []) if (!q.back && random() < .55) { S.folk.feel(q, random() < .5 ? 'cheer' : 'clap', 1.6 + random()); q.mood.see = H; } } break;
       case 'guardbreak': { const q = where(a); snd.hit(.8, 'stick', ...q); fx.hit(c, 0, 0, .9, 'parry'); break; }
       case 'dodge': snd.scuff(); snd.whoosh(.15); fx.dust(a.x, a.a.g, a.z, 3, .7, .09); break;
       case 'slap': snd.hit(.18, 'punch'); break; case 'clinch': snd.block(0, 0); break; case 'tired': snd.bad(); break;

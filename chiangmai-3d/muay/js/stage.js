@@ -82,7 +82,7 @@ export class Stage {
   /** เดินมาถึงจุดนี้ได้จริงไหม (ไม่ใช่ลานที่มีรั้วล้อม) */
   reach(x, z) { const { n, a: { bits } } = this.D['muay/data/reach.bin'], i = floor(x + 900), j = floor(900 - z); if (i < 0 || j < 0 || i >= n || j >= n) return false; const k = j * n + i; return !!(bits[k >> 3] >> (k & 7) & 1); }
   free(x, z, r = .4, far = 14, road = true) { const W = this.world, ok = (a, b) => this.reach(a, b) && W.inPlay(a, -b) && !W.blocked(a, -b, r) && W.kind(a, -b) !== 4 && (road || W.kind(a, -b) !== 1); if (ok(x, z)) return [x, z]; for (let d = .6; d < far; d += .7) for (let k = 0, n = Math.ceil(d * 5); k < n; k++) { const t = k / n * 2 * PI + d, a = x + sin(t) * d, b = z + cos(t) * d; if (ok(a, b) && !W.crosses(a, -b, a + .01, -b)) return [a, b]; } return null; }
-  warp(x, z, yaw) { const h = this.F.hero, a = h.a; h.settle(0); h.vx = h.vz = 0; a.warpTo(x, z, yaw); a.g = a.floor = this.ground.height(x, z); this.cam.put(yaw); this.sync(); this.life.clear(); this.stream.update(x, -z, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; this.fx.clear(); this.eyes(0, true); }
+  warp(x, z, yaw) { const h = this.F.hero, a = h.a; this.guide = null; h.settle(0); h.vx = h.vz = 0; a.warpTo(x, z, yaw); a.g = a.floor = this.ground.height(x, z); this.cam.put(yaw); this.sync(); this.life.clear(); this.stream.update(x, -z, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; this.fx.clear(); this.eyes(0, true); }
   /** ทางเดินไปยังจุดหมาย */
   autoTo(x, y) { const a = [this.P.x, this.P.y], r = this.roads.route(a, [x, y]); this.guide = r ? new Guide(this.world, this.roads.walkway(r, a, [x, y])) : null; return !!this.guide; }
 

@@ -125,6 +125,7 @@ export class Fight {
     if (V.hp <= 0) { this.fell(V, A, e, pair); return; } if (pair) return;
     if (V.brk <= 0 && (e.heavy || e.push || e.up && big)) { this.knock(V, A, e); return; } if (V.brk <= 0) { this.stagger(V, A); return; }
     if (V.s === 'stag') return; if (V.giant && V.s === 'atk' && !big) return; if (V.s === 'clinch' || V.s === 'held') return;
+    if (V.boss) { V.fl = this.time - (V.flT ?? -9) < 1.2 ? (V.fl || 0) + 1 : 1; V.flT = this.time; if (!big && V.s === 'atk' && random() < .5) return; if (V.fl > (V.hp < V.hpMax * .4 ? 2 : 3)) { V.fl = 0; V.act(random() < .6 ? 'dodgeB' : random() < .5 ? 'dodgeL' : 'dodgeR', 'dodge', { blend: .08 }); V.dodging = true; V.onEnd = f => { f.dodging = false; f.settle(.15); if (f.ai) f.ai.eager = true; }; return; } }
     const c = e.push ? 'pushed' : e.h === 'body' ? 'hitBody' : e.h === 'leg' ? 'hitLeg' : e.up ? 'hitUp' : left ? 'hitL' : 'hitR'; V.act(V.giant && c === 'pushed' ? 'hitBody' : c, 'hurt', { blend: .06, rate: V.team === 'hero' ? 1.25 : 1 }); a.gripTo = 1; const yaw = atan2(-ux, -uz), d = wrap(yaw - a.yaw); if (abs(d) > .1) a.slide(0, 0, abs(d) > 2.2 ? d * .5 : d, .16); V.onEnd = f => { a.gripTo = f.mode === 'fight' ? 1 : .2; f.settle(.2); };
   }
   stagger(V, A) { V.act('stagger', 'stag', { blend: .08, rate: 1 }); V.brk = 0; V.dizzy = V.team === 'hero' ? 1.5 : (V.boss ? 3.1 : 3.4); const d = A ? wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw) : 0; if (abs(d) > .1) V.a.slide(0, 0, d, .2); this.emit('stagger', V, A); }

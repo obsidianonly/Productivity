@@ -17,6 +17,8 @@ export class Brain {
   weigh(f, d) { if (f.ai.sig && f.ai.last !== 'grab' && random() < (f.ai.rage || 0)) return 'grab'; const L = f.ai.kit.filter(q => q[0] !== f.ai.last || f.ai.kit.length < 3); let s = L.reduce((a, q) => a + q[1], 0) * random(); for (const q of L) if ((s -= q[1]) <= 0) return q[0]; return L[0][0]; }
   update(dt) {
     const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk') busy++; const down = !H.alive || F.peace || this.quiet;
+    // หัวหน้าแก๊งที่เพิ่งหลุดจากชุดหมัด สวนกลับทันที
+    const eg = gang.find(f => f.ai.eager && f.s === 'free'); if (eg && !busy && !down && !F.gap && !F.pairs.length) { eg.ai.eager = false; eg.ai.st = 'go'; eg.ai.t = 3; eg.ai.mv = this.weigh(eg); busy++; }
     // แจกตาเข้าตี
     if (this.cool <= 0 && busy < this.turns && !down && !F.gap && !F.pairs.length && H.s !== 'down' && H.s !== 'rise') { const L = gang.filter(f => f.ai.st === 'ring' && f.s === 'free' && f.ai.t <= 0 && f.dist(H) < 7 && !(f.ai.fear > 0)); if (L.length) { L.sort((a, b) => a.dist(H) + a.ai.wait0 * -.2 - b.dist(H) + b.ai.wait0 * .2); const f = L[0]; f.ai.st = 'go'; f.ai.t = 3; f.ai.mv = this.weigh(f); this.cool = rand(.55, 1.25) / this.hard / (gang.length > 3 ? 1.15 : 1); } }
     const p = F.pairs.find(p => !p.freed && (p.A === H || p.V === H)); for (const f of gang) if (p && f !== p.A && f !== p.V && f.s === 'free') this.clear(f, p, H, dt, gang); else this.think(f, H, dt, gang, down);
