@@ -3,7 +3,7 @@ import * as T from '../../game/lib/three.min.js';
 import { Life, face } from '../../game/js/life.js';
 import { Actor, wrap } from './anim.js';
 
-const { min, max, hypot, atan2, random, abs, floor } = Math, pick = a => a[floor(random() * a.length)], rand = (a, b) => a + random() * (b - a);
+const { sin, cos, min, max, hypot, atan2, random, abs, floor } = Math, pick = a => a[floor(random() * a.length)], rand = (a, b) => a + random() * (b - a);
 const C = new T.Color(), rgb = h => { C.set(h); return [C.r, C.g, C.b]; };
 /** สี 12 ช่อง: ผิว บน ล่าง พันมือ ผม รองเท้า หมวก ตรา ข้อเท้า กางเกงใน */
 export const tint = a => { const o = new Float32Array(36); for (let i = 0; i < 12; i++) o.set(rgb(a[i] ?? '#ffffff'), i * 3); return o; };
@@ -38,9 +38,43 @@ export class Folk {
 }
 
 /** ระบบเมืองเดิม + รถหยุดให้ทุกคนที่กำลังสู้กัน + คนมุงและคนหนี */
+const SIZE = { songthaew: [2.5, .92], sedan: [2.2, .86], pickup: [2.5, .90], bike: [1.0, .34], tuktuk: [1.45, .66] };       // ครึ่งความยาวและครึ่งความกว้างของรถ
 export class Town extends Life {
   constructor(o) { super(o); this.folk = o.people; this.men = () => []; }
-  drive(c, dt, P) { let best = P, bd = 1e9; const f = [Math.cos(c.th || 0), Math.sin(c.th || 0)]; for (const o of this.men()) { const dx = o.x - c.x, dy = -o.z - c.y, l = dx * f[0] + dy * f[1], s = abs(dx * f[1] - dy * f[0]); if (l > 0 && l < 22 && s < 2 && l < bd) { bd = l; best = { x: o.x, y: -o.z }; } } if (best === P) { const dx = P.x - c.x, dy = P.y - c.y; bd = dx * f[0] + dy * f[1]; } super.drive(c, dt, best); }
+  /** รถหนึ่งคัน: หยุดให้คน หยุดก่อนถึงวงสู้ ถอยออกถ้าวงสู้มาถึงตัว และไม่ไหลทับรถคันหน้า */
+  drive(c, dt, P) {
+    const f = [cos(c.th || 0), sin(c.th || 0)], [hl, hw] = SIZE[c.kind], Z = this.scene, men = this.men(); let best = P, bd = 1e9, room = 99, lead = null, gap = 99;
+    for (const o of men) { const dx = o.x - c.x, dy = -o.z - c.y, l = dx * f[0] + dy * f[1], s = abs(dx * f[1] - dy * f[0]); if (l > 0 && l < 22 && s < 2 && l < bd) { bd = l; best = { x: o.x, y: -o.z }; } }
+    if (Z) { const dx = Z.x - c.x, dy = Z.y - c.y, d = hypot(dx, dy); if (d < Z.r + hl) { if (dx * f[0] + dy * f[1] > -1) room = d - Z.r - hl; } else if (d < 44) for (let k = 0; k < 24; k += 1.5) { const q = c.path.at(c.s + hl + k); if (hypot(q[0] - Z.x, q[1] - Z.y) < Z.r) { room = k - .5; break; } } }
+    for (const o of this.cars) {
+      if (o === c || abs(o.x - c.x) > 15 || abs(o.y - c.y) > 15) continue; const dx = o.x - c.x, dy = o.y - c.y, l = dx * f[0] + dy * f[1], s = abs(dx * f[1] - dy * f[0]), [ol, ow] = SIZE[o.kind], same = cos((o.th || 0) - (c.th || 0));
+      if (same > .5 && l > 0 && s < hw + ow + .15 && l - hl - ol < gap) { gap = l - hl - ol; lead = o; }
+      else if (o.still > 1 && l > -1) for (let k = .4; k < 7; k += 1.1) { const q = c.path.at(c.s + hl + k); if (this.inside(o, q[0], q[1], hw + .15)) { room = min(room, k - 1); break; } }     // รถที่จอดติดอยู่บนทางที่เราจะเลี้ยวไป
+    }
+    if (lead && gap < 6) { c.go = 0; c.wait = min(c.wait, 3); }
+    c.still = abs(c.v) < .3 ? (c.still || 0) + dt : 0; if (c.still > 9 && !c.end) c.end = c.out = true; else if (c.out && c.v > 1) c.end = c.out = false;       // ติดนาน: หายไปเองเมื่อพ้นสายตา
+    if (Z && room < -.3 || lead && lead.v < -.2 && gap < 1.8) {
+      let free = c.s - (c.path.s[0] || 0) - hl - .3; for (const o of this.cars) { if (o === c) continue; const dx = o.x - c.x, dy = o.y - c.y, l = -(dx * f[0] + dy * f[1]), s = abs(dx * f[1] - dy * f[0]), [ol, ow] = SIZE[o.kind]; if (l > 0 && s < hw + ow && l < hl + ol + 5) free = min(free, l - hl - ol - .5); }
+      for (const o of men) { const dx = o.x - c.x, dy = -o.z - c.y, l = -(dx * f[0] + dy * f[1]), s = abs(dx * f[1] - dy * f[0]); if (l > 0 && s < hw + .5 && l < hl + 5) free = min(free, l - hl - .9); }
+      const v = free > .1 ? -min(3.2, free * 1.4) : 0; c.v += max(-5 * dt, min(6 * dt, v - c.v)); c.s += c.v * dt; c.wait = 0; this.pose(c); return;
+    }
+    if (room < 90) { const l = max(.1, room + hl + 1.4); if (l < bd) best = { x: c.x + f[0] * l, y: c.y + f[1] * l }; } super.drive(c, dt, best);
+  }
+  /** จุด (x,y) บนแผนที่อยู่ในตัวรถ c (เผื่อขอบ r) หรือไม่; hit = มีรถคันใดทับจุดนี้ */
+  inside(c, x, y, r) { const dx = x - c.x, dy = y - c.y, f = cos(c.th || 0), g = sin(c.th || 0), [hl, hw] = SIZE[c.kind]; return abs(dx * f + dy * g) < hl + r && abs(dy * f - dx * g) < hw + r; }
+  hit(x, y, r = .35) { for (const c of this.cars) if (abs(c.x - x) < 5 && abs(c.y - y) < 5 && this.inside(c, x, y, r)) return true; return false; }
+  /** เส้นทางเดินเองที่ลอดตัวรถ: เลื่อนจุดหมายถัดไปให้พ้นรถ */
+  ease(G, dt) { if (!G?.L || !this.cars.length) return; const q = G.L.at(G.i + 1); if (this.hit(q[0], q[1])) G.i = min(G.L.len, G.i + 3 * dt); }
+  /** เดินอ้อมรถ: คนอยู่ที่ (x,z) จะไปทิศ (dx,dz) อีก len เมตร คืนทิศใหม่ หรือ null ถ้าทางโล่ง; m จำฝั่งที่เลือกไว้ */
+  skirt(x, z, dx, dz, len, m, dt) {
+    const y = -z, ey = -dz, B = []; for (const c of this.cars) { const u = c.x - x, v = c.y - y; if (abs(u) > 8 || abs(v) > 8) continue; const [hl, hw] = SIZE[c.kind], f = cos(c.th || 0), g = sin(c.th || 0), e = max(abs(u * f + v * g) - hl, abs(v * f - u * g) - hw); if (e < 0) continue; const k = min(.42, max(0, e - .03)); B.push([c.x, c.y, f, g, hl + k, hw + k]); }
+    if (!B.length) { m.side = 0; return null; }
+    const ray = (px, py, ax, ay, far) => { let t = far; for (const [cx, cy, f, g, L, W] of B) { const u = px - cx, v = py - cy, l = u * f + v * g, s = v * f - u * g, al = ax * f + ay * g, as = ay * f - ax * g; let a = -1e9, b = 1e9; for (const [p, d, h] of [[l, al, L], [s, as, W]]) if (abs(d) < 1e-6) { if (abs(p) >= h) { a = 1e9; break; } } else { const q = (-h - p) / d, w = (h - p) / d; a = max(a, min(q, w)); b = min(b, max(q, w)); } if (a < b && b > 0) t = min(t, max(0, a)); } return t; };
+    const far = min(3.4, len); if (ray(x, y, dx, ey, far) > far - .02) { if (m.side && (m.t = (m.t || 0) + dt) > .3) m.side = 0; if (!m.side) return null; } else m.t = 0;
+    const turn = (s, a) => { const c = cos(a * s), n = sin(a * s); return [dx * c - ey * n, dx * n + ey * c]; }, find = s => { for (let a = .2; a < 2.9; a += .2) { const q = turn(s, a); if (ray(x, y, q[0], q[1], 1.7) > 1.6) return [a, q]; } return null; };
+    if (!m.side) { let bs = 1e9; const tx = x + dx * len, ty = y + ey * len; for (const s of [1, -1]) { const q = find(s); if (!q) continue; let k = .5; for (; k < 9; k += .5) { const px = x + q[1][0] * k, py = y + q[1][1] * k, u = tx - px, v = ty - py, d = hypot(u, v) || 1; if (ray(px, py, u / d, v / d, min(3.4, d)) > min(3.4, d) - .05) break; } const sc = k + q[0]; if (sc < bs) { bs = sc; m.side = s; } } if (!m.side) return null; }
+    const q = find(m.side) || find(-m.side); return q && [q[1][0], -q[1][1]];
+  }
   walk(w, dt, P) {
     const p = w.p, m = p.mood; if (w.flee > 0) { w.flee -= dt; const D = w.from, dx = w.x - D.x, dy = w.y - D.y, d = hypot(dx, dy) || 1, v = 3.1, [nx, ny] = this.world.move(w.x, w.y, (dx / d + (w.bx || 0)) * v * dt, (dy / d + (w.by || 0)) * v * dt, .2), mv = hypot(nx - w.x, ny - w.y); if (mv < v * dt * .4) { w.bx = rand(-1.4, 1.4); w.by = rand(-1.4, 1.4); } p.v += (mv / max(dt, .001) - p.v) * min(1, dt * 7); if (mv > .002) { const a = face(nx - w.x, ny - w.y); p.a += wrap(a - p.a) * min(1, dt * 7); } w.x = nx; w.y = ny; p.x = nx; p.z = -ny; const g = this.world.height(nx, ny); w.h += (g - w.h) * min(1, dt * 9); p.y = w.h; p.g = g; return; }
     if (m) { p.v += -p.v * min(1, dt * 8); const E = m.see; if (E && !m.go) p.a += wrap(atan2(E.x - p.x, E.z - p.z) - p.a) * min(1, dt * 5); return; } super.walk(w, dt, P);
