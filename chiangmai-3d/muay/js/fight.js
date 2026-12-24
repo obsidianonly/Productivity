@@ -11,6 +11,8 @@ const STEP = { F: [0, 1], B: [0, -1], L: [1, 0], R: [-1, 0] };
 const GAIT = [['stroll', .2, 1.02], ['walk', 1.02, 1.24], ['brisk', 1.24, 1.75], ['jog', 1.75, 2.9], ['run', 2.9, 9]];
 export const ARMED = { stickO: 1, stickS: 1, knifeT: 1, knifeS: 1 };
 let ID = 1;
+/** ตัวเอกยืนพักหลังสู้จบ: ใครเดินมาซ้อนต้องเป็นฝ่ายหลบ */
+const still = f => f.team === 'hero' && f.mode === 'calm' && f.s !== 'atk' && f.vx * f.vx + f.vz * f.vz < .1;
 
 /** สีหน้าตามสถานะและตามท่า [ร้องออกแรง, เจ็บ, หลับตา, ยิ้ม] */
 const MIEN = { atk: [.7, 0, 0, 0], pair: [.7, 0, 0, 0], clinch: [.55, 0, 0, 0], hurt: [0, .85, 0, 0], stag: [0, .6, 0, 0], held: [0, .7, 0, 0], down: [0, .8, 0, 0], rise: [0, .5, 0, 0], ko: [0, .5, 1, 0] };
@@ -35,15 +37,17 @@ export class Fighter {
   smile(t) { this.glad = t; if (this.s === 'free') this.a.feel(...GLAD); }
   /** เล่นท่าเดี่ยวแล้วค้างอยู่ในสถานะ s */
   act(clip, s, o = {}) { this.mv = null; this.fired = 0; this.set(s, clip); this.a.aim = null; this.a.twist = 0; this.gc = ''; this.a.play(clip, { blend: .16, rate: this.rate, ...o }); return this; }
-  /** กลับท่ายืน */
-  settle(blend = .22) { this.set('free'); this.mv = null; this.a.aim = null; this.gc = this.rest0(); this.gt = 9; this.a.play(this.gc, { blend }); this.a.rate = 1; }
+  /** กลับท่ายืน: ถ้าเลิกสู้แล้วแต่การ์ดยังยกอยู่ ค่อย ๆ ลดมือลง ไม่ให้แขนตกวูบ */
+  settle(blend = .22) { if (blend && this.guarding() && this.rest0() === 'st.stand' && hypot(this.vx, this.vz) < .3) { this.act('relax', 'shift', { blend: max(.2, blend) }); return; } this.set('free'); this.mv = null; this.a.aim = null; this.gc = this.rest0(); this.gt = 9; this.a.play(this.gc, { blend }); this.a.rate = 1; }
+  /** ท่าที่เล่นอยู่จบด้วยการ์ดยกไหม */
+  guarding() { const a = this.a; return a.clip?.st?.[a.b]?.[1] === 'guard'; }
   rest0() { return this.mode === 'fight' ? 'st.' + (this.stance === 'guard' ? 'guard' : 'brawl') : this.calm || 'st.stand'; }
   arm(on) { const m = on ? 'fight' : 'calm'; if (m === this.mode) return; this.mode = m; const a = this.a; a.gripTo = on ? 1 : .2; a.sway = on ? 1 : 0; if (this.s === 'free' && hypot(this.vx, this.vz) < .3) { if (this.stance === 'guard') { this.act(on ? 'ready' : 'relax', 'shift', { blend: .2 }); } else this.settle(.3); } }
 
   // ---------------------------------------------------------------- เดินเท้า
   gait(dt) {
     const a = this.a, v = hypot(this.vx, this.vz), fight = this.mode === 'fight'; this.gt += dt; let c, rate = 1, tw = 0;
-    if (v < .14) c = this.rest0();
+    if (v < .14) { c = this.rest0(); if (c === 'st.stand' && this.guarding()) { this.settle(.25); return; } }
     else if (fight && v < 2.7) {
       const f = sin(a.yaw) * this.vx + cos(a.yaw) * this.vz, l = cos(a.yaw) * this.vx - sin(a.yaw) * this.vz, th = atan2(l, f); let k = 'F', best = 9; for (const n in STEP) { const d = abs(wrap(th - atan2(STEP[n][0], STEP[n][1]))) - (this.gc.endsWith('step' + n) ? .25 : 0); if (d < best) { best = d; k = n; } }
       c = (this.stance === 'guard' ? 'step' : 'estep') + k; tw = clamp(wrap(th - atan2(STEP[k][0], STEP[k][1])), -.8, .8); const q = this.F.lib.get(c); rate = v / (hypot(q.end[0][0], q.end[0][1]) / q.T) / a.pace;
@@ -84,8 +88,8 @@ export class Fighter {
     else if (this.s === 'show' && a.clip.loop && this.onEnd && this.st > 3.4) { const f = this.onEnd; this.onEnd = null; f(this); }     // ท่าวน เช่น ยืนคุย: จบเองตามเวลา
     else if (a.done && this.s !== 'free' && this.s !== 'ko' && this.s !== 'clinch' && this.s !== 'held') { const f = this.onEnd; this.onEnd = null; if (f) f(this); else this.settle(.2); }
   }
-  /** ลุกจากพื้น */
-  rise() { const p = this.a.clip.st[this.a.b]?.[1] || 'supine', c = p === 'prone' || this.a.clip.name === 'st.prone' ? 'upFront' : 'upBack'; this.act(c, 'rise', { blend: .3, rate: this.team === 'hero' ? 1.35 : 1.1 }); this.safe = 1.0; this.onEnd = f => { f.brk = f.brkMax; if (f.onUp) f.onUp(f); else f.settle(.2); }; }
+  /** ลุกจากพื้น (ถอยออกจากตัวเอกถ้าล้มอยู่ชิดกัน) */
+  rise() { const p = this.a.clip.st[this.a.b]?.[1] || 'supine', c = p === 'prone' || this.a.clip.name === 'st.prone' ? 'upFront' : 'upBack'; this.act(c, 'rise', { blend: .3, rate: this.team === 'hero' ? 1.35 : 1.1 }); const h = this.F.hero; if (h && h !== this) { const [x, z] = this.a.spot(this.a.clip.T), dx = x - h.x, dz = z - h.z, d = hypot(dx, dz), far = .85 - d; if (far > 0) this.a.slide(d > .05 ? dx / d * far : sin(h.yaw) * far, d > .05 ? dz / d * far : cos(h.yaw) * far, 0, this.a.clip.T / this.a.rate * .8); } this.safe = 1.0; this.onEnd = f => { f.brk = f.brkMax; if (f.onUp) f.onUp(f); else f.settle(.2); }; }
 }
 
 /** สนามต่อสู้: ตัวละครทุกตัวที่ต่อยได้ เวลา และผลปะทะ */
@@ -193,7 +197,7 @@ export class Fight {
     if (this.gap) { this.gap.t -= rdt; if (this.gap.t <= 0 || !this.gap.V.alive) this.shut(false); }
     for (const f of [...this.list]) f.tick(dt); for (const p of this.pairs) { if (!p.freed && (p.A.s !== 'pair' || p.A.a.clip !== p.c)) p.freed = true; if (p.freed) this.landPair(p); else this.runPair(p, dt); } this.pairs = this.pairs.filter(p => !p.over);
     // ไม่ให้ยืนซ้อนกัน
-    const L = this.list; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], B = L[j]; if (A.s === 'pair' && B.s === 'pair' || A.s === 'ko' || B.s === 'ko' || A.s === 'down' || B.s === 'down' || A.s === 'clinch' && B.s === 'held' || B.s === 'clinch' && A.s === 'held') continue; const dx = B.x - A.x, dz = B.z - A.z, d = hypot(dx, dz), one = A.s === 'pair' || B.s === 'pair', r = (A.a.sc + B.a.sc) * .27 + (one ? .34 : (A.a.fit || B.a.fit) && !(A.s === 'atk' && !A.fired || B.s === 'atk' && !B.fired) ? .12 : 0); if (d > r || d < 1e-4) continue; const k = (r - d) * min(1, dt * 12) / d, wa = one ? (A.s === 'pair' ? 0 : 1) : A.s === 'atk' ? .15 : .5, wb = 1 - wa; for (const [f, s] of [[A, -wa], [B, wb]]) { const [x, z] = this.world.move(f.x, f.z, dx * k * s, dz * k * s, .2), ox = x - f.x, oz = z - f.z; f.a.base[0] += ox; f.a.base[1] += oz; f.a.x = x; f.a.z = z; } }
+    const L = this.list; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], B = L[j]; if (A.s === 'pair' && B.s === 'pair' || A.s === 'ko' || B.s === 'ko' || A.s === 'down' || B.s === 'down' || A.s === 'clinch' && B.s === 'held' || B.s === 'clinch' && A.s === 'held') continue; const dx = B.x - A.x, dz = B.z - A.z, d = hypot(dx, dz), one = A.s === 'pair' || B.s === 'pair', r = (A.a.sc + B.a.sc) * .27 + (one ? .34 : (A.a.fit || B.a.fit) && !(A.s === 'atk' && !A.fired || B.s === 'atk' && !B.fired) ? .12 : 0); if (d > r || d < 1e-4) continue; const calm = still(A) || still(B), k = min((r - d) * min(1, dt * 12), dt * (calm ? 1.1 : one || A.s === 'atk' || B.s === 'atk' ? 9 : 2.6)) / d, wa = one ? (A.s === 'pair' ? 0 : 1) : still(A) || B.s === 'rise' ? 0 : still(B) || A.s === 'rise' ? 1 : A.s === 'atk' ? .15 : .5, wb = 1 - wa; for (const [f, s] of [[A, -wa], [B, wb]]) { const [x, z] = this.world.move(f.x, f.z, dx * k * s, dz * k * s, .2), ox = x - f.x, oz = z - f.z; f.a.base[0] += ox; f.a.base[1] += oz; f.a.x = x; f.a.z = z; } }
     for (const f of L) { const g = this.world.height(f.x, f.z); f.a.g += (g - f.a.g) * min(1, dt * 11); f.a.floor = f.a.g; }
   }
   /** คำนวณท่าทุกตัวที่กล้องเห็น */

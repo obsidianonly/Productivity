@@ -14,7 +14,7 @@ export class Actor {
     this.x = x; this.z = z; this.yaw = yaw; this.g = 0; this.floor = 0; this.tint = tint; this.face = [0, 0, 0, 0]; this.faceTo = [0, 0, 0, 0]; this.sweat = .25; this.hurt = 0; this.flash = 0; this.alpha = 1; this.shadow = 1;
     this.off = new Float64Array(NB * 3); this.vel = new Float64Array(NB * 3); this.ro = [0, 0, 0]; this.rv = [0, 0, 0]; this.lam = 24; this.shown = new Float64Array(N); this.last = new Float64Array(N); this.rs = [0, 0, 0]; this.rl = [0, 0, 0]; this.fresh = 0;
     this.clip = null; this.t = 0; this.b = 0; this.rate = 1; this.base = [x, z, yaw]; this.idle = lib.get(stance); this.time = Math.random() * 9; this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0, px: x, pz: z, lift: 0, step: null })); this.foot = true;
-    this.look = null; this.lk = [0, 0]; this.aim = null; this.jolt = [0, 0, 0, 0, 0, 0]; this.jv = [0, 0, 0, 0, 0, 0]; this.gripTo = 1; this.breath = .5; this.lean = [0, 0]; this.twist = 0; this.tw = 0; this.dt = 1 / 60; this.lod = 0; this.speed = 0; this.hold = 0; this.warp = null; this.sx = x; this.sz = z;
+    this.look = null; this.lk = [0, 0]; this.aim = null; this.jolt = [0, 0, 0, 0, 0, 0]; this.jv = [0, 0, 0, 0, 0, 0]; this.gripTo = 1; this.breath = .5; this.air0 = Math.random() * 6; this.sw = 0; this.lean = [0, 0]; this.twist = 0; this.tw = 0; this.dt = 1 / 60; this.lod = 0; this.speed = 0; this.hold = 0; this.warp = null; this.sx = x; this.sz = z;
     this.spr = new Float64Array(33); this.sv = new Float64Array(33); this.wait = 0; this.seen = true; this.blink = 1 + Math.random() * 3; this.ends = null; this.aims = this.hop = null; this.air = 0; this.play(this.idle, { blend: 0 });
   }
   /** เริ่มท่าใหม่จากเวลา at; blend = เวลาผสม (วินาที), b = คนที่เท่าไรในท่าคู่, base = จุดอ้างอิงของท่าคู่ */
@@ -82,11 +82,11 @@ export class Actor {
   }
   /** กระโดดเสริมให้ถึงเป้า (ตัวการ์ตูน): ลอยตามแรงโน้มถ่วง สูงสุดตอนปะทะ ย่อเข่าสั้น ๆ ก่อนและหลัง */
   leap() { const { t, h } = this.hop, u = abs((this.t - t) / this.rate), y = h - 4.9 * u * u; if (y >= 0) return y; const v = (u - sqrt(h / 4.9)) / .13; return v < 1 ? -min(.055, h * .3) * sin(PI * v) : 0; }
-  /** ชั้นเสริม: หายใจ โยกตัว สะดุ้ง หันมอง เอียงตามแรงวิ่ง บิดลำตัว */
+  /** ชั้นเสริม: หายใจ (นับจังหวะสะสมทีละเฟรม: ลมหายใจเปลี่ยนเร็วช้าแล้วตัวไม่สั่น) โยกตัว สะดุ้ง หันมอง เอียงตามแรงวิ่ง บิดลำตัว */
   layers(dt) {
     const q = this.body.q, t = this.time, add = (i, x, y, z) => { exp(Q, 0, x, y, z); mul(Q, 4, q, i * 4, Q, 0); q[i * 4] = Q[4]; q[i * 4 + 1] = Q[5]; q[i * 4 + 2] = Q[6]; q[i * 4 + 3] = Q[7]; };
-    const br = this.breath, w = t * (1.7 + br * 3.2), s = sin(w) * (.010 + .022 * br), still = this.clip.loop && this.clip.n < 2 ? 1 : .35;
-    add(B.spine2, -s, 0, 0); add(B.chest, -s * .8, 0, 0); add(B.claL, 0, 0, s * 1.3); add(B.claR, 0, 0, -s * 1.3); add(B.head, s * 1.2, 0, 0); if (still === 1 && this.sway) { const k = this.sway; this.rs[1] -= (.5 - .5 * cos(t * 5.2)) * .012 * k; const c = sin(t * 2.6) * .010 * k, C = cos(this.yaw), S = sin(this.yaw); this.rs[0] += C * c; this.rs[2] -= S * c; add(B.spine1, .012 * k * sin(t * 5.2), .035 * k * sin(t * 2.6 + .5), 0); add(B.armL, .05 * k * sin(t * 5.2 + 1), 0, .025 * k * sin(t * 2.6)); add(B.armR, .05 * k * sin(t * 5.2 + 1.9), 0, .025 * k * sin(t * 2.6 + 1)); }
+    const br = this.breath, s = sin(this.air0 = (this.air0 + dt * (1.7 + br * 3.2)) % (2 * PI)) * (.010 + .022 * br), still = this.clip.loop && this.clip.n < 2 ? 1 : .35;
+    add(B.spine2, -s, 0, 0); add(B.chest, -s * .8, 0, 0); add(B.claL, 0, 0, s * 1.3); add(B.claR, 0, 0, -s * 1.3); add(B.head, s * 1.2, 0, 0); this.sw += ((still === 1 && this.sway || 0) - this.sw) * min(1, dt * 5); if (this.sw > .01) { const k = this.sw; this.rs[1] -= (.5 - .5 * cos(t * 5.2)) * .012 * k; const c = sin(t * 2.6) * .010 * k, C = cos(this.yaw), S = sin(this.yaw); this.rs[0] += C * c; this.rs[2] -= S * c; add(B.spine1, .012 * k * sin(t * 5.2), .035 * k * sin(t * 2.6 + .5), 0); add(B.armL, .05 * k * sin(t * 5.2 + 1), 0, .025 * k * sin(t * 2.6)); add(B.armR, .05 * k * sin(t * 5.2 + 1.9), 0, .025 * k * sin(t * 2.6 + 1)); }
     // แรงสะดุ้งแบบสปริง
     const j = this.jolt, v = this.jv; let live = 0; for (let a = 0; a < 6; a++) { const K = 260, D = 21; v[a] += (-K * j[a] - D * v[a]) * dt; j[a] = clamp(j[a] + v[a] * dt, -.75, .75); live += abs(j[a]); }
     if (live > .002) { add(B.spine1, j[0] * .35, j[1] * .3, j[2] * .35); add(B.chest, j[0] * .5, j[1] * .5, j[2] * .5); add(B.neck, j[3] * .4, j[4] * .4, j[5] * .4); add(B.head, j[3] * .5, j[4] * .6, j[5] * .5); }
@@ -113,7 +113,8 @@ export class Actor {
       else { f.on = 0; const k = Math.exp(-dt * 13); f.ox *= k; f.oz *= k; }
       const ay = b.p[LEGS[s][2] * 3 + 1] - this.g; f.lift = max(0, low - y, ay < drop * .92 ? drop * .92 - ay : 0) + up;
     }
-    for (let s = 0; s < 2; s++) { const f = this.feet[s], an = LEGS[s][2] * 3; if (abs(f.ox) + abs(f.oz) > .0015 || f.lift > .002) limb(b, LEGS[s][0], LEGS[s][1], LEGS[s][2], b.p[an] + f.ox, b.p[an + 1] + f.lift, b.p[an + 2] + f.oz, LEGS[s][3]); }
+    const e = this.lod ? 1 : .02;                                              // ตัวใกล้กล้องจัดเท้าทุกเฟรม ไม่ให้ปลายเท้าขยับเป็นจังหวะตามลมหายใจ
+    for (let s = 0; s < 2; s++) { const f = this.feet[s], an = LEGS[s][2] * 3; if (abs(f.ox) + abs(f.oz) > .0015 * e || f.lift > .002 * e) limb(b, LEGS[s][0], LEGS[s][1], LEGS[s][2], b.p[an] + f.ox, b.p[an + 1] + f.lift, b.p[an + 2] + f.oz, LEGS[s][3]); }
   }
 
   // ---------------------------------------------------------------- เล็งอาวุธ
