@@ -34,7 +34,7 @@ export class Demo {
   *rest(t) { while (t > 0) { t -= this.dt; yield; } }
   *real(t) { while (t > 0) { t -= this.rdt; yield; } }
   tap(b, hold) { this.H.press(b); if (!hold) this.H.release(b); this.keys.push(b); this.onKey(this.keys, 1); }
-  reset(gap) { const { F, A, V, H } = this; F.pairs = []; F.gap = null; F.slowT = 0; F.scale = 1; H.cl = H.soon = H.wait = H.buf = null; H.held.clear(); H.hist = []; H.raw = []; H.taps = []; H.run = false; H.dir.m = 0; for (const [f, z, y] of [[A, -gap / 2, 0], [V, gap / 2, PI]]) { f.hp = f.hpMax; f.brk = f.brkMax; f.sta = 100; f.will = f === A ? 100 : 0; f.safe = 0; f.buff = 0; f.mode = 'fight'; f.koLater = false; f.onUp = f.onEnd = null; f.vx = f.vz = 0; f.want.x = f.want.z = 0; f.settle(0); f.a.warpTo(0, z, y); f.a.gripTo = 1; f.a.sway = 1; } this.fx.clear(); this.fresh = 3; this.keys = []; this.onKey(this.keys, 0); this.done = 0; }
+  reset(gap) { const { F, A, V, H } = this; F.pairs = []; F.gap = null; F.slowT = 0; F.scale = 1; H.cl = H.soon = H.wait = null; H.q = []; H.held.clear(); H.hist = []; H.raw = []; H.taps = []; H.run = false; H.dir.m = 0; for (const [f, z, y] of [[A, -gap / 2, 0], [V, gap / 2, PI]]) { f.hp = f.hpMax; f.brk = f.brkMax; f.sta = 100; f.will = f === A ? 100 : 0; f.safe = 0; f.buff = 0; f.mode = 'fight'; f.koLater = false; f.onUp = f.onEnd = null; f.vx = f.vz = 0; f.want.x = f.want.z = 0; f.settle(0); f.a.warpTo(0, z, y); f.a.gripTo = 1; f.a.sway = 1; } this.fx.clear(); this.fresh = 3; this.keys = []; this.onKey(this.keys, 0); this.done = 0; }
   *skill(s) {
     for (;;) {
       const { F, A, V, H } = this, run = s.trig === 'run'; this.reset(run ? 6.6 : s.trig === 'combo' ? 1.45 : 1.75); V.brkMax = s.trig === 'stagger' ? 4 : 1e5; V.brk = V.brkMax; H.lock = V; yield* this.rest(.75);

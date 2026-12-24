@@ -3,30 +3,31 @@ import { wrap } from './anim.js';
 import { BASIC, CHAIN, AFTER, SKILLS, SKILL, HEAVY_NO } from './moves.js';
 
 const { sin, cos, min, max, hypot, atan2, abs } = Math;
-const HIT = new Set(['p', 'k', 'n', 'e']);
+const HIT = new Set(['p', 'k', 'n', 'e']), WAIT = .55;                        // ปุ่มที่กดไว้ก่อนรอได้นานเท่านี้ (วินาที)
 
 export class Hero {
   /** own(id) = ปลดล็อกแล้วไหม, rank(id) = ตัวคูณความชำนาญ */
   constructor(F, f, { own = () => true, rank = () => 1 } = {}) {
-    Object.assign(this, { F, f, own, rank }); this.held = new Set(); this.buf = null; this.hist = []; this.dir = { x: 0, z: 0, m: 0 }; this.run = false; this.lock = null; this.lockT = 0; this.calm = 0; this.wait = null; this.view = 0; this.cl = null; this.free = true; this.taps = []; this.raw = []; this.speed = 1; f.wit = .24; f.wgain = 1; f.stance = 'guard';
-    F.on((k, g, ok) => { if (k === 'shut' && !ok && g.keys.length && HIT.has(g.keys.at(-1)) && !this.quiet) this.buf = { b: g.keys.at(-1), t: .2 }; });
+    Object.assign(this, { F, f, own, rank }); this.held = new Set(); this.q = []; this.cur = null; this.hist = []; this.dir = { x: 0, z: 0, m: 0 }; this.run = false; this.lock = null; this.lockT = 0; this.calm = 0; this.wait = null; this.view = 0; this.cl = null; this.free = true; this.taps = []; this.raw = []; this.speed = 1; f.wit = .24; f.wgain = 1; f.stance = 'guard';
+    F.on((k, g, ok) => { if (k === 'shut' && !ok && g.keys.length && HIT.has(g.keys.at(-1)) && !this.quiet) this.q = [{ b: g.keys.at(-1), t: .2 }]; });
   }
   /** ท่าที่ปลดแล้วของจังหวะนี้ */
   list(trig) { return SKILLS.filter(s => s.trig === trig && this.own(s.id)); }
 
   // ---------------------------------------------------------------- ปุ่ม
   press(b) {
-    const F = this.F, f = this.f; if (!f.alive || this.tap?.(b) || !this.free) return; if (HIT.has(b) && this.ban?.(b)) return; this.held.add(b); if (F.gap) { this.key(b); return; } this.raw.push([b, F.time]); if (this.raw.length > 5) this.raw.shift(); if (this.wait && b === 'n') { const w = this.wait; this.wait = null; if (!this.leap(SKILL.hakdan, w.T, f.dist(w.T)) && !(this.own('khaoloi') && this.leap(SKILL.khaoloi, w.T, f.dist(w.T)))) this.fire('kneeR', w.T, 'n', 1.2); return; }
+    const F = this.F, f = this.f; if (!f.alive || this.tap?.(b) || !this.free) return; if (HIT.has(b) && this.ban?.(b)) return; this.held.add(b); if (F.gap) { this.key(b); return; } const r = [b, F.time]; this.raw.push(r); if (this.raw.length > 8) this.raw.shift(); if (this.wait && b === 'n') { const w = this.wait; this.wait = null; if (!this.leap(SKILL.hakdan, w.T, f.dist(w.T)) && !(this.own('khaoloi') && this.leap(SKILL.khaoloi, w.T, f.dist(w.T)))) this.fire('kneeR', w.T, 'n', 1.2); return; }
     if (b === 'b' || b === 'd') { const now = F.time; this.taps = this.taps.filter(q => now - q[1] < .9); this.taps.push([b, now]); if (this.taps.map(q => q[0]).join('').endsWith('bbd') && f.will >= 100 && this.own('tobmaphab') && !f.busy) { this.taps = []; this.cast(SKILL.tobmaphab, null); return; } }
-    this.buf = { b, t: .34 }; this.flush();
+    // กดล่วงหน้าได้สองปุ่ม ปุ่มป้องกันกับหลบแซงคิวเสมอ
+    if (b === 'b' || b === 'd') this.q = []; else if (this.q.length > 1) this.q.pop(); this.q.push({ b, t: WAIT, r }); this.flush();
   }
   release(b) { this.held.delete(b); if (b === 'b' && this.f.s === 'block' && !this.F.gap && this.f.st > .30) this.f.settle(.18); }
   /** ปุ่มระหว่างจังหวะเปิด */
   key(b) {
     const F = this.F, g = F.gap; g.keys.push(b); const L = this.list(g.kind).filter(s => s.seq.length >= g.keys.length && g.keys.every((k, i) => s.seq[i] === k)), full = L.find(s => s.seq.length === g.keys.length);
-    if (full) { this.quiet = true; F.shut(true); this.quiet = false; if (!this.cast(full, g.V)) { this.buf = { b, t: .3 }; this.flush(); } return; }
+    if (full) { this.quiet = true; F.shut(true); this.quiet = false; if (!this.cast(full, g.V)) { this.q = [{ b, t: .3 }]; this.flush(); } return; }
     F.emit('key', g, L.length > 0); if (L.length) { g.t = max(g.t, .55); return; }
-    this.quiet = true; F.shut(false); this.quiet = false; this.f.counter = max(this.f.counter || 0, 1); this.counterT = .9; this.buf = { b, t: .3 }; this.flush(true);
+    this.quiet = true; F.shut(false); this.quiet = false; this.f.counter = max(this.f.counter || 0, 1); this.counterT = .9; this.q = [{ b, t: .3 }]; this.flush(true);
   }
 
   // ---------------------------------------------------------------- ออกท่า
@@ -38,7 +39,7 @@ export class Hero {
     }
   }
   flush(force) {
-    const q = this.buf; if (!q) return; const f = this.f; if (f.s === 'clinch' || f.s === 'pair' && this.cl?.p) { this.buf = null; this.hug(q.b); return; } if (!force && !this.ready(q.b) || f.s === 'pair' || f.s === 'ko' || f.s === 'down' || f.s === 'rise') return; this.buf = null; this.go(q.b);
+    const q = this.q[0]; if (!q) return; const f = this.f; if (f.s === 'clinch' || f.s === 'pair' && this.cl?.p) { this.q.shift(); this.hug(q.b); return; } if (!force && !this.ready(q.b) || f.s === 'pair' || f.s === 'ko' || f.s === 'down' || f.s === 'rise') return; this.q.shift(); if (this.q[0]) this.q[0].t = WAIT; this.cur = q.r; this.go(q.b);
   }
   go(b) {
     const F = this.F, f = this.f, T = this.pick(b), d = T ? f.dist(T) : 99, v = hypot(f.vx, f.vz);
@@ -46,7 +47,7 @@ export class Hero {
     if (b === 'd') { this.note('d', null); this.dodge(T); return; }
     this.arm();
     // ท่าพิเศษแบบต่อคอมโบ และตอนคู่ต่อสู้เซ
-    if (T && d < 2.7 && T.open !== false) { for (const s of [...this.list('stagger'), ...this.list('combo')].sort((x, y) => y.seq.length - x.seq.length)) if (this.match(s, b, T)) { if (this.cast(s, T)) return; break; } }
+    if (T && d < 2.7 && T.open !== false) { for (const s of ['stagger', 'combo'].flatMap(k => this.list(k).sort((x, y) => y.seq.length - x.seq.length))) if (this.match(s, b, T)) { if (this.cast(s, T)) return; break; } }
     if (v > 3 && f.s === 'free' && T && d < 5.2) { if (this.dash(b, T, d)) return; }
     const block = this.held.has('b'), t = this.lungeFor(b, d); f.a.slack = .16;
     if (block && b === 'n' && T && d < 1.6 && !T.giant && T.open && T.s !== 'down') { this.grab(T); return; }
@@ -58,7 +59,7 @@ export class Hero {
   note(b, mv, c, T) { this.hist.push({ b, mv, c, T, t: this.F.time }); if (this.hist.length > 6) this.hist.shift(); }
   /** ลำดับปุ่มก่อนหน้า + ปุ่มนี้ ตรงกับท่าไหม */
   match(s, b, T) {
-    const q = s.seq, n = q.length, now = this.F.time; if (q[n - 1] !== b) return false; if (s.trig === 'stagger') { if (T.s !== 'stag') return false; const R = this.raw.slice(-n); return R.length === n && R.every((k, i) => k[0] === q[i] && now - k[1] < 1.6); } const H = this.hist.slice(-(n - 1)); if (H.length < n - 1) return false; let t = now;
+    const q = s.seq, n = q.length, now = this.F.time; if (q[n - 1] !== b) return false; if (s.trig === 'stagger') { if (T.s !== 'stag') return false; const e = this.cur ? this.raw.lastIndexOf(this.cur) + 1 : this.raw.length, R = this.raw.slice(max(0, e - n), e); return R.length === n && R.every((k, i) => k[0] === q[i] && now - k[1] < 1.6); } const H = this.hist.slice(-(n - 1)); if (H.length < n - 1) return false; let t = now;
     for (let i = n - 2; i >= 0; i--) { const h = H[i]; if (h.b !== q[i] || t - h.t > 1.25) return false; if (h.b !== 'd' && !(h.mv?.hits > 0 && h.T === T)) return false; t = h.t; } return true;
   }
   dash(b, T, d) {
@@ -72,7 +73,7 @@ export class Hero {
   can(s, V) { const f = this.f; if (f.will < s.will) return 'will'; if (V && V.giant && HEAVY_NO.has(s.id)) return 'heavy'; if (V && (!V.alive || ['down', 'rise', 'ko', 'pair'].includes(V.s))) return 'gone'; return true; }
   /** ออกท่าพิเศษ */
   cast(s, V) {
-    const F = this.F, f = this.f, why = this.can(s, V); if (why !== true) { F.emit('cant', s, why, V); return false; } f.will = max(0, f.will - s.will); f.rest = 0; f.sta = max(0, f.sta - 6); this.hist = []; this.buf = null; this.wait = this.soon = null; this.cl = null; f.arm(true); f.a.feel(.55, 0, 0, 0);
+    const F = this.F, f = this.f, why = this.can(s, V); if (why !== true) { F.emit('cant', s, why, V); return false; } f.will = max(0, f.will - s.will); f.rest = 0; f.sta = max(0, f.sta - 6); this.hist = []; this.q = []; this.wait = this.soon = null; this.cl = null; f.arm(true); f.a.feel(.55, 0, 0, 0);
     if (s.solo) { f.act(s.id, 'show', { blend: .2 }); f.safe = 3.2; f.onEnd = q => { q.buff = 14; q.settle(.3); F.emit('buff', q); }; F.emit('skill', s, null); return true; }
     const p = F.pair(s.id, f, V, { dmg: s.dmg * f.pow, mul: this.rank(s.id) * (f.skill || 1) * (f.buff > 0 ? 1.35 : 1) * (f.mulFor?.(s) || 1) }); p.skill = s; f.counter = 0; F.emit('skill', s, V, p); return true;
   }
@@ -119,11 +120,11 @@ export class Hero {
 
   // ---------------------------------------------------------------- ทุกเฟรม
   update(dt, rdt) {
-    const F = this.F, f = this.f, D = this.dir; if (this.buf && (this.buf.t -= rdt) < 0) this.buf = null; if (this.counterT > 0 && (this.counterT -= rdt) <= 0 && !F.gap) f.counter = 0; if (f.s === 'dodge' && f.st > .37) f.dodging = false; if (f.s !== 'dodge') f.dodging = false;
+    const F = this.F, f = this.f, D = this.dir; if (this.q[0] && (this.q[0].t -= rdt) < 0) this.q.shift(); if (this.counterT > 0 && (this.counterT -= rdt) <= 0 && !F.gap) f.counter = 0; if (f.s === 'dodge' && f.st > .37) f.dodging = false; if (f.s !== 'dodge') f.dodging = false;
     if (this.wait) { const w = this.wait; if ((w.t -= rdt) <= 0) { this.wait = null; const L = this.own('khaoloi'); if (!L || !this.leap(SKILL.khaoloi, w.T, f.dist(w.T))) this.fire('kneeR', w.T, 'n', 1.2); } }
     if (this.soon) { const q = this.soon; q.t -= rdt; if (q.t < 0 || !q.T.alive || f.s !== 'free') this.soon = null; else if (f.dist(q.T) < 2.9) { this.soon = null; this.cast(q.s, q.T); } }
     if (this.cl && !this.cl.p) { const c = this.cl; c.t -= dt; if (c.w > 0 && (c.w -= rdt) <= 0) { const k = c.keys.at(-1); this.part(c); f.settle(.05); c.V.settle(.1); if (k === 'e') this.fire('elbL', c.V, 'e', .5); else f.act('dodgeB', 'dodge', { blend: .1 }); } else if (c.t <= 0 || !c.V.alive || c.V.s !== 'held') { this.cl = null; f.settle(.2); if (c.V.s === 'held') c.V.act('pushed', 'hurt', { blend: .12 }); } }
-    if (this.buf) this.flush(); if (this.held.has('b') && (f.s === 'free' || f.s === 'shift') && !this.buf && this.free && !this.cl) this.go('b'); if (f.s === 'block' && !this.held.has('b') && !F.gap && f.st > .30) f.settle(.18); if (f.s !== 'atk' && f.a.faceTo[0] > 0 && f.s !== 'pair' && f.s !== 'show') f.a.feel(0, f.s === 'hurt' || f.s === 'ko' || f.s === 'down' ? .8 : 0);
+    if (this.q.length) this.flush(); if (this.held.has('b') && (f.s === 'free' || f.s === 'shift') && !this.q.length && this.free && !this.cl) this.go('b'); if (f.s === 'block' && !this.held.has('b') && !F.gap && f.st > .30) f.settle(.18); if (f.s !== 'atk' && f.a.faceTo[0] > 0 && f.s !== 'pair' && f.s !== 'show') f.a.feel(0, f.s === 'hurt' || f.s === 'ko' || f.s === 'down' ? .8 : 0);
     // ท่าทีพร้อมสู้เมื่อมีศัตรูใกล้
     let near = 99, foe = null; for (const o of F.list) if (o !== f && o.alive && (o.team === 'gang' && o.aware || o.mad > 0)) { const d = f.dist(o); if (d < near) { near = d; foe = o; } } this.near = near; if (near < 6.5) this.calm = 3.2; this.calm -= dt; f.arm(this.calm > 0); if (this.lock && (!this.lock.alive || f.dist(this.lock) > 9 || this.lock.s === 'ko')) this.lock = null; if (!this.lock && near < 6) this.lock = foe;
     // เดิน

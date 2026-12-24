@@ -50,9 +50,9 @@ export class Fighter {
 
   // ---------------------------------------------------------------- ออกอาวุธ
   /** เริ่มออกอาวุธใส่เป้า T; lunge = ระยะที่ยอมพุ่งเข้าหาเพิ่ม */
-  attack(clip, T, { lunge = .35, data, rate = 1, late = 0 } = {}) {
+  attack(clip, T, { lunge = .35, data, rate = 1, late = 0, lead = 0 } = {}) {
     const F = this.F, a = this.a, c = F.lib.get(clip), R = F.reach(clip), m = data || (this.team === 'hero' ? BASIC[clip] : FOE[clip]) || FOE.hay; this.act(clip, 'atk', { blend: this.team === 'hero' ? .11 : .16, rate: this.rate * rate, at: late }); this.mv = { ...m, clip, c, T: T || null, hits: 0 }; this.target = T || null;
-    if (T) { const yaw = atan2(T.x - a.x, T.z - a.z), d = this.dist(T), pt = F.spotOn(T, R.ev, this), dx = sin(yaw), dz = cos(yaw), far = pt ? (pt[0] - a.x) * dx + (pt[2] - a.z) * dz : d - .12, w = clamp(far - R.z * a.sc, -.30, lunge), t = max(.08, (R.t - late) * .92); a.slide(dx * w, dz * w, wrap(yaw - a.yaw), t); if (d < R.z * a.sc + .7 + lunge) this.sight(R.ev, T); a.look = null; this.lookAt(T); }
+    if (T) { const lt = lead * R.t, lx = (T.vx || 0) * lt, lz = (T.vz || 0) * lt, yaw = atan2(T.x + lx - a.x, T.z + lz - a.z), d = hypot(T.x + lx - a.x, T.z + lz - a.z), q0 = F.spotOn(T, R.ev, this), pt = q0 && [q0[0] + lx, q0[1], q0[2] + lz], dx = sin(yaw), dz = cos(yaw), far = pt ? (pt[0] - a.x) * dx + (pt[2] - a.z) * dz : d - .12, w = clamp(far - R.z * a.sc, -.30, lunge), t = max(.08, (R.t - late) * .92); a.slide(dx * w, dz * w, wrap(yaw - a.yaw), t); if (d < R.z * a.sc + .7 + lunge) this.sight(R.ev, T); a.look = null; this.lookAt(T); }
     return this;
   }
   /** เล็งอาวุธชิ้นถัดไปเข้าจุดบนตัวเป้า */
@@ -123,9 +123,9 @@ export class Fight {
     const left = e.side ? e.side < 0 : random() < .5, tw = e.swing ? (left ? -1 : 1) : 0; a.hit(ux, uz, pow * (e.h === 'body' ? .7 : 1), e.up ? .8 : 0, tw * pow * 1.4); if (A.mv) A.mv.hits++; A.a.hold = max(A.a.hold, big ? .075 : .045); a.hold = max(a.hold, big ? .065 : .04);
     if (A.team === 'hero') { A.combo++; A.lastHit = this.time; A.will = min(100, A.will + (big ? 5 : 3.2) * (A.wgain || 1)); } this.emit('hit', V, A, e, { P, dmg, big, crit, pow, x: ux, z: uz });
     if (V.hp <= 0) { this.fell(V, A, e, pair); return; } if (pair) return;
-    if (V.brk <= 0 && (e.heavy || e.push || e.up && big)) { this.knock(V, A, e); return; } if (V.brk <= 0) { this.stagger(V, A); return; }
-    if (V.s === 'stag') return; if (V.giant && V.s === 'atk' && !big) return; if (V.s === 'clinch' || V.s === 'held') return;
-    if (V.boss) { V.fl = this.time - (V.flT ?? -9) < 1.2 ? (V.fl || 0) + 1 : 1; V.flT = this.time; if (!big && V.s === 'atk' && random() < .5) return; if (V.fl > (V.hp < V.hpMax * .4 ? 2 : 3)) { V.fl = 0; V.act(random() < .6 ? 'dodgeB' : random() < .5 ? 'dodgeL' : 'dodgeR', 'dodge', { blend: .08 }); V.dodging = true; V.onEnd = f => { f.dodging = false; f.settle(.15); if (f.ai) f.ai.eager = true; }; return; } }
+    if (V.brk <= 0 && (e.heavy || e.push || e.up && big)) { this.knock(V, A, e); return; } if (V.s === 'stag') return; if (V.brk <= 0) { this.stagger(V, A); return; }
+    if (V.giant && V.s === 'atk' && !big) return; if (V.s === 'clinch' || V.s === 'held') return;
+    if (V.boss || V.poise) { V.fl = this.time - (V.flT ?? -9) < 1.2 ? (V.fl || 0) + 1 : 1; V.flT = this.time; if (!big && V.s === 'atk' && random() < .5) return; if (V.fl > (V.hp < V.hpMax * .4 ? 2 : 3)) { V.fl = 0; V.act(random() < .6 ? 'dodgeB' : random() < .5 ? 'dodgeL' : 'dodgeR', 'dodge', { blend: .08 }); V.dodging = true; V.onEnd = f => { f.dodging = false; f.settle(.15); if (f.ai) f.ai.eager = true; }; return; } }
     const c = e.push ? 'pushed' : e.h === 'body' ? 'hitBody' : e.h === 'leg' ? 'hitLeg' : e.up ? 'hitUp' : left ? 'hitL' : 'hitR'; V.act(V.giant && c === 'pushed' ? 'hitBody' : c, 'hurt', { blend: .06, rate: V.team === 'hero' ? 1.25 : 1 }); a.gripTo = 1; const yaw = atan2(-ux, -uz), d = wrap(yaw - a.yaw); if (abs(d) > .1) a.slide(0, 0, abs(d) > 2.2 ? d * .5 : d, .16); V.onEnd = f => { a.gripTo = f.mode === 'fight' ? 1 : .2; f.settle(.2); };
   }
   stagger(V, A) { V.act('stagger', 'stag', { blend: .08, rate: 1 }); V.brk = 0; V.dizzy = V.team === 'hero' ? 1.5 : (V.boss ? 3.1 : 3.4); const d = A ? wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw) : 0; if (abs(d) > .1) V.a.slide(0, 0, d, .2); this.emit('stagger', V, A); }
