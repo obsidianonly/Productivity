@@ -21,7 +21,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`;
 const FRAG = /* glsl */`
-uniform sampler2DArray uSkin; in vec3 vP, vN; in vec2 vUV; in float vAO; flat in vec2 vK; flat in vec3 vA, vB, vC; flat in vec4 vS; out vec4 o;
+uniform sampler2DArray uSkin; in vec3 vP, vN; in vec2 vUV; in float vAO; flat in vec2 vK; flat in vec3 vA, vB, vC; flat in vec4 vS; out vec4 o; uniform vec3 uHead;
 #ifdef BODY
 uniform highp sampler2DShadow uBody; uniform mat4 uBodyM;
 float self(vec3 p, vec3 n) {
@@ -38,6 +38,8 @@ vec3 bump(vec3 P, vec3 N, float h0, float k) {
   return normalize(abs(d) * N - sign(d) * k * (hx * r1 + hy * r2));
 }
 void main() {
+  // คนที่ยืนบังหน้ากล้อง: ค่อย ๆ โปร่งเมื่ออยู่ใกล้กล้องเกินไป (ตัวผู้เล่นเริ่มโปร่งช้ากว่าคนอื่น)
+  { float n = distance(vP, uCam), m = distance(vP.xz, uHead.xz) < .6 ? .95 : 1.75; if (n < m && n < mix(m * .45, m, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))))) discard; }
   int k = int(vK.y + .5); vec4 t = texture(uSkin, vec3(vUV, vK.x)); vec3 n = normalize(vN), g = n, v = normalize(uCam - vP); if (!gl_FrontFacing) { n = -n; g = n; } float a = 1.; vec3 c;
   if (k == 3) { a = clamp((t.a - .42) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .02) discard; c = t.rgb * vA; }
   else if (k == 2 || k == 4) { c = mix(mix(vA, vB, t.g), vC, t.b) * (k == 4 ? .30 + .95 * t.r : t.r * 1.12); }
@@ -78,7 +80,7 @@ export class Model {
 export class Cast {
   constructor(tex, { rows = 72, body = 1024 } = {}) {
     this.rows = rows; this.data = new Float32Array(COLS * 4 * rows); const t = this.tex = new T.DataTexture(this.data, COLS, rows, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true;
-    const own = this.own = { uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() } }, defs = { SCALE: '2.5' };
+    const own = this.own = { uHead: U.uHead, uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() } }, defs = { SCALE: '2.5' };
     this.mat = material({ vert: VERT, frag: FRAG, own, defs, side: T.DoubleSide }); this.mat.alphaToCoverage = true; this.flat = material({ vert: FLAT, frag: FLATF, own, defs, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp });
     this.scene = new T.Scene(); this.floor = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.floor.matrixWorldAutoUpdate = false; this.models = {}; this.light = null; if (body) this.shade(body);
   }

@@ -39,6 +39,8 @@ export const LEVEL = {
 /** ความสูงของเงาแดดแบบย่อ ช่องละ 4 ม. (หน่วย: 0-255 = 0-51 ม.) */
 function lowMap(im) { const c = document.createElement('canvas'); c.width = c.height = 448; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 448, 448); const d = x.getImageData(0, 0, 448, 448).data, o = new Uint8Array(448 * 448); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; c.width = 1; return o; }
 
+// กล้องเกมต่อสู้อยู่ใกล้ตัว: ตัดใบไม้ทั้งกรวยระหว่างกล้องกับนักมวย (ของเดิมในเกมเดินเจาะแค่ช่องแคบ)
+const CONE = `if (d < 12.) { vec3 b = uHead - uCam, q = vP - uCam; float L = max(length(b), .2), s = dot(q, b) / L; if (s < L + .6 && length(q - b / L * s) < mix(.62, 1., dz) * (.85 + .62 * max(s, 0.))) discard; }`;
 export class Stage {
   constructor(D, canvas, level) {
     const q = LEVEL[level] || LEVEL.high; Object.assign(this, { D, canvas, level }); this.scale = 1; this.time = 0; this.slow = [];
@@ -56,7 +58,7 @@ export class Stage {
     this.foot = new Contact(180); this.folk = new Folk({ lib: this.lib, models: this.cast.models, people: this.people, max: q.folk + 14 });
     const W = this.world; this.ground = { move: (x, z, dx, dz, r) => { const a = W.move(x, -z, dx, -dz, r); if (this.life) { const b = this.life.push(a[0], a[1], r); if (b[0] !== a[0] || b[1] !== a[1]) { const c = W.move(a[0], a[1], b[0] - a[0], b[1] - a[1], r); return [c[0], -c[1]]; } } return [a[0], -a[1]]; }, height: (x, z) => W.height(x, -z) + (abs(x - DECK[0]) < CAMP.deck[0] && abs(z - DECK[1]) < CAMP.deck[0] ? CAMP.deck[1] : 0), blocked: (x, z, r) => W.blocked(x, -z, r) };
     this.F = new Fight({ lib: this.lib, world: this.ground }); this.brain = new Brain(this.F); this.fx = new FX(); this.fx.level = q.fx; this.gear = new Gear();
-    this.trees = new Trees(this.data.trees, t('leaf.webp'), R); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); this.birds = new Birds(W, level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
+    this.trees = new Trees(this.data.trees, t('leaf.webp'), R); this.trees.mat.fragmentShader = this.trees.mat.fragmentShader.replace(/if \(d < 12\.\) \{[^\n]*discard; \}/, CONE); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); this.birds = new Birds(W, level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
     this.stream = new Stream(this.city, this.props, this.city.group); this.cam3 = new T.PerspectiveCamera(58, 1, .12, 3200); this.cam = new Cam(W, this.cam3);
     const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, { hills, disc } = makeHills(d('hills'));
     this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow, this.foot.mesh); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(hills, disc, makeSky()); this.sProp = S(this.gear.shade); this.sGear = S(this.gear.group);

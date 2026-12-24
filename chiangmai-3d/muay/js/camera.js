@@ -6,7 +6,7 @@ import { ANGLES, VIEWS } from './angles.js';
 const { sin, cos, min, max, hypot, atan2, abs, exp, sqrt, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = u => u * u * (3 - 2 * u);
 
 export class Cam {
-  constructor(world, cam) { Object.assign(this, { world, cam }); this.yaw = 0; this.pitch = -.12; this.zoom = 1; this.idle = 9; this.f = 0; this.g = 0; this.fx = this.fy = this.fz = 0; this.d = 4; this.lens = 58; this.cine = null; this.w = 0; this.shk = 0; this.punch = 0; this.t = 0; this.e = { x: 0, y: 0, z: 0 }; this.a = { x: 0, y: 0, z: 0 }; this.side = 1; this.snap = true; this.follow = true; this.calm = 1; this.shot = null; this.sw = 0; }
+  constructor(world, cam) { Object.assign(this, { world, cam }); this.yaw = 0; this.pitch = -.12; this.zoom = 1; this.idle = 9; this.f = 0; this.g = 0; this.fx = this.fy = this.fz = 0; this.d = 4; this.lens = 58; this.cine = null; this.w = 0; this.shk = 0; this.punch = 0; this.t = 0; this.e = { x: 0, y: 0, z: 0 }; this.a = { x: 0, y: 0, z: 0 }; this.side = 1; this.snap = true; this.follow = true; this.calm = 1; this.shot = null; this.sw = 0; this.off = 0; this.scan = 0; }
   shake(k) { this.shk = min(.11, max(this.shk, k * this.calm)); this.punch = min(1, this.punch + k * 9 * this.calm); }
   put(yaw) { this.yaw = yaw; this.pitch = -.12; this.snap = true; this.cine = null; this.w = 0; }
   /** จากจุดมอง a ถอยหลังไประยะ d ตามทิศ yaw/pitch โดยไม่ทะลุกำแพง */
@@ -21,10 +21,16 @@ export class Cam {
     const [a, b] = this.room || [0, 1], asp = this.cam.aspect, key = [a, b, asp].join(); if (s.key === key) return; s.key = key; s.o ||= [s.x, s.y, s.z, s.fov]; const [x, y, z, f] = s.o, X = x - s.tx, Y = y - s.ty, Z = z - s.tz, D = hypot(X, Y, Z), t = Math.tan(f * PI / 360) * D, need = clamp(max(s.fit / asp, 1.96 / 2 / max(.3, b - a)), t, t * 1.75);
     let k = min(1.34, sqrt(need / t) * 1.06); const w = this.world.sight(s.tx, -s.tz, s.ty, s.tx + X * k * 1.08, -(s.tz + Z * k * 1.08), s.ty + Y * k); if (w < 1) k = max(1, k * w); s.x = s.tx + X * k; s.y = s.ty + Y * k; s.z = s.tz + Z * k; s.fov = clamp(Math.atan(need / (D * k)) * 360 / PI, f, 66); s.view = [0, (a + b) / 2 - .5, 1, 1];
   }
+  /** มุมกล้องตอนสู้ เทียบกับทิศไปหาคู่ต่อสู้: ปกติเยื้องข้าง .76 ถ้าติดกำแพงให้หามุมที่โล่งกว่า */
+  angle(rdt, dir) {
+    if ((this.scan -= rdt) > 0) return this.off; this.scan = .3; const room = o => this.back(this.o2 ||= {}, this.fx, this.fy, this.fz, dir + o, min(-.1, this.pitch), 4.1).t, base = this.side * .76;
+    const now = this.off || base, t = room(now); if (abs(now) === .76 || room(base) > .9) { if (room(base) > .62) return this.off = base; } else if (t > .62) return now;
+    let best = -9, bo = base; for (const o of [.76, -.76, 1.25, -1.25, 1.75, -1.75, 2.3, -2.3, .35, -.35, 2.85]) { const sc = min(room(o), .92) - abs(o) * .05 - abs(wrap(dir + o - this.yaw)) * .06 + (o === now ? .06 : 0); if (sc > best) { best = sc; bo = o; } } return this.off = bo;
+  }
   update(rdt, L, H, F, hub) {
     const h = F.hero, a = h.a, W = this.world; this.t += rdt; if (L.dx || L.dy) this.idle = 0; else this.idle += rdt; this.yaw = wrap(this.yaw - L.dx); this.pitch = clamp(this.pitch - L.dy, -1.1, .5); this.zoom = clamp(this.zoom * exp(L.zoom * .2), .62, 1.8);
     const T = h.mode === 'fight' && H.lock?.alive && h.dist(H.lock) < 8 ? H.lock : null, k = (v, r) => this.snap ? 1 : 1 - exp(-rdt * r); this.f += ((T ? 1 : 0) - this.f) * k(0, 2.8); this.g += ((F.gap ? 1 : 0) - this.g) * k(0, 9); const v = hypot(h.vx, h.vz);
-    if (this.follow && T && this.idle > .7) { const dir = atan2(T.x - h.x, T.z - h.z), now = wrap(this.yaw - dir); if (abs(now) > .12) this.side = now > 0 ? 1 : -1; const want = dir + this.side * .76, d = wrap(want - this.yaw), m = max(0, abs(d) - .10) * Math.sign(d); this.yaw = wrap(this.yaw + clamp(m * 2.2, -2.3, 2.3) * rdt * min(1, (this.idle - .7) * 2)); this.pitch += (-.13 - this.pitch) * min(1, rdt * .9); }
+    if (this.follow && T && this.idle > .7) { const dir = atan2(T.x - h.x, T.z - h.z), now = wrap(this.yaw - dir); if (abs(now) > .12) this.side = now > 0 ? 1 : -1; const want = dir + this.angle(rdt, dir), d = wrap(want - this.yaw), m = max(0, abs(d) - .10) * Math.sign(d); this.yaw = wrap(this.yaw + clamp(m * 2.2, -2.3, 2.3) * rdt * min(1, (this.idle - .7) * 2)); this.pitch += (-.13 - this.pitch) * min(1, rdt * .9); }
     else if (this.follow && v > .6 && this.idle > .5 && !T) { const d = wrap(h.yaw - this.yaw); if (abs(d) < 2.5) this.yaw = wrap(this.yaw + clamp(sin(d) * (1.5 + v * .12), -1.9, 1.9) * rdt * min(1, (this.idle - .5) * 2)); if (this.idle > 1.4) this.pitch += (-.11 - this.pitch) * min(1, rdt * .6); }
     let tx = h.x, tz = h.z, sp = 0; if (T) { const d = h.dist(T), q = min(1.15, d * .38) / max(d, .01); tx += (T.x - h.x) * q * this.f; tz += (T.z - h.z) * q * this.f; sp = min(d, 5); } const ty = a.g + (1.50 - .18 * this.f) * a.sc * (h.s === 'down' || h.s === 'ko' ? .72 : 1); this.fx += (tx - this.fx) * k(0, 13); this.fz += (tz - this.fz) * k(0, 13); this.fy += (ty - this.fy) * k(0, 9);
     const D = (3.45 + this.f * (.55 + sp * .24)) * this.zoom * (1 - .20 * this.g), sd = .34 * (1 - this.f) * clamp((D - 1.2) / 2, 0, 1); let sx = this.fx - cos(this.yaw) * sd, sz = this.fz + sin(this.yaw) * sd; if (sd > .02 && (W.crosses(this.fx, -this.fz, sx, -sz) || W.blocked(sx, -sz, .16))) { sx = this.fx; sz = this.fz; }
