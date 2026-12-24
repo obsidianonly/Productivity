@@ -1,6 +1,7 @@
 // เมืองของเกมมวย: ต่อยอดจากเมืองในเกมเดิน (ไม่แก้ไฟล์เดิม) ให้บ้านทุกหลังมีผนัง ใต้ชายคา และหลังคาครบทุกด้าน
 import { City } from '../../game/js/city.js';
 import { hex, cross, rnd } from '../../game/js/buf.js';
+import { MARKS } from './marks.js';
 
 const WOOD = 2, OPEN = 7, FAR = 8, ROOFC = [0xb0694c, 0x95604a, 0x785948, 0x8f8a80, 0xb0aca2, 0xcfccc4, 0x62605d, 0x587360, 0x567191], GREY = hex(0x9b9c98), SOFFIT = hex(0xb5aea2);
 
@@ -10,13 +11,21 @@ export class Wiang extends City {
     // ข้อมูลเมืองตัดผนังที่ชิดตึกข้าง ๆ ออก แต่ถ้าตึกข้าง ๆ เตี้ยกว่า สั้นกว่า หรือเว้นช่อง จะมองทะลุเหมือนบ้านมีแต่หน้า
     // ที่นี่จึงสร้างเต็มความสูงทุกด้าน (ด้านที่ชิดกันเกินครึ่งเมตรเป็นผนังทึบ)
     for (const b of this.info) if (b?.edge) b.edge = b.edge.map(e => e >> 2 > 5 ? 0 : e & 3);
+    for (const k in MARKS) {                                                 // อาคารสำคัญ: ความสูง หลังคา ลายผนัง และสีเฉพาะหลัง
+      const b = this.info[k], m = MARKS[k], l = m.skin && this.L(...m.skin); if (!b) continue;
+      if (l) b.skin = { ...b.skin, front: l, side: l, blank: m.all ? this.L('w_plain_b') : b.skin.blank }; if (m.paint) b.skin.paint = hex(m.paint, b.seed & 255);
+      for (const q of ['fl', 'wall', 'roof', 'rc', 'tan']) if (q in m) b[q] = m[q]; if (m.rects) b.rects = m.rects.map(([x, y, a, c, t]) => [x * 100, y * 100, a * 100, c * 100, t * 1000]);
+      if (m.all) b.edge = b.edge.map((e, i) => this.reach(b, i) ? m.face && !m.face.includes(i) ? 1 : 2 : e); if (m.side) b.skin.side = this.L(...m.side);
+    }
   }
+  /** ด้านนี้ยาวพอและไม่ชิดตึกข้าง ๆ */
+  reach(b, i) { let e = i; for (const r of b.rings) { const n = r.length / 2; if (e < n) { const m = r.length, a = e * 2; return b.edge[i] !== 0 || Math.hypot(r[(a + 2) % m] - r[a], r[(a + 3) % m] - r[a + 1]) > 5; } e -= n; } return false; }
   building(B, b) {
     if (b.st === OPEN && b.roof === 0) return this.canopy(B, b);
     if (b.st === OPEN || b.st === FAR) return super.building(B, b);
-    const flat = b.roof === 0 && !b.mark?.roof; this.walls(B, b, flat);
+    const flat = b.roof === 0; this.walls(B, b, flat);
     if (flat) this.poly(B, b.rings, b.wall - .5, this.L('r_deck'), hex(ROOFC[b.rc], 0).map((v, i) => i < 3 ? Math.min(255, v * .55 + 95) : v), 0);
-    else if (!b.mark?.roof) for (const q of b.rects) this.pitched(B, b, q[0] / 100, q[1] / 100, q[2] / 100, q[3] / 100, q[4] / 1000);
+    else for (const q of b.rects) this.pitched(B, b, q[0] / 100, q[1] / 100, q[2] / 100, q[3] / 100, q[4] / 1000);
   }
   /** หน้าร้านตามประเภทกิจการจริง */
   front(b, kind, name, k) {

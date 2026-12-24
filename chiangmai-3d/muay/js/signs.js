@@ -3,6 +3,7 @@ import * as T from '../../game/lib/three.min.js';
 import { Props } from '../../game/js/props.js';
 import { Buf, rnd, hex, cross } from '../../game/js/buf.js';
 import { material } from '../../game/js/light.js';
+import { NAMES, WATS, MARKS, ENTRY, extras } from './marks.js';
 
 const CW = 384, CH = 80, { min, max, ceil, floor, sqrt } = Math;
 // พื้นป้าย, ตัวหนังสือ, แบบ (w = ไม้, n = ป้ายไฟกลางคืน)
@@ -19,6 +20,7 @@ const LOOK = {
   learn: [['#f5efdd', '#21406e'], ['#21406e', '#ffe9a8'], ['#7b2f2a', '#fff3da']], gym: [['#1a1a1a', '#ffcf2e'], ['#a81d1a', '#ffffff'], ['#f3f1ea', '#23504a']],
   pet: [['#f6b73c', '#4a2a10'], ['#2f7f79', '#ffffff']], art: [['#f7f5f0', '#1c1c1c'], ['#22252b', '#f0e6d2'], ['#8a6242', '#fff5e0', 'w']], mart: [['#1d6b4a', '#ffffff'], ['#c8321f', '#ffffff'], ['#f0f0ea', '#c33a1e']],
   shop: [['#f4f0e6', '#2b3a55'], ['#24426b', '#ffffff'], ['#b5532c', '#fff4de'], ['#efe6d0', '#8b2f1c'], ['#335c55', '#f7efda'], ['#7a5434', '#fdf0d4', 'w'], ['#ffffff', '#c5281c']],
+  gate: [['#7a1f18', '#ffe9b0']], ring: [['#11151f', '#ffcf2e']], school: [['#f6f1e2', '#1d3c6e']], police: [['#5a1420', '#f6e3b4']], post: [['#d8232a', '#ffffff']], fire: [['#b3201a', '#ffffff']], cross: [['#ffffff', '#c5161d']], baac: [['#0f6b3a', '#f6d24a']], toyota: [['#ffffff', '#c5161d']],
   soi: [['#1f4e8c', '#ffffff']], wat: [['#7d1f18', '#f3cf6e']], gov: [['#f4efe2', '#4a2a14']], brass: [['#33261a', '#e7c878']],
 };
 // ยี่ห้อที่คนจำสีได้: [คำในชื่อ, พื้น, ตัวหนังสือ, แถบสีบน-ล่าง]
@@ -32,6 +34,7 @@ const SUB = {
   bar: ['BAR', /bar|บาร์|pub|ผับ|beer|wine|cocktail/i], stay: ['ที่พัก · ROOMS', /hotel|hostel|house|โรงแรม|โฮเต|โฮส|เกสต์|resort|รีสอร์|inn|lodge|place|villa|residence|room|home|บ้าน|mansion|b&b|bed|suite|apart|court/i], beauty: ['เสริมสวย · SALON', /hair|salon|ผม|tattoo|nail|barber|เสริมสวย|lash|บาร์เบอร์|สัก|beauty|cut/i],
   clinic: ['คลินิก · CLINIC', /clinic|คล[ิี]น|dental|ทันต|optic|ศูนย์/i], drug: ['ร้านขายยา · PHARMACY', /pharm|ยา|เภสัช|drug|ฟาร์มา/i], tour: ['ทัวร์ · TOUR & TICKET', /tour|travel|ทัวร์|ticket|trip|trek|การบิน/i], moto: ['รถเช่า · BIKE RENTAL', /rent|เช่า|bike|motor|car|มอเตอร์|กลึง|การาจ|service|บริการ|mechanic/i], wash: ['ซักอบรีด · LAUNDRY', /laundry|ซัก|wash/i], art: ['GALLERY', /gallery|studio|แกลเลอ|สตูดิโอ|art/i], bank: ['แลกเงิน · EXCHANGE', /bank|ธนาคาร|exchange|แลก|union/i],
 };
+const PLAIN = ['soi', 'wat', 'gov', 'brass', 'gate', 'ring', 'school', 'police', 'post', 'fire', 'cross', 'baac', 'toyota'];
 const FACE = ['Prompt', 'Kanit', 'Mitr'], TAIL = ', "Prompt", "Noto Sans Thai", "Leelawadee UI", "Thonburi", sans-serif';
 const VERT = /* glsl */`uniform mat4 viewMatrix, projectionMatrix; in vec3 position; in vec3 normal; in vec2 uv; in float glow; out vec3 vP; out vec3 vN; out vec2 vT; out float vG;
 void main() { vP = position; vN = normal; vT = uv; vG = glow; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
@@ -44,20 +47,20 @@ class Board {
   constructor(n) { this.k = 0; this.map = new Map(); this.p = []; this.u = []; this.nn = []; this.gl = []; this.i = []; if (n) { this.cols = max(1, min(5, ceil(sqrt(n * CH / CW)))); this.rows = ceil(n / this.cols); const c = this.c = document.createElement('canvas'); c.width = this.cols * CW; c.height = this.rows * CH; this.g = c.getContext('2d'); } }
   slot(text, cat, seed) {
     const id = cat + '|' + text; let r = this.map.get(id); if (r) return r;
-    const k = this.k++, x = k % this.cols * CW, y = floor(k / this.cols) * CH, g = this.g, set = LOOK[cat] || LOOK.shop, br = cat !== 'soi' && cat !== 'wat' && cat !== 'gov' && BRAND.find(b => b[0].test(text)), [bg, fg, how] = br ? [br[1], br[2]] : set[floor(rnd(seed, 2) * set.length)];
+    const k = this.k++, x = k % this.cols * CW, y = floor(k / this.cols) * CH, g = this.g, set = LOOK[cat] || LOOK.shop, own = PLAIN.includes(cat), br = !own && BRAND.find(b => b[0].test(text)), [bg, fg, how] = br ? [br[1], br[2]] : set[floor(rnd(seed, 2) * set.length)];
     g.save(); g.beginPath(); g.rect(x, y, CW, CH); g.clip(); g.fillStyle = bg; g.fillRect(x, y, CW, CH);
     if (how === 'w') for (let i = 0; i < 26; i++) { g.globalAlpha = .05 + .12 * rnd(seed, i + 40); g.fillStyle = i % 3 ? '#1c0d04' : '#f1cf9c'; g.fillRect(x, y + rnd(seed, i + 70) * CH, CW, 1 + 2 * rnd(seed, i + 90)); }
     g.globalAlpha = 1; let top = 0, bot = 0;
     if (br?.[3]) { const h = br[3].length > 1 ? 7 : 8; br[3].forEach((c, i) => { g.fillStyle = c; g.fillRect(x, y + i * h, CW, h); if (br[3].length > 1) g.fillRect(x, y + CH - (br[3].length - i) * h, CW, h); }); top = br[3].length * h; bot = br[3].length > 1 ? top : 0; }
-    else if (cat === 'wat' || cat === 'gov' || cat === 'brass') { g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.lineWidth = 1; g.strokeRect(x + 11, y + 11, CW - 22, CH - 22); }
-    else if (cat !== 'soi' && how !== 'n' && rnd(seed, 3) < .3) { g.strokeStyle = fg; g.globalAlpha = .55; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.globalAlpha = 1; }
-    const plain = ['soi', 'wat', 'gov', 'brass'].includes(cat), s = SUB[cat], sub = !plain && !br && s && !s[1].test(text) ? s[0] : '', fam = plain ? '600 ' : ['600 ', '700 ', '500 '][seed % 3], face = `"${plain ? 'Prompt' : FACE[seed % 3]}"`, mid = y + top + (CH - top - bot) / 2;
+    else if (own && cat !== 'soi') { g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.lineWidth = 1; g.strokeRect(x + 11, y + 11, CW - 22, CH - 22); }
+    else if (!own && how !== 'n' && rnd(seed, 3) < .3) { g.strokeStyle = fg; g.globalAlpha = .55; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, CW - 12, CH - 12); g.globalAlpha = 1; }
+    const plain = own, s = SUB[cat], sub = !plain && !br && s && !s[1].test(text) ? s[0] : '', fam = plain ? '600 ' : ['600 ', '700 ', '500 '][seed % 3], face = `"${plain ? 'Prompt' : FACE[seed % 3]}"`, mid = y + top + (CH - top - bot) / 2;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg;
     const put = (t, px, cy, w, f = fam) => { g.font = `${f}${px}px ${face}${TAIL}`; const m = g.measureText(t).width; if (m > w) { px = max(14, px * w / m); g.font = `${f}${px}px ${face}${TAIL}`; } g.fillText(t, x + CW / 2, cy + px * .06, w + 8); };
     if (how === 'n') { g.shadowColor = fg; g.shadowBlur = 12; }
     const cut = sub ? null : split(text);
     if (sub) { put(text, 38, y + 31, CW - 32); g.globalAlpha = .85; put(sub, 17, y + 64, CW - 40, '500 '); }
-    else if (cut) { put(cut[0], 34, mid - 15, CW - 36); put(cut[1], 25, mid + 18, CW - 36, '500 '); }
+    else if (cut) { put(cut[0], 34, mid - (own ? 12 : 15), CW - 36); put(cut[1], own ? 18 : 25, mid + (own ? 22 : 18), CW - 36, '500 '); }
     else put(text, top + bot > 20 ? 34 : 45, mid, CW - (plain ? 44 : 32));
     g.restore();
     r = [x / this.c.width, 1 - (y + CH) / this.c.height, (x + CW) / this.c.width, 1 - y / this.c.height]; r.glow = how === 'n' ? .9 : br && cat !== 'shop' ? .12 : 0; this.map.set(id, r); return r;
@@ -81,6 +84,30 @@ export function split(t) {
 }
 
 export class Street extends Props {
+  constructor(city, data) {
+    super(city, data);
+    for (const [x, y, fn] of extras(this)) this.add(x, y, fn, 'temple');
+    for (const [k, e, th, en, cat, w, z] of NAMES) {        // ป้ายสถานที่ราชการ โรงเรียน ตลาด
+      const b = city.info[k], q = b && this.edgeOf(b, e); if (!q) continue; const x = (q.x + q.p) / 2, y = (q.y + q.q) / 2, t = th + '\n' + en;
+      this.add(x, y, (B, S) => { const ux = (q.p - q.x) / q.d, uy = (q.q - q.y) / q.d; this.name(B, S, t, cat, x, y, ux, uy, Math.min(w, q.d * .92), z, .16); if (ENTRY.has(cat) && MARKS[k]?.skin?.[0] !== 'g_arcade' && b.wall / b.fl > 2.6 && b.fl > 1 && !b.rings[1]) this.entry(B, x, y, ux, uy); }, false).text.push(t);
+    }
+    const seen = new Set(), gates = [...this.d.gate].sort((a, b) => (a[6] || a[5] <= 2.8 ? 1 : 0) - (b[6] || b[5] <= 2.8 ? 1 : 0));
+    for (const [, k, x, y, ang, wd, foot] of gates) {       // ชื่อวัดบนซุ้มประตู (วัดที่มีแต่ประตูเล็ก ติดคานเหนือประตู)
+      const w = this.wats[k], big = !foot && wd > 2.8; if (!big && seen.has(k)) continue; seen.add(k); const t = (WATS[k] || w.name) + (w.en ? '\n' + w.en : ''), c = Math.cos(ang), s = Math.sin(ang), ww = big ? Math.min(3.5, wd * .88) : 2.5;
+      this.add(x, y, (B, S) => { for (const f of [1, -1]) this.name(B, S, t, 'wat', x, y, c * f, s * f, ww, big ? 3.5 - .30 : 2.62, big ? .36 : .06, !big || f < 0); }, false).text.push(t);
+    }
+  }
+  /** ทางเข้าอาคารราชการ/โรงเรียน: ประตูกระจก หลังคายื่น เสาคู่ ชานพัก */
+  entry(B, x, y, ux, uy) {
+    const L = this.L, w = hex(0xf2eee4), P0 = L('plain'), P = (u, v, z) => [x + ux * u + uy * v, z, -(y + uy * u - ux * v)], box = (u, v, z, a, h, d, l, c, f = 63) => { const q = P(u, v, 0); B.box(q[0], z, q[2], a, h, d, ux, -uy, l, c, 2, f); };
+    B.quad(P(-2, .04, 0), P(2, .04, 0), P(2, .04, 2.62), P(-2, .04, 2.62), [0, 0, 1, .80], L('u_glass'), w); box(0, 1.1, 2.62, 5, .16, 2.2, P0, w); for (const e of [-2.2, 2.2]) box(e, 1.95, 0, .24, 2.62, .24, P0, w, 15); box(0, 1.05, -.02, 5, .14, 2.1, L('f_stone'), hex(0xd8d0c2), 31);
+  }
+  /** ป้ายชื่อหนึ่งใบบนระนาบที่กำหนด */
+  name(B, S, t, cat, x, y, ux, uy, w, z, out, bare = false) {
+    const uv = S.slot(t, cat, 1), h = w * CH / CW, P = (u, v, zz) => [x + ux * u + uy * v, zz, -(y + uy * u - ux * v)], q = P(0, out / 2, 0);
+    if (!bare) B.box(q[0], z - .05, q[2], w + .1, h + .1, out, ux, -uy, this.L('plain'), hex(0x5b4632), 2, 63);
+    S.quad(P(-w / 2, out + .015, z), P(w / 2, out + .015, z), P(w / 2, out + .015, z + h), P(-w / 2, out + .015, z + h), uv);
+  }
   shop(B, S, s, k, b, x, y, bw, ux, uy) {
     const L = this.L, P0 = L('plain'), kind = s[4], uv = S.slot(s[0], kind, k), fh = b.wall / b.fl, one = b.fl === 1, big = /7-?eleven|lotus|ธนาคาร|bank/i.test(s[0]) && kind !== 'tour', h = min(one ? b.wall - .1 : fh + .15, 3.9), w = big ? bw * .98 : min(bw * .86, 3.6), hh = w * CH / CW * .86;
     const P = (u, v, z) => [x + ux * u + uy * v, z, -(y + uy * u - ux * v)], col = hex(kind === 'bar' ? 0x1d1a1f : 0x55524c), z0 = one ? h - hh - .02 : max(2.99, h - hh - .02), r = rnd(k, 5);          // อยู่เหนือกันสาด
@@ -94,7 +121,7 @@ export class Street extends Props {
     }
     if (rnd(k, 8) < ({ spa: .75, food: .5, cafe: .5, tour: .7, moto: .6, wash: .5, bar: .4 }[kind] || 0)) this.easel(B, S, uv, kind, k, P, (rnd(k, 9) < .5 ? -1 : 1) * bw * .33, ux, uy);
   }
-  awnings(B, b, e, w) { if (b.fl > 1 || !this.city.named.get(b.k * 64 + e)) super.awnings(B, b, e, w); }          // ตึกชั้นเดียว กันสาดจะบังป้าย
+  awnings(B, b, e, w) { if (!MARKS[b.k] && (b.fl > 1 || !this.city.named.get(b.k * 64 + e))) super.awnings(B, b, e, w); }          // ตึกชั้นเดียว กันสาดจะบังป้าย
   /** ป้ายตั้งพื้นหน้าร้าน: ชื่อร้านกับรายการราคา */
   easel(B, S, uv, kind, k, P, u, ux, uy) {
     const l = this.L('plain'), wood = hex(0x7a5a3c), black = hex(kind === 'spa' || kind === 'tour' || kind === 'moto' ? 0xf2ead6 : 0x23282a), ink = hex(kind === 'spa' || kind === 'tour' || kind === 'moto' ? 0x6a3a28 : 0xe6e2d4), o = .62, w = .56, f = z => o - (z - .1) * .16;
