@@ -12,6 +12,6 @@ export class Nav {
   tick(dt) { this.budget -= dt; }
   /** จุดบนถนนหรือทางเท้าในระยะ a-b เมตรจาก (x,z) ที่โล่งพอ */
   spot(x, z, a, b, { r = 1.7, inZone = () => true, tries = 160, quiet = false } = {}) {
-    const S = this.S, W = S.world; let best = null, bs = 1e9; for (let i = 0; i < tries; i++) { const t = random() * 2 * PI, d = a + random() * (b - a), px = x + sin(t) * d, pz = z + cos(t) * d, k = W.kind(px, -pz); if (k === 4 || !W.inPlay(px, -pz) || W.blocked(px, -pz, r) || S.holy(px, pz) || !inZone(px, pz)) continue; let road = false; for (const e of S.roads.around(px, -pz, 0)) for (const q of e.p) if (hypot(q[0] - px, q[1] + pz) < 14) { road = true; break; } if (!road) continue; const s = (k === 1 ? 14 : k === 0 ? 5 : 0) + random() * 16 + (quiet ? 0 : d * .1); if (s < bs) { bs = s; best = [px, pz]; } } return best;
+    const S = this.S, W = S.world; let best = null, bs = 1e9; for (let i = 0; i < tries; i++) { const t = random() * 2 * PI, d = a + random() * (b - a), px = x + sin(t) * d, pz = z + cos(t) * d, k = W.kind(px, -pz); if (k === 4 || !S.reach(px, pz) || !W.inPlay(px, -pz) || W.blocked(px, -pz, r) || S.holy(px, pz) || !inZone(px, pz)) continue; let road = false; for (const e of S.roads.around(px, -pz, 0)) for (const q of e.p) if (hypot(q[0] - px, q[1] + pz) < 14) { road = true; break; } if (!road) continue; const s = (k === 1 ? 14 : k === 0 ? 5 : 0) + random() * 16 + (quiet ? 0 : d * .1); if (s < bs) { bs = s; best = [px, pz]; } } return best;
   }
 }

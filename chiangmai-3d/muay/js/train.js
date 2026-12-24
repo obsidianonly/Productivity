@@ -11,14 +11,14 @@ export const DRILLS = [
   { id: 'run', th: 'วิ่งรอบค่าย', stat: 'body', tip: 'วิ่งผ่านจุดแดงให้ครบก่อนหมดเวลา' }, { id: 'dodge', th: 'ซ้อมหลบ', stat: 'wit', tip: 'หลบหรือปัดหมัดครูให้พ้น' }, { id: 'spar', th: 'ลงนวมกับครู', stat: 'will', tip: 'สู้กับครูเหมือนขึ้นเวทีจริง' },
 ];
 export const DRILL = Object.fromEntries(DRILLS.map(d => [d.id, d])), GRADE = [['S', .92, .5], ['A', .78, .36], ['B', .58, .22], ['C', 0, .10]];
-const AT = { sack: [-3.9, -1.7], banana: [3.9, -2.3], kru: [0, 0], rope: [2.4, 3.1], a: [-1.6, 3.9], b: [4.6, 1.2] }, Y = y => y;
+const AT = { sack: [-3.9, -1.7], banana: [3.9, -2.3], kru: [0, 0], rope: [2.4, 3.1], a: CAMP.ring, b: [4.6, 1.2] }, Y = y => y;
 /** เป้าที่ไม่ใช่คน: ให้หมัดเท้าเล็งเข้าผิวของมัน */
 const target = (x, z, g, r, h = { head: 1.40, body: 1.12, leg: .66 }) => { const p = new Float32Array(66); p[16] = g + 1.35; const T = { x, z, yaw: 0, s: 'prop', mode: 'fight', team: 'prop', alive: true, out: false, giant: false, hp: 1, angle: () => 0, from: null }; T.a = { sc: 1, g, x, z, body: { p }, pt: n => { const E = T.from || { x, z: z + 1 }, d = hypot(E.x - x, E.z - z) || 1, y = /^(jaw|face|chin|nape)/.test(n) ? h.head : /^thi/.test(n) ? h.leg : h.body; return [x + (E.x - x) / d * r, g + y, z + (E.z - z) / d * r]; } }; return T; };
 
 export class Camp {
   constructor({ S, nav, grow, save, ui, snd, story, police, say }) {
     Object.assign(this, { S, nav, grow, save, ui, snd, story, police, say }); this.F = S.F; this.kru = []; this.run = null; this.c = [CAMP.at[0], -CAMP.at[1]]; this.swing = [0, 0, 0, 0]; this.bend = [0, 0]; this.t = 0; this.onDone = null; this.boys = [];
-    const [cx, cz] = this.c, g = this.g = S.ground.height(cx, cz), P = k => [cx + AT[k][0], cz + AT[k][1]]; this.P = P; S.gear.stand('frame', P('sack')[0], g, P('sack')[1]); this.sack = S.gear.stand('sack', P('sack')[0], g, P('sack')[1]); this.trunk = S.gear.stand('banana', P('banana')[0], g, P('banana')[1]);
+    const [cx, cz] = this.c, g = this.g = S.ground.height(cx, cz), P = k => [cx + AT[k][0], cz + AT[k][1]]; this.P = P; S.gear.stand('frame', P('sack')[0], g, P('sack')[1]); this.sack = S.gear.stand('sack', P('sack')[0], g, P('sack')[1]); this.trunk = S.gear.stand('banana', P('banana')[0], g, P('banana')[1]); S.gear.stand('ring', P('a')[0], g, P('a')[1]); S.gear.sign(CAMP.th, P('a')[0] - .2, g, P('a')[1] - 3.75, 0);
     this.F.on((k, A, e, Q) => { const r = this.run; if (k === 'whiff' && r && A === this.F.hero) this.contact(A, e, Q); this.event(k, A, e, Q); });
   }
   get hero() { return this.F.hero; } get busy() { return !!this.run; }
@@ -95,7 +95,7 @@ export class Camp {
   tick_run(r, dt, h) { const H = this.S.H; if (r.t < 0) { H.free = false; return; } H.free = true; const p = r.pts[r.n]; this.goal = { kind: 'run', th: 'จุดถัดไป', x: p[0], y: -p[1] }; if (hypot(h.x - p[0], h.z - p[1]) < 3.4) { r.n++; this.snd.coin(); this.ui.judge(`${r.n}/${r.max}`, 3); this.S.fx.dust(h.x, h.a.g, h.z, 6, 1.2, .12); if (r.n >= r.max) { this.goal = null; const k = r.t <= r.best ? 1 : max(0, 1 - (r.t - r.best) / (r.limit - r.best) * .55); this.finish(k, [`ระยะ ${round(r.len)} เมตร ใช้เวลา ${r.t.toFixed(1)} วินาที`]); return; } } if (r.t > r.limit) { this.goal = null; this.finish(.4 * r.n / r.max, [`หมดเวลา ผ่าน ${r.n} จาก ${r.max} จุด`]); return; } this.ui.time(r.limit - r.t, r.limit, r.n, r.max); }
 
   // ---------------------------------------------------------------- ซ้อมหลบ
-  face(r, h, K, d = 1.9) { const [x, z] = r.at; this.set(h, x, z + d, PI); this.set(K, x, z, 0); K.mode = 'fight'; K.a.gripTo = 1; K.a.sway = 1; K.settle(0); h.arm(true); this.S.H.free = true; this.S.H.tap = null; this.S.cam.shot = null; this.S.cam.put(PI + .4); }
+  face(r, h, K, d = 1.9) { const [x, z] = r.at; this.set(h, x, z + d, PI); this.set(K, x, z, 0); K.mode = 'fight'; K.a.gripTo = 1; K.a.sway = 1; K.settle(0); h.arm(true); this.S.H.free = true; this.S.H.tap = null; this.S.cam.shot = null; this.S.cam.put(PI + .76); }
   go_dodge(r, h, K) { this.face(r, h, K); r.kind = 'count'; K.mad = 1; K.nogap = true; K.pow = .12; r.max = r.les ? r.les.n : 12; r.wait = 1; r.ban = b => { this.ui.judge('รอบนี้ฝึกหลบและปัด', 0); return true; }; }
   tick_dodge(r, dt, h) { const K = r.kru; if (r.t < 0) return; this.stand(r, K, h, dt, 1.75); if (K.s === 'free' && (r.wait -= dt) <= 0) { if (r.les ? r.ok >= r.max : r.n >= r.max) { this.finish(r.ok / r.max, [`หลบหรือปัดได้ ${r.ok} จาก ${r.max}`]); return; } if (h.s === 'down' || h.s === 'rise') return; r.n++; const L = r.les ? ['hay'] : r.n < 4 ? ['hay', 'cross', 'rkick'] : ['hay', 'cross', 'hook', 'rkick', 'kickMid', 'kickHigh', 'jab', 'elbR'], c = pick(L); this.feed(K, h, c, r.les ? .74 : .82 + r.n * .026); r.wait = r.les ? 1.1 : rand(.45, 1.1) - r.n * .02; } if (r.les) this.ui.line(`<p class="seq rest">${r.les.say} ${r.ok} จาก ${r.max}</p>`, null); else this.ui.count(r.ok, r.n, r.max); }
   /** ครูออกอาวุธให้เห็นวงแหวนเตือน */
