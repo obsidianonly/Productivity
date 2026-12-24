@@ -14,9 +14,9 @@ export class Brain {
   constructor(F) { this.F = F; this.cool = 1.2; this.turns = 1; this.hard = 1; }
   /** ให้ f เริ่มคิดเอง: style = ชุดอาวุธ */
   join(f, style = 'brawler', o = {}) { f.ai = { style, kit: KIT[style], st: 'ring', t: rand(.2, 1), side: random() < .5 ? 1 : -1, r: rand(2.3, 3.1), slot: random() * 6.28, last: '', combo: 0, brave: 1, ...o }; f.aware = true; return f; }
-  weigh(f, d) { const L = f.ai.kit.filter(q => q[0] !== f.ai.last || f.ai.kit.length < 3); let s = L.reduce((a, q) => a + q[1], 0) * random(); for (const q of L) if ((s -= q[1]) <= 0) return q[0]; return L[0][0]; }
+  weigh(f, d) { if (f.ai.sig && f.ai.last !== 'grab' && random() < (f.ai.rage || 0)) return 'grab'; const L = f.ai.kit.filter(q => q[0] !== f.ai.last || f.ai.kit.length < 3); let s = L.reduce((a, q) => a + q[1], 0) * random(); for (const q of L) if ((s -= q[1]) <= 0) return q[0]; return L[0][0]; }
   update(dt) {
-    const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk') busy++; const down = !H.alive || F.peace;
+    const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk') busy++; const down = !H.alive || F.peace || this.quiet;
     // แจกตาเข้าตี
     if (this.cool <= 0 && busy < this.turns && !down && !F.gap && !F.pairs.length && H.s !== 'down' && H.s !== 'rise') { const L = gang.filter(f => f.ai.st === 'ring' && f.s === 'free' && f.ai.t <= 0 && f.dist(H) < 7 && !(f.ai.fear > 0)); if (L.length) { L.sort((a, b) => a.dist(H) + a.ai.wait0 * -.2 - b.dist(H) + b.ai.wait0 * .2); const f = L[0]; f.ai.st = 'go'; f.ai.t = 3; f.ai.mv = this.weigh(f); this.cool = rand(.55, 1.25) / this.hard / (gang.length > 3 ? 1.15 : 1); } }
     for (const f of gang) this.think(f, H, dt, gang, down);

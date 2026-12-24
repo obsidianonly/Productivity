@@ -27,6 +27,7 @@ import { Brain } from './brain.js';
 import { Cam } from './camera.js';
 import { FX } from './fx.js';
 import { Gear } from './gear.js';
+import { CAMP } from './zones.js';
 
 const { sin, cos, hypot, min, max, PI, floor } = Math;
 export const LEVEL = {
@@ -44,7 +45,7 @@ export class Stage {
     this.data = Object.fromEntries(['buildings', 'ground', 'signs', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts', 'places'].map(n => [n, d(n)]));
     this.city = new City(this.data, info.names, this.tex); this.props = new Props(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples);
     const box = (x, y, w, l, h) => [[x - w, y - l, x + w, y - l], [x + w, y - l, x + w, y + l], [x + w, y + l, x - w, y + l], [x - w, y + l, x - w, y - l]].map(s => [...s, .06, h]);
-    this.world = new World({ info: this.city.info, ...this.data, solids: [...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
+    this.world = new World({ info: this.city.info, ...this.data, solids: [...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...box(CAMP.at[0] - 3.9, CAMP.at[1] + 1.7, .16, .16, 1.7), ...box(CAMP.at[0] - 4.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] - 2.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] + 3.9, CAMP.at[1] + 2.3, .10, .10, 1.7), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
     this.wats = this.data.wats.map(w => { const p = undelta(w.ring); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { p, a, b, c, e }; });
     this.roads = new Roads(this.data.net); this.people = new People(d('people'));
     // ตัวละครใหม่
@@ -83,7 +84,7 @@ export class Stage {
     const { F, H, life, P } = this, h = F.hero, eye = this.cam3.position; F.update(rdt); const dt = F.dt; H.update(dt, rdt); this.brain.update(dt); this.time += dt; U.uTime.value = this.time; this.sync();
     const C = this.C = this.cam.update(rdt, L, H, F, this); H.view = this.cam.dir; P.yaw = C.yaw; life.update(dt, P, C); this.birds.update(dt, P, C); const m = this.stream.made; this.busy = this.stream.update(P.x, P.y, 3); if (this.stream.made !== m) this.dirty = true; this.trees.update(C.x, C.y); this.cars.update(C.x, C.y);
     F.pose(eye); for (const f of F.list) f.a.lod = this.lodOf(f, eye); this.drawn = this.folk.update(life.list, dt, eye, h, this.q); this.people.draw(life.list.filter(p => !p.folk), eye, dt, this.q.people); this.cars.draw(life.carList, C.x, C.y); this.fx.update(dt);
-    this.gear.begin(); const K = this.cast, N = this.foot; K.begin(); N.reset(); const put = (a, lod) => { if (!K.push(a, lod)) return; if (lod < 2) this.steps(a); }; for (const f of F.list) if (f.vis && this.sees(f.x, f.z, f.a.g)) { put(f.a, f.a.lod); if (f.weapon) this.gear.hold(f); } for (const [p, lod] of this.drawn) if (this.sees(p.x, p.z, p.y)) put(p.actor, lod); K.end(); N.flush(); this.gear.end(); this.extra?.(dt, rdt);
+    this.gear.begin(); const K = this.cast, N = this.foot; K.begin(); N.reset(); const put = (a, lod) => { if (!K.push(a, lod)) return; if (lod < 2) this.steps(a); }; for (const f of F.list) if (f.vis && this.sees(f.x, f.z, f.a.g)) { put(f.a, f.a.lod); if (f.weapon) this.gear.hold(f); if (f.rope && f.a.clip.name === 'rope' && f.a.lod < 2) this.gear.rope(f); } for (const [p, lod] of this.drawn) if (this.sees(p.x, p.z, p.y)) put(p.actor, lod); K.end(); N.flush(); this.gear.end(); this.extra?.(dt, rdt);
   }
   lodOf(f, e) { const d = hypot(f.x - e.x, f.z - e.z); return f === this.F.hero ? (d < 18 ? 0 : 1) : d < this.q.near * 1.5 ? 0 : d < this.q.mid * 1.3 ? 1 : 2; }
   sees(x, z, y) { const C = this.C, dx = x - C.x, dy = -z - C.y, d = dx * C.fx + dy * C.fy; return d > -2.2 && dx * dx + dy * dy < 130 * 130 && (d > hypot(dx, dy) * .30 || dx * dx + dy * dy < 9); }
