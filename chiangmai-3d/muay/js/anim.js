@@ -49,8 +49,11 @@ export class Actor {
   }
   /** จุดยืนของท่า ณ เวลา t (พิกัดโลก) */
   spot(t) { const c = this.clip; if (c.loop) return [this.x, this.z, this.yaw]; c.anchor(t, this.b, A3); const [bx, bz, by] = this.base, C = cos(by), S = sin(by); return [bx + C * A3[0] + S * A3[1], bz - S * A3[0] + C * A3[1], by + A3[2]]; }
-  /** ขยับตัวระหว่างท่า (เข้าหาเป้า) dx,dz และหมุน dy ภายในเวลา T วินาที */
-  slide(dx, dz, dy, T) { this.warp = { dx, dz, dy, T, t: 0 }; }
+  /** ขยับตัวระหว่างท่า (เข้าหาเป้า) dx,dz และหมุน dy ภายในเวลา T วินาที; ท่ายืนขาเดียว: ขายืนก้าวตามไปวางทีเดียว ไม่ไถลพื้น */
+  slide(dx, dz, dy, T) {
+    this.warp = { dx, dz, dy, T, t: 0 }; const m = hypot(dx, dz), c = this.clip; if (m < .06 || c.loop || this.lod > 1 || this.fresh < 2) return; const bits = c.plant(min(c.T, this.t + T * this.rate), this.b); if (bits !== 1 && bits !== 2) return;
+    const s = bits - 1, f = this.feet[s], i = LEGS[s][3] * 3; f.on = 0; f.step = { x: this.body.p[i], z: this.body.p[i + 2], t: 0, T: T * .96, h: clamp(m * .13, .02, .075) };
+  }
   /** เดินเวลาของท่า; คืนการเคลื่อนที่ที่ท่าต้องการ (ให้เกมตรวจกำแพงแล้วเรียก put) */
   step(dt) {
     this.dt = dt; const c = this.clip, d = dt * this.rate * (this.hold > 0 ? 0 : 1); this.hold = max(0, this.hold - dt); this.time += dt; this.t += d; if (this.warp) { const w = this.warp, a = ease(min(1, w.t / w.T)); w.t += dt; const b = ease(min(1, w.t / w.T)) - a; this.base[0] += w.dx * b; this.base[1] += w.dz * b; if (w.dy) this.spin(w.dy * b); if (w.t >= w.T) this.warp = null; }

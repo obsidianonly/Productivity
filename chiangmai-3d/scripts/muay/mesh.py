@@ -75,10 +75,18 @@ class Part:
         return self.take(reduce_index(self, self.F, n, wn, wu, err, lock_border, focus))
 
 
+def limbs(W):
+    """น้ำหนักรวมตามแขนขา: รวมกระดูกช่วยและสปริงชายผ้าเข้ากับกระดูกหลัก ผ้าขาซ้ายกับขวาจึงไม่ถูกยุบเข้าหากัน"""
+    from rig import S; Q = np.array(W[:, :22], float)
+    for s in 'LR':
+        for a, b in (('thigh', ('hip', 'thighTw', 'clF', 'clO', 'clB')), ('arm', ('shoulder', 'armTw')), ('fore', ('elbow', 'foreTw')), ('shin', ('knee',))): Q[:, S[a + s]] += W[:, [S[k + s] for k in b]].sum(1)
+    return Q
+
+
 def reduce_index(p, F, n, wn=.6, wu=1.2, err=.05, lock_border=True, focus=None, welded=False):
     import ctypes as c; from meshoptimizer._loader import lib
     f = lib.meshopt_simplifyWithAttributes; P = c.POINTER; f.restype = c.c_size_t; f.argtypes = [P(c.c_uint), P(c.c_uint), c.c_size_t, P(c.c_float), c.c_size_t, c.c_size_t, P(c.c_float), c.c_size_t, P(c.c_float), c.c_size_t, P(c.c_ubyte), c.c_size_t, c.c_float, c.c_uint, P(c.c_float)]
-    A = np.concatenate([p.N, p.UV] + ([focus[:, None]] if focus is not None else []) + [p.W[:, :22] * .35], 1)[:, :28]; A = np.ascontiguousarray(A, np.float32); aw = np.ones(A.shape[1], np.float32); aw[:3] = wn; aw[3:5] = wu
+    A = np.concatenate([p.N, p.UV] + ([focus[:, None]] if focus is not None else []) + [limbs(p.W) * .5], 1)[:, :32]; A = np.ascontiguousarray(A, np.float32); aw = np.ones(A.shape[1], np.float32); aw[:3] = wn; aw[3:5] = wu
     I = np.ascontiguousarray(F, np.uint32).ravel(); V = np.ascontiguousarray(p.V, np.float32); out = np.zeros_like(I); lock = np.ascontiguousarray(p.lock, np.uint8); g = lambda a, t: a.ctypes.data_as(P(t))
     k = f(g(out, c.c_uint), g(I, c.c_uint), len(I), g(V, c.c_float), len(V), 12, g(A, c.c_float), A.shape[1] * 4, g(aw, c.c_float), len(aw), g(lock, c.c_ubyte), int(n) * 3, float(err), 1 if lock_border else 0, None)
     G = out[:k].reshape(-1, 3).astype(np.int64)

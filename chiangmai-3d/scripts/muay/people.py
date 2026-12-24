@@ -31,6 +31,7 @@ class Person:
         """ผิวร่าง; body/head = ชั้นลาย (head=None ใช้ภาพเดียวทั้งตัว)"""
         if mesh: p = H.Proxy(mesh); V, D = self.fit(p); W = p.skin(self.W); F, FU = p.polys(); UV = p.uv; g = np.array([int(r[np.argmax(w)]) in self.gone for r, w in zip(p.refs, p.w)])
         else: V = self.P[:13380]; D = np.stack([q[:13380] - V for q in self.PM], 1); W = self.W[:13380]; F, FU, UV = self.F, self.FU, self.UV; g = np.zeros(13380, bool); g[[v for v in self.gone if v < 13380]] = True
+        if hasattr(hide, 'tuck'): V, W = hide.tuck(V, W, M.tris(np.asarray(F)))
         keep = ~g[F].all(1)
         if hide is not None: keep &= ~hide(V[F], W[F])
         if cloth:
@@ -47,12 +48,13 @@ class Person:
     @staticmethod
     def _ok(F): T = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); return (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
 
-    def wear(self, name, slots=(1, 2), kind=Part.CLOTH, tris=None, drop=None, grow=0., hide=True, group=None, slot2=255, name2=None):
-        """เสื้อผ้า/ผม/รองเท้าสำเร็จรูป; slots = (สีชิ้นบน, สีชิ้นล่าง); drop = ฟังก์ชันตัดชิ้นที่ไม่ใช้"""
+    def wear(self, name, slots=(1, 2), kind=Part.CLOTH, tris=None, drop=None, grow=0., hide=True, group=None, slot2=255, name2=None, calm=0):
+        """เสื้อผ้า/ผม/รองเท้าสำเร็จรูป; slots = (สีชิ้นบน, สีชิ้นล่าง); drop = ฟังก์ชันตัดชิ้นที่ไม่ใช้; calm = เกลี่ยน้ำหนักผ้ากี่รอบ (กันผ้าฉีกใต้รักแร้)"""
         p = H.Proxy(name); V, D = self.fit(p); W = p.skin(self.W); W = np.maximum(W, 0); W /= np.maximum(W.sum(1, keepdims=True), 1e-9); F, FU = p.polys(); F, FU = np.asarray(F), np.asarray(FU); l, put = X.place(name); lab = islands(F, p.n); low = np.array([W[lab == c][:, [S[n + s] for n in ('thigh', 'shin', 'thighTw', 'knee', 'hip') for s in 'LR']].sum(1).mean() for c in range(lab.max() + 1)]); bot = low[lab] > .30; keep = np.ones(len(F), bool)
         if drop: keep = ~np.array([drop(V[lab == c].mean(0), bool(low[c] > .30), c) for c in range(lab.max() + 1)])[lab[F[:, 0]]]
         if hide: self.gone |= {int(v) for v in p.gone if hide is True or hide(self.P[int(v)])}
         T = M.tris(F); N = M.normals(V, T); V = V + N * grow
+        if calm: W = G.relax(V, T, W, calm); D = G.relax(V, T, D.reshape(len(D), -1), calm).reshape(D.shape) if D is not None else None
         if kind == Part.CLOTH and (bot[F[:, 0]] & keep).any() and (~bot[F[:, 0]] & keep).any(): V, keep = self.tuck(V, N, F, bot, keep)
         ok = self._ok(F[keep]); both = lambda f: np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])[ok]; T, TU = both(F[keep]), both(FU[keep]); q = Part.split(V, T, TU, p.uv, N=N, W=W, layer=l, slot=np.where(bot, slots[1], slots[0]), kind=kind, M=D, nl=slot2, name=name2 or name); q.UV = put(q.UV)
         if tris: q = q.simplify(tris, lock_border=True)
@@ -78,10 +80,10 @@ class Person:
     def teeth(self, n=260):
         p = H.Proxy('teeth_teeth_shape04') if False else H.Proxy('teeth_teeth_base'); V, D = self.fit(p); W = p.skin(self.W); F, FU = p.polys(); l, uv = X.swatch('teeth'); q = Part.split(V, M.tris(np.asarray(F)), M.tris(np.asarray(FU)), p.uv, W=W, layer=l, slot=255, kind=Part.HARD, M=D, name='teeth'); q.UV[:] = uv; q = q.simplify(n, err=.2, lock_border=False, wu=0); self.parts.append(q)
 
-    def boxer(self, wraps=True, shorts=True, mongkol=True, bands=True, ankles=True, length=.60, ropes=.55):
+    def boxer(self, wraps=True, shorts=True, mongkol=True, bands=True, ankles=True, length=.47, ropes=.55):
         """เครื่องมวยครบชุด"""
         sk, r = self.sk, self.rig; J = r.J; X_, Y_, Z_ = np.eye(3); gear = X.LAYER['gear']; W = sk.W
-        if shorts: q = G.shorts(sk, gear, X.GEAR['shorts'], slot=1, length=length); q.nl[:] = 2; self.parts.append(q)
+        if shorts: q = G.shorts(sk, gear, X.GEAR['shorts'], slot=1, length=length); q.nl[:] = 2; q.name = 'shorts'; self.parts.append(q)
         for s, sg in (('L', 1), ('R', -1)):
             fo, ha, kn = J[I['fore' + s]], J[I['hand' + s]], getattr(r, 'knuckle' + s)
             if wraps:                                                                # คาดเชือก: ปลายแขนถึงสันหมัด เว้นนิ้วและนิ้วโป้ง
@@ -96,7 +98,7 @@ class Person:
                 for P in (P0, P1): q = G.tail(P, np.linspace(.0075, .0095, 7), [('arm' + s, 0.), ('band' + s, .18), ('band' + s, 1.)], gear, bx, 6, Part.ROPE, 'bandtail', 6, .35); q.nl[:] = 8; self.parts.append(q)
                 q = G.ball(o, .0125, np.eye(R.NS)[S['arm' + s]], gear, (.80, .1), 6, Part.ROPE, name='bandknot'); q.nl[:] = 8; self.parts.append(q)
             if ankles:
-                K, A = J[I['shin' + s]], J[I['foot' + s]]; pick = self.ankled(sk.P, W, s); q = G.shell(sk, None, None, pick, .0030, gear, X.GEAR['knit'], (A - unit(K - A) * .08, A + unit(K - A) * .09), 8, Part.ROPE, 'ankle' + s, seam=(0, 0, -1)); q.nl[:] = 2; self.parts.append(q)
+                self.parts.append(self.ankle(s))
         if mongkol:
             h = J[I['head']]; top = self.P[:13380, 1].max(); eye = H.joints(self.P)['eye.L____head']; c = np.array([0, eye[1] + .062, eye[2] - .078]); tilt = lambda t: .012 * np.cos(t) - .004; bx = X.GEAR['braid']; q, P = G.ring(sk, {'head': 1.}, c, X_, Z_, .0045 + self.o.get('puff', 0), .0095, gear, bx, 6, Part.ROPE, 60, 8, tilt, 'mongkol'); q.nl[:] = 8; self.parts.append(q)
             b = P[30] + np.array([0, -.002, -.012]); self.tail = [b, b + np.array([0, -.075, -.028]), b + np.array([0, -.165, -.040])]; q = G.ball(b, .016, np.eye(R.NS)[S['head']], gear, (.6, .2), 6, Part.ROPE, name='mknot'); q.nl[:] = 8; self.parts.append(q)
@@ -104,10 +106,10 @@ class Person:
                 P = [b + np.array([dx * (q ** .7), -.255 * L * q, -.052 * np.sin(q * 1.9)]) for q in np.linspace(0, 1, 11)]; q = G.tail(P, np.r_[np.linspace(.0062, .0058, 9), .009, .0085], [('head', 0.), ('tail1', .10), ('tail2', .45), ('tail3', .95)], gear, bx, 6, Part.ROPE, 'mtail', 6); q.nl[:] = 8; self.parts.append(q)
 
     def paint_under(self):
-        """กางเกงรัดสีเข้มใต้กางเกงมวย: พองผิวช่วงสะโพกเล็กน้อยแล้วใช้สีผ้า"""
+        """ซับในสีเดียวกับกางเกงมวย: พองผิวช่วงสะโพกเล็กน้อยแล้วใช้สีผ้า ตอนยกขาสูงถ้าผ้านอกตึงแนบตัวจะไม่เห็นรอยต่อ"""
         r = self.rig; J = r.J; sk = self.sk; y1 = J[I['hips']][1] + .06; pick = np.zeros(len(sk.P), bool); legs = sk.W[:, [S[n + s] for n in ('thigh', 'thighTw', 'hip') for s in 'LR']].sum(1) + sk.W[:, 0] + sk.W[:, 1]
-        for s in 'LR': A, K = J[I['thigh' + s]], J[I['shin' + s]]; t = (sk.P - A) @ unit(K - A) / np.linalg.norm(K - A); pick |= (legs > .5) & (t < .30) & (sk.P[:, 1] < y1) & (np.sign(sk.P[:, 0]) == (1 if s == 'L' else -1))
-        q = G.shell(sk, None, None, pick, .0022, X.LAYER['gear'], X.GEAR['cloth'], (J[0], J[0] + np.array([0, .2, 0])), 9, Part.ROPE, 'under'); q.slot[:] = 9; self.parts.append(q)
+        for s in 'LR': A, K = J[I['thigh' + s]], J[I['shin' + s]]; t = (sk.P - A) @ unit(K - A) / np.linalg.norm(K - A); pick |= (legs > .5) & (t < .34) & (sk.P[:, 1] < y1) & (sk.P[:, 0] * (1 if s == 'L' else -1) > -1e-3)
+        q = G.shell(sk, None, None, pick, .0022, X.LAYER['gear'], X.GEAR['cloth'], (J[0], J[0] + np.array([0, .2, 0])), 9, Part.SATIN, 'under'); q.slot[:] = 1; self.parts.append(q)
 
     # ------------------------------------------------------------ ของแต่งตัวคนเมือง
     @property
@@ -135,8 +137,25 @@ class Person:
     def wrapped(self, V, W, s, ropes=.55, m=0.):
         J = self.rig.J; fo = J[I['fore' + s]]; kn = getattr(self.rig, 'knuckle' + s); d = unit(kn - fo); L = np.linalg.norm(kn - fo); t = (V - fo) @ d / L; g = lambda *n: W[..., [S[k + s] for k in n]].sum(-1); return (g('fore', 'foreTw', 'hand', 'f1', 'f2', 'f3', 't1', 't2') > .75) & (t > 1 - ropes + m) & (g('f1', 'f2', 'f3') < .62 - m * 10) & (g('t1', 't2') < .55 - m * 10), t
 
+    def ankle(self, s):
+        """แองเกิลรัดข้อเท้า เว้นส้น"""
+        J = self.rig.J; K, A = J[I['shin' + s]], J[I['foot' + s]]; q = G.shell(self.sk, None, None, self.ankled(self.sk.P, self.sk.W, s), .0030, X.LAYER['gear'], X.GEAR['knit'], (A - unit(K - A) * .08, A + unit(K - A) * .09), 8, Part.ROPE, 'ankle' + s, seam=(0, 0, -1), rim=14); q.nl[:] = 2; return q
+
     def ankled(self, V, W, s, m=0.):
         r = self.rig; K, A = r.J[I['shin' + s]], r.J[I['foot' + s]]; t = (V - A) @ unit(K - A); tz = (V - A) @ r.B[I['foot' + s]][:, 2]; low = W[..., [S[n + s] for n in ('shin', 'foot', 'toe')]].sum(-1) > .9; return low & (t < .085 - m) & (tz < .075 - m) & ~((tz < -.018) & (t < -.022))
+
+    def cuff(self, s):
+        """แองเกิลข้าง s -> ฟังก์ชัน V: (ลึกเข้าใต้ผ้าจากขอบ ลบ = พ้นขอบ, สูงเหนือผ้า, แนวตั้งฉากผ้า, น้ำหนักข้อต่อของผ้าตรงนั้น)"""
+        from mathutils.bvhtree import BVHTree; from mathutils import Vector; from scipy.spatial import cKDTree
+        q = self.ankle(s); t = BVHTree.FromPolygons([tuple(v) for v in q.V], [tuple(map(int, f)) for f in q.F]); e = cKDTree(G.rim(q.V, q.F, 40)); A = self.rig.J[I['foot' + s]]
+        def f(V):
+            d = np.full(len(V), -1.); h = np.full(len(V), -1.); N = np.zeros((len(V), 3)); W = np.zeros((len(V), q.W.shape[1]))
+            for i in np.nonzero(np.linalg.norm(V - A, axis=1) < .18)[0]:
+                c, n, j, r = t.find_nearest(Vector(V[i]), .03)
+                if c is None: continue
+                c = np.array(c); k = e.query(c)[0]; d[i] = k if k > 5e-4 else -max(0, r - .003); N[i] = n; h[i] = (V[i] - c) @ N[i]; a = 1 / np.maximum(np.linalg.norm(q.V[q.F[j]] - c, axis=1), 1e-5); W[i] = a / a.sum() @ q.W[q.F[j]]
+            return d, h, N, W
+        return f
 
     def covered(self, V, N, far=.05):
         """จุดผิวที่อยู่ใต้เสื้อผ้า (ยิงรังสีออกไปเจอผ้า หรือโผล่พ้นผ้าเล็กน้อย)"""
@@ -148,13 +167,28 @@ class Person:
     def under_gear(self, wraps=True, ankles=True, shorts=True):
         """ซ่อนผิวที่อยู่ใต้กางเกงมวย เชือก และแองเกิล กันผิวทะลุ"""
         J = self.rig.J; y0 = J[I['thighL']][1] - .045; y1 = J[I['spine1']][1] + .012; bones = [S[n] for n in ('hips', 'spine1', 'hipL', 'hipR', 'thighTwL', 'thighTwR', 'thighL', 'thighR')]
+        cuff = {s: self.cuff(s) for s in 'LR'} if ankles else {}
         def f(V, W):
             h = np.zeros(len(V), bool)
-            if shorts: h |= (V[:, :, 1].min(1) > y0) & (V[:, :, 1].max(1) < y1) & (W[:, :, bones].sum(2).min(1) > .6)
+            if shorts:
+                m = (V[:, :, 1].max(1) < y1) & (W[:, :, bones].sum(2).min(1) > .6); h |= (V[:, :, 1].min(1) > y0) & m
+                for s, sg in (('L', 1), ('R', -1)): A = J[I['thigh' + s]]; d = J[I['shin' + s]] - A; h |= (((V - A) @ d / (d @ d) < .255) & (V[:, :, 0] * sg > -.006)).all(1) & m      # ซับในคลุมถึง .34 จึงซ่อนผิวได้ถึง .255
             for s in 'LR':
                 if wraps: h |= self.wrapped(V, W, s, m=.02)[0].all(1)
-                if ankles: h |= self.ankled(V, W, s, .012).all(1)
+                if ankles: h |= (cuff[s](V.reshape(-1, 3))[0].reshape(V.shape[:2]) > .014).all(1)
             return h
+        def tuck(V, W, T):
+            """ผิวรอบแองเกิลขยับตามผ้าทุกท่า และอยู่ใต้ผ้าเสมอทั้งหน้า (ขอบลึก 2.5 มม. กลางลึก 6 มม.)"""
+            K = np.array([(i / 4, j / 4, 1 - i / 4 - j / 4) for i in range(5) for j in range(5 - i)]); V = V.copy()
+            for c in cuff.values():
+                for _ in range(3): d, h, N, Q = c(V); b = np.clip((d + .010) / .007, 0, 1)[:, None]; W = W * (1 - b) + Q * b; V = V - N * (np.maximum(0, h + .0025 + .0035 * np.clip(d / .005, 0, 1)) * np.clip(1 + d / .006, 0, 1))[:, None]
+                t = T[(d[T] > -.010).any(1)]; m = np.clip(1 + d / .012, .1, 1)
+                for _ in range(4):      # หน้าผิวใหญ่กว่าส่วนเว้าของผ้า: กดทั้งหน้าลงจนพ้นผ้า
+                    X = np.tensordot(K, V[t].transpose(1, 0, 2), 1); e, h, N, _ = (a.reshape(*X.shape[:2], *a.shape[1:]) for a in c(X.reshape(-1, 3))); g = np.where(e > 0, np.maximum(h + .0018, 0), 0); r = np.arange(len(t)); k = g.argmax(0); g, N, w = g[k, r], N[k, r], K[k]; w = w * m[t] / np.maximum((w * w * m[t]).sum(1), 1e-3)[:, None]; mv = np.zeros((len(V), 3)); big = np.zeros(len(V))
+                    for q in range(3): u = g * w[:, q]; o = np.argsort(u); o = o[u[o] > big[t[o, q]]]; big[t[o, q]] = u[o]; mv[t[o, q]] = N[o] * np.minimum(u[o], .012)[:, None]
+                    V = V - mv
+            return V, W
+        f.tuck = tuck
         return f
 
     # ------------------------------------------------------------ รวมชิ้นและทำระดับความละเอียด
@@ -163,6 +197,8 @@ class Person:
         self.far_hair(); p = M.merge(self.parts); names = np.concatenate([np.full(len(q.F), i) for i, q in enumerate(self.parts)]); 
         if ao:
             step = p; u, inv = np.unique(np.round(p.V / .0012).astype(int), axis=0, return_index=False, return_inverse=True); first = np.full(len(u), -1); inv = inv.ravel(); first[inv[::-1]] = np.arange(len(p.V))[::-1]; big = np.isin(p.kind, [Part.SKIN, Part.CLOTH, Part.SATIN, Part.HARD, Part.ROPE]); occ = p.F[~np.isin(p.kind[p.F[:, 0]], [Part.HAIR, Part.EYE])]; a = M.ao(p.V[first], p.N[first], p.V, occ, 40, .30); p.ao = np.clip(.12 + .95 * a[inv] ** .85, 0, 1); p.ao[p.kind == Part.EYE] = 1; sk = p.kind == Part.SKIN; p.ao[sk] = np.maximum(p.ao[sk], .60); hr = p.kind == Part.HAIR; p.ao[hr] = np.clip(p.ao[hr] * 1.15 + .1, 0, 1)
+            at = np.cumsum([0] + [len(q.V) for q in self.parts]); of = {q.name: slice(at[i], at[i + 1]) for i, q in enumerate(self.parts)}
+            if 'under' in of and 'shorts' in of: from scipy.spatial import cKDTree; p.ao[of['under']] = p.ao[of['shorts']][cKDTree(p.V[of['shorts']]).query(p.V[of['under']])[1]]   # ซับในเงาเท่าผ้านอกที่ทับอยู่
         full = len(p.F); L = []; w = {'body': 1., 'head': 2.6, 'mouth': .1, 'teeth': .5, 'eyes_low-poly': 3}
         for lv, b in enumerate(budget):
             if b is None: L.append(p.F[names != [i for i, q in enumerate(self.parts) if q.name == 'scalp'][0]] if any(q.name == 'scalp' for q in self.parts) else p.F); continue

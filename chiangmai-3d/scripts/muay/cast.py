@@ -2,17 +2,19 @@
 from people import Person
 from mesh import Part
 
-CUT = {'torso/torso-vshape-incr': .35, 'torso/torso-muscle-pectoral-incr': .30, 'torso/torso-muscle-dorsi-incr': .45, 'stomach/stomach-tone-incr': 1., 'armslegs/*-upperarm-shoulder-muscle-incr': .45, 'armslegs/*-upperarm-muscle-incr': .35, 'armslegs/*-lowerarm-muscle-incr': .5, 'armslegs/*-upperleg-muscle-incr': .4, 'armslegs/*-lowerleg-muscle-incr': .7, 'neck/neck-scale-horiz-incr': .35}
+LEG = lambda k: {'armslegs/*-upperleg-muscle-incr': k, 'armslegs/*-lowerleg-muscle-incr': .8, 'armslegs/*-upperleg-scale-horiz-incr': .3 * k, 'armslegs/*-upperleg-scale-depth-incr': .3 * k, 'hip/hip-scale-horiz-incr': .3 * k, 'buttocks/buttocks-volume-incr': .3 * k}      # ต้นขา สะโพก น่อง ให้หนาสมกับลำตัว
+CUT = {'torso/torso-vshape-incr': .05, 'torso/torso-scale-horiz-decr': .25, 'torso/torso-muscle-pectoral-incr': .25, 'torso/torso-muscle-dorsi-incr': .2, 'stomach/stomach-tone-incr': 1., 'armslegs/*-upperarm-shoulder-muscle-incr': .1, 'armslegs/*-upperarm-muscle-incr': .3, 'armslegs/*-lowerarm-muscle-incr': .5, 'neck/neck-scale-horiz-incr': .35, **LEG(.6)}
+LONG = {'armslegs/upperlegs-height-incr': .45}                                                    # หญิง: ต้นขายาวเท่าหน้าแข้ง
 FACE_M = {'head/head-square': .35, 'chin/chin-jaw-drop-incr': .15, 'chin/chin-width-incr': .25, 'nose/nose-scale-horiz-incr': .15, 'eyes/*-eye-scale-incr': .35, 'cheek/*-cheek-bones-incr': .35}
 FACE_F = {'head/head-oval': .5, 'eyes/*-eye-scale-incr': .55, 'mouth/mouth-upperlip-volume-incr': .3, 'mouth/mouth-lowerlip-volume-incr': .3, 'chin/chin-width-decr': .25}
 
 
 def heroM(q):
-    q.wear('hair_short04', (4, 4), Part.HAIR); q.eyes(0, 9); q.teeth(); q.skin('heroM', 'headM', 'body_male_muscle_13290', hide=q.under_gear()); q.boxer(length=.60); q.paint_under()
+    q.wear('hair_short04', (4, 4), Part.HAIR); q.eyes(0, 9); q.teeth(); q.skin('heroM', 'headM', 'body_male_muscle_13290', hide=q.under_gear()); q.boxer(length=.47); q.paint_under()
 
 
 def heroF(q):
-    q.wear('hair_ponytail01', (4, 4), Part.HAIR); q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05); q.eyes(2, 6); q.teeth(); q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True); q.boxer(length=.56); q.paint_under()
+    q.wear('hair_ponytail01', (4, 4), Part.HAIR); q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05, calm=8); q.eyes(2, 6); q.teeth(); q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True); q.boxer(length=.44); q.paint_under()
 
 
 GEN = 'body_male_generic'; GENF = 'body_female_generic'
@@ -31,14 +33,14 @@ def street(q, outfit, hair='hair_short01', skin=('heroM', 'headM'), shoes='shoes
     if wraps or bandana: q.boxer(shorts=False, wraps=wraps, mongkol=bandana, bands=False, ankles=False)
 
 
-m = lambda sex=1, **k: dict(sex=sex, race='asian', **{**dict(muscle=.55, weight=.5, height=.5, prop=.6), **k}); f = lambda **k: m(0, **{**dict(muscle=.45, weight=.45, height=.5, prop=.7, cup=.42, firm=.6), **k})
+m = lambda sex=1, **k: dict(sex=sex, race='asian', **{**dict(muscle=.55, weight=.5, height=.5, prop=.6), **k}); f = lambda extra={}, **k: m(0, **{**dict(muscle=.45, weight=.45, height=.5, prop=.7, cup=.42, firm=.6), **k}, extra={**LONG, **extra})
 SOFT = (9500, 3800, 1200); BIG = (13000, 4600, 1300)
 X = lambda **k: {**{'eyes/*-eye-scale-incr': .3}, **k}
 FAT = {'stomach/stomach-pregnant-incr': .35, 'head/head-fat-incr': .7, 'neck/neck-scale-horiz-incr': .6}; JAW = {'chin/chin-width-incr': .6, 'chin/chin-jaw-drop-incr': .4, 'head/head-square': .7, 'nose/nose-scale-horiz-incr': .4}; THIN = {'head/head-rectangular': .5, 'cheek/*-cheek-bones-incr': .7}
 
 CAST = dict(
     heroM=dict(make=heroM, body=dict(sex=1, muscle=.84, weight=.40, height=.68, prop=.85, extra={**CUT, **FACE_M}), budget=(None, 7000, 1500)),
-    heroF=dict(make=heroF, body=dict(sex=0, muscle=.74, weight=.40, height=.62, prop=.9, cup=.34, firm=.85, extra={'stomach/stomach-tone-incr': .8, 'armslegs/*-upperarm-shoulder-muscle-incr': .25, 'armslegs/*-lowerarm-muscle-incr': .25, 'armslegs/*-upperleg-muscle-incr': .3, 'armslegs/*-lowerleg-muscle-incr': .35, **FACE_F}), budget=(None, 7000, 1500)),
+    heroF=dict(make=heroF, body=dict(sex=0, muscle=.74, weight=.40, height=.62, prop=.9, cup=.34, firm=.85, extra={'stomach/stomach-tone-incr': .8, 'armslegs/*-lowerarm-muscle-incr': .25, 'armslegs/*-upperleg-muscle-incr': .8, 'armslegs/*-lowerleg-muscle-incr': .6, **LONG, **FACE_F}), budget=(None, 7000, 1500)),
     # ---- อันธพาลและโจร
     thugA=dict(make=lambda q: street(q, 'outfit_male_casualsuit04', 'hair_short01', brow=8), body=m(muscle=.66, weight=.45, height=.55, extra=X(**THIN)), budget=SOFT),
     thugB=dict(make=lambda q: street(q, 'outfit_male_casualsuit05', 'hair_short02', shoes='shoes_shoes02', brow=5), body=m(muscle=.6, weight=.38, height=.62, extra=X(**{'nose/nose-hump-incr': .5})), budget=SOFT),
@@ -55,7 +57,7 @@ CAST = dict(
     boss6=dict(make=lambda q: street(q, 'outfit_male_worksuit01', 'hair_short03', shoes='shoes_shoes05', brow=10, top=False, skin=('mid', None), mesh='body_male_muscle_13290'), body=m(muscle=.95, weight=.80, height=.95, age=.58, extra={**JAW, 'stomach/stomach-pregnant-incr': .2, 'neck/neck-scale-horiz-incr': .8}), budget=BIG),
     boss7=dict(make=lambda q: street(q, 'outfit_male_casualsuit02', 'hair_bob02', shoes='shoes_shoes04', brow=9, mask=True), body=m(muscle=.62, weight=.32, height=.56, extra=X(**THIN)), budget=BIG),
     boss8=dict(make=lambda q: (street(q, 'outfit_male_casualsuit03', 'hair_short04', shoes=None, brow=12, skin=('old', None), wraps=True, bandana=True)), body=m(muscle=.74, weight=.42, height=.5, age=.86, extra={**THIN, 'chin/chin-jaw-drop-incr': .3}), budget=BIG),
-    boss9=dict(make=lambda q: (q.wear('hair_short02', (4, 4), Part.HAIR), q.eyes(0, 11), q.teeth(), q.skin('tattoo', 'headM', 'body_male_muscle_13290', hide=q.under_gear()), q.boxer(length=.60), q.paint_under(), q.chain(r=.004, drop=.07)), body=m(muscle=.97, weight=.46, height=.80, prop=.9, extra={**CUT, **JAW, 'torso/torso-vshape-incr': .6}), budget=(17000, 6000, 1500)),
+    boss9=dict(make=lambda q: (q.wear('hair_short02', (4, 4), Part.HAIR), q.eyes(0, 11), q.teeth(), q.skin('tattoo', 'headM', 'body_male_muscle_13290', hide=q.under_gear()), q.boxer(length=.48), q.paint_under(), q.chain(r=.004, drop=.07)), body=m(muscle=.97, weight=.46, height=.80, prop=.9, extra={**CUT, **JAW, 'torso/torso-vshape-incr': .3, 'torso/torso-scale-horiz-decr': .1}), budget=(17000, 6000, 1500)),
     # ---- ตำรวจ ชาวบ้าน ครู
     cop=dict(make=lambda q: street(q, 'outfit_male_casualsuit01', 'hair_short03', shoes='shoes_shoes06', brow=8, cap=dict(police=True, puff=.014), belt='gold'), body=m(muscle=.62, weight=.52, height=.62, extra=X(**{'head/head-square': .4})), budget=SOFT),
     manA=dict(make=lambda q: street(q, 'outfit_male_casualsuit03', 'hair_short01', shoes='shoes_shoes01', brow=6), body=m(muscle=.48, weight=.46, height=.52, extra=X()), budget=SOFT),
@@ -64,8 +66,8 @@ CAST = dict(
     womA=dict(make=lambda q: street(q, 'outfit_female_casualsuit01', 'hair_ponytail01', skin=('heroF', 'headF'), shoes='shoes_shoes02', brow=2, lashes=2, mesh=GENF), body=f(height=.5, extra=FACE_F), budget=SOFT),
     womB=dict(make=lambda q: street(q, 'outfit_toigo_dress_with_tiered_skirt', 'hair_long01', skin=('heroF', 'headF'), shoes='shoes_shoes04', brow=3, lashes=1, mesh=GENF), body=f(weight=.52, height=.46, extra=FACE_F), budget=SOFT),
     womC=dict(make=lambda q: street(q, 'outfit_female_elegantsuit01', 'hair_rehmanpolanski_hair_bun_brown', skin=('oldF', None), shoes='shoes_shoes06', brow=4, lashes=0, mesh=GENF), body=f(muscle=.36, weight=.6, height=.32, age=.93), budget=SOFT),
-    kruM=dict(make=lambda q: (street(q, None, 'hair_short04', shoes=None, brow=12, skin=('old', None)), q.boxer(length=.62, wraps=False, bands=True, ankles=True), q.paint_under()), body=m(muscle=.74, weight=.44, height=.52, age=.84, prop=.8, extra={'torso/torso-vshape-incr': .2, 'stomach/stomach-tone-incr': .4}), budget=BIG),
-    kruF=dict(make=lambda q: (q.wear('hair_rehmanpolanski_hair_bun_brown', (4, 4), Part.HAIR), q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05), q.eyes(1, 2), q.teeth(), q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True), q.boxer(length=.60, mongkol=False), q.paint_under()), body=f(muscle=.6, weight=.42, height=.56, age=.6, extra=FACE_F), budget=BIG),
+    kruM=dict(make=lambda q: (street(q, None, 'hair_short04', shoes=None, brow=12, skin=('old', None)), q.boxer(length=.49, wraps=False, bands=True, ankles=True), q.paint_under()), body=m(muscle=.74, weight=.44, height=.52, age=.84, prop=.8, extra={'torso/torso-vshape-incr': .2, 'stomach/stomach-tone-incr': .4}), budget=BIG),
+    kruF=dict(make=lambda q: (q.wear('hair_rehmanpolanski_hair_bun_brown', (4, 4), Part.HAIR), q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05, calm=8), q.eyes(1, 2), q.teeth(), q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True), q.boxer(length=.48, mongkol=False), q.paint_under()), body=f(muscle=.6, weight=.42, height=.56, age=.6, extra=FACE_F), budget=BIG),
 )
 
 

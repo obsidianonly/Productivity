@@ -44,6 +44,20 @@ def skin(file, box=None, size=N, tone=1.):
     im = Q.load(T(file), size, box); g = gray(im); return Q.layer(im * tone, Q.bump(g, 1.2, 9, .55) * .6 + Q.bump(g, 4, 40, .5) * .4)
 
 
+def leg_tone(im, box=(0, 0, 1, 1)):
+    """ผิวขาในภาพต้นฉบับเข้มและแดงกว่าอกมาก ทำให้ขาดูเป็นคนละคนกับลำตัว: เกลี่ยสีแต่ละส่วนเข้าหาสีอก โดยไล่ตามน้ำหนักข้อต่อ (เก็บเงาและรายละเอียดผิวไว้)"""
+    import rig as R; P = H.body(1., .5, .7, .45, .55, .7); r = R.Rig(P); W = R.skin_weights(r, P); F, FU, uv = H.faces(); ok = (F < 13380).all(1); F, FU = F[ok], FU[ok]; C = lambda *n: W[:, [R.S[b + s] for b in n for s in 'LR']].sum(1)
+    A = np.stack([C('thigh', 'thighTw') + (C('hip') if 'hipL' in R.S else 0), C('shin'), C('foot'), W[:, [R.S['chest'], R.S['spine2']]].sum(1), np.ones(len(W))], 1); a = np.zeros((len(uv), 5), np.float32); a[FU.ravel()] = A[F.ravel()]
+    x0, y0, x1, y1 = box; u = np.stack([(uv[:, 0] - x0) / (x1 - x0), 1 - ((1 - uv[:, 1]) - y0) / (y1 - y0)], 1); w, h = im.shape[1], im.shape[0]; T3 = np.concatenate([FU[:, [0, 1, 2]], FU[:, [0, 2, 3]]]); p = u[T3]; T3 = T3[(p > -.02).all((1, 2)) & (p < 1.02).all((1, 2))]
+    g, m = Q.raster(u, T3, a, w, h); g = Q.grow(g, m, 24); g[~m & (nd.distance_transform_edt(~m) > 24)] = 0; c = im[..., :3].astype(np.float32); mean = lambda k: c[m & (g[..., k] > .8)].mean(0); chest = mean(3); G = np.ones_like(c)
+    for k, t in enumerate(LEG_TONE):
+        q = (m & (g[..., k] > .4)).astype(np.float32); lo = np.stack([nd.gaussian_filter(c[..., i] * q, w * .018) for i in range(3)], 2) / (nd.gaussian_filter(q, w * .018)[..., None] + 1e-3); near = np.where(nd.gaussian_filter(q, w * .018)[..., None] > .05, lo, mean(k)); G += g[..., k:k + 1] * (chest * t / (mean(k) * .35 + near * .65) - 1)      # เกลี่ยรอยแดงเฉพาะแห่ง (เข่า ข้อเท้า) ด้วย
+    o = im.copy(); o[..., :3] = np.clip(c * G, 0, 255).round().astype(np.uint8); return o
+
+
+LEG_TONE = (.965, .925, .95)                                                                      # ต้นขา หน้าแข้ง เท้า เทียบกับสีอก
+
+
 def dye(name, size, heal=None, src=None, contrast=1.):
     """ผ้าโทนเทา ย้อมสีได้ในเกม"""
     im = Q.load(T(name + '_dye.jpg'), size)
@@ -81,21 +95,22 @@ def braid(w, h, n=9, seed=2):
 def shorts(w=N, h=N // 2):
     """กางเกงมวยรอบตัว: กลางภาพ = ด้านหน้า, ขอบซ้ายขวา = กลางหลัง; R เงา, G แถบสี, B ปัก, A นูน"""
     k = 2; W, H_ = w * k, h * k; F = 'Loma-Bold.otf'; path = '/usr/share/fonts/opentype/tlwg/'; g = Image.new('L', (W, H_), 0); b = Image.new('L', (W, H_), 0); dg, db = ImageDraw.Draw(g), ImageDraw.Draw(b); band = int(H_ * .205)
+    V = 1.95                                                                                # ชายขากางเกงถูกย่อแนวตั้งตอนหุ้มตัว จึงวาดลายให้สูงกว่าจริงเท่านี้
     # แถบข้างขา โค้งผ่าสองข้าง
     for s in (-1, 1):
         c = W / 2 + s * W * .245
         for t, e in ((.052, 0), (.030, 1)):
             P = [(c + s * -W * t * (.45 + .55 * q ** 1.5), band + (H_ - band) * q) for q in np.linspace(0, 1, 30)] + [(c + s * W * t * (.45 + .55 * q ** 1.5), band + (H_ - band) * q) for q in np.linspace(1, 0, 30)]; dg.polygon(P, fill=255 if e == 0 else 0)
-        for q in np.linspace(.12, .92, 6): y = band + (H_ - band) * q; r = W * .0125 * (.7 + .5 * q); db.polygon([(c, y - r * 1.5), (c + r, y), (c, y + r * 1.5), (c - r, y)], fill=255)
+        for q in np.linspace(.13, .84, 5): y = band + (H_ - band) * q; r = W * .0125 * (.7 + .5 * q); db.polygon([(c, y - r * V), (c + r, y), (c, y + r * V), (c - r, y)], fill=255)
     dg.rectangle([0, H_ - int(H_ * .034), W, H_], fill=255); dg.rectangle([0, H_ - int(H_ * .058), W, H_ - int(H_ * .046)], fill=255); dg.rectangle([0, band - int(H_ * .012), W, band], fill=255)
     f = ImageFont.truetype(path + F, int(band * .66)); s = 'มวยไทย'; L = db.textlength(s, font=f); db.text((W / 2 - L / 2, band * .10), s, font=f, fill=255)
-    f2 = ImageFont.truetype(path + F, int(H_ * .078)); s = 'เชียงใหม่'; L = db.textlength(s, font=f2)
-    im = Image.new('L', (int(L) + 40, int(H_ * .30)), 0); ImageDraw.Draw(im).text((20, 20), s, font=f2, fill=255)
-    b.paste(255, (int(W * .622 - im.width / 2), int(H_ * .64)), im)
+    f2 = ImageFont.truetype(path + F, int(H_ * .066)); s = 'เชียงใหม่'; L = db.textlength(s, font=f2)
+    im = Image.new('L', (int(L) + 40, int(H_ * .30)), 0); ImageDraw.Draw(im).text((20, 20), s, font=f2, fill=255); im = im.crop((0, 20 - 8, im.width, 20 + int(H_ * .066 * 1.45))); im = im.resize((im.width, int(im.height * V)), Image.LANCZOS)
+    b.paste(255, (int(W * .622 - im.width / 2), int(H_ * .66 - im.height / 2)), im)
     # ลายประจำยามฝั่งขาอีกข้าง
-    cx, cy, r = W * .368, H_ * .69, H_ * .088
-    for a in range(8): t = a * np.pi / 4; u = r * (1 if a % 2 == 0 else .72); db.polygon([(cx, cy), (cx + np.cos(t - .28) * u * .55, cy + np.sin(t - .28) * u * .55), (cx + np.cos(t) * u, cy + np.sin(t) * u), (cx + np.cos(t + .28) * u * .55, cy + np.sin(t + .28) * u * .55)], fill=255)
-    db.ellipse([cx - r * .24, cy - r * .24, cx + r * .24, cy + r * .24], fill=0); db.ellipse([cx - r * .13, cy - r * .13, cx + r * .13, cy + r * .13], fill=255)
+    cx, cy, r = W * .368, H_ * .64, W * .034; at = lambda a, u: (cx + np.cos(a) * u, cy + np.sin(a) * u * V); disc = lambda u, c: db.ellipse([cx - u, cy - u * V, cx + u, cy + u * V], fill=c)
+    for a in range(8): t = a * np.pi / 4; u = r * (1 if a % 2 == 0 else .72); db.polygon([(cx, cy), at(t - .28, u * .55), at(t, u), at(t + .28, u * .55)], fill=255)
+    disc(r * .24, 0); disc(r * .13, 255)
     g, b = (np.asarray(q.resize((w, h), Image.LANCZOS), np.float32) / 255 for q in (g, b)); y, x = np.mgrid[0:h, 0:w].astype(np.float32); rn = np.random.default_rng(5); bd = h * .205; n1 = nd.gaussian_filter1d(rn.normal(size=w), 3, mode='wrap'); n2 = nd.gaussian_filter1d(rn.normal(size=w), 9, mode='wrap'); n1 /= n1.std(); n2 /= n2.std(); t = np.clip((y - bd) / (h - bd), 0, 1); el = np.sin(x * 2 * np.pi / 7.1) * .5 + n1[None] * .35; z = np.where(y < bd, np.sin(y * 2 * np.pi / (bd / 4)) * .45 + el * .35, (n1[None] * np.exp(-t * 3.2) * .55 + n2[None] * (.25 + .5 * t)) * np.clip(t * 9, 0, 1)); z += b * .30 + nd.gaussian_filter(b, 1) * .2; stitch = ((np.abs(y - (h * .944)) < 1.2) & (x % 7 < 4)); z[stitch] -= .4
     o = np.zeros((h, w, 4), np.float32); o[..., 0] = np.clip(.90 + .045 * z - .20 * np.exp(-((y - bd) / 4.5) ** 2) - .10 * np.exp(-((y - h * .966) / 2.) ** 2), 0, 1) * 255; o[..., 1] = g * 255; o[..., 2] = b * 255; o[..., 3] = 128 + np.clip(z, -1.6, 1.6) * 55; return np.clip(o, 0, 255).astype(np.uint8)
 
@@ -110,6 +125,7 @@ def build():
     L = {}; B = lambda f, tone=1.: (skin(f, BODY, tone=tone), skin(f, HEAD, tone=tone))
     L['heroM'], L['headM'] = B('skin_young_asian_male.jpg'); L['heroF'], L['headF'] = B('skin_young_asian_female.jpg')
     L['mid'], L['old'], L['oldF'] = skin('skin_middleage_asian_male.jpg'), skin('skin_old_asian_male.jpg'), skin('skin_old_asian_female.jpg')
+    for n in ('heroM', 'heroF', 'mid', 'old', 'oldF'): L[n] = leg_tone(L[n], BODY if n[:4] == 'hero' else (0, 0, 1, 1))
     L['shirt'] = dye('outfit_male_casualsuit01', N); L['long'] = dye('outfit_male_casualsuit02', N, [(.555, .165, .062, .062)], [(-.38, .10)]); L['tee'] = dye('outfit_male_casualsuit04', N, [(.555, .165, .062, .062)], [(-.38, .10)]); L['jacket'] = dye('outfit_male_casualsuit05', N); L['white'] = dye('outfit_male_casualsuit06', N, [(.24, .135, .05, .03), (.555, .16, .10, .045)], [(0, .12), (0, .12)])
     for l in ('packA', 'packB', 'packC'): L[l] = np.zeros((N, N, 4), np.uint8); L[l][..., 3] = 128
     fix = dict(outfit_female_casualsuit01=([(.78, .23, .075, .09)], [(-.55, .0)]), outfit_female_casualsuit02=([(.78, .23, .075, .09)], [(-.55, .0)]))

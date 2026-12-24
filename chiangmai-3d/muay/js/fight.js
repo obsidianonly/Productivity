@@ -52,7 +52,7 @@ export class Fighter {
   /** เริ่มออกอาวุธใส่เป้า T; lunge = ระยะที่ยอมพุ่งเข้าหาเพิ่ม */
   attack(clip, T, { lunge = .35, data, rate = 1, late = 0, lead = 0 } = {}) {
     const F = this.F, a = this.a, c = F.lib.get(clip), R = F.reach(clip), m = data || (this.team === 'hero' ? BASIC[clip] : FOE[clip]) || FOE.hay; this.act(clip, 'atk', { blend: this.team === 'hero' ? .11 : .16, rate: this.rate * rate, at: late }); this.mv = { ...m, clip, c, T: T || null, hits: 0 }; this.target = T || null;
-    if (T) { const lt = lead * R.t, lx = (T.vx || 0) * lt, lz = (T.vz || 0) * lt, yaw = atan2(T.x + lx - a.x, T.z + lz - a.z), d = hypot(T.x + lx - a.x, T.z + lz - a.z), q0 = F.spotOn(T, R.ev, this), pt = q0 && [q0[0] + lx, q0[1], q0[2] + lz], dx = sin(yaw), dz = cos(yaw), far = pt ? (pt[0] - a.x) * dx + (pt[2] - a.z) * dz : d - .12, w = clamp(far - R.z * a.sc, -.30, lunge), t = max(.08, (R.t - late) * .92); a.slide(dx * w, dz * w, wrap(yaw - a.yaw), t); if (d < R.z * a.sc + .7 + lunge) this.sight(R.ev, T); a.look = null; this.lookAt(T); }
+    if (T) { const lt = lead * R.t, lx = (T.vx || 0) * lt, lz = (T.vz || 0) * lt, yaw = atan2(T.x + lx - a.x, T.z + lz - a.z), d = hypot(T.x + lx - a.x, T.z + lz - a.z), q0 = F.spotOn(T, R.ev, this), pt = q0 && [q0[0] + lx, q0[1], q0[2] + lz], dx = sin(yaw), dz = cos(yaw), far = pt ? (pt[0] - a.x) * dx + (pt[2] - a.z) * dz : d - .12, w = clamp(far - R.z * a.sc, -.30 - max(0, (c.end?.[0]?.[1] || 0) - .3) * .8, lunge), t = max(.08, min(.13 + abs(w) * .22, (R.t - late) * .92)); a.slide(dx * w, dz * w, wrap(yaw - a.yaw), t); if (d < R.z * a.sc + .7 + lunge) this.sight(R.ev, T); a.look = null; this.lookAt(T); }
     return this;
   }
   /** เล็งอาวุธชิ้นถัดไปเข้าจุดบนตัวเป้า */
