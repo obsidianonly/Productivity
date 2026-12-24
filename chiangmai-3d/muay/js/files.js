@@ -36,6 +36,8 @@ export const FILES = [
   { path: 'muay/data/cast-boss8.bin', bytes: 217334 },
   { path: 'muay/data/cast-boss9.bin', bytes: 287227 },
   { path: 'muay/data/cast-cop.bin', bytes: 173383 },
+  { path: 'muay/data/cast-heroC.bin', bytes: 298666 },
+  { path: 'muay/data/cast-heroE.bin', bytes: 311219 },
   { path: 'muay/data/cast-heroF.bin', bytes: 609353 },
   { path: 'muay/data/cast-heroM.bin', bytes: 536345 },
   { path: 'muay/data/cast-kruF.bin', bytes: 226117 },
@@ -75,4 +77,8 @@ export const FILES = [
   { path: 'muay/tex/cast-18.webp', bytes: 86088 },
   { path: 'muay/tex/cast-19.webp', bytes: 218304 },
   { path: 'muay/tex/cast-20.webp', bytes: 145366 },
+  { path: 'muay/tex/cast-21.webp', bytes: 44410 },
+  { path: 'muay/tex/cast-22.webp', bytes: 87746 },
+  { path: 'muay/tex/cast-23.webp', bytes: 43864 },
+  { path: 'muay/tex/cast-24.webp', bytes: 87414 },
 ];

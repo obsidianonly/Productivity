@@ -2,6 +2,7 @@
 import { CAMP, KRUS } from './zones.js';
 import { SKILLS, SKILL, SCHOOL, CHAIN, AFTER, BTN, TRIG } from './moves.js';
 import { lookOf, heroTint } from './looks.js';
+import { HEROES } from './heroes.js';
 import { RANK } from './grow.js';
 import { wrap } from './anim.js';
 const { hypot, min, max, atan2, random, PI, sin, cos, round, floor, abs, exp } = Math, rand = (a, b) => a + random() * (b - a), pick = a => a[floor(random() * a.length)];
@@ -12,8 +13,10 @@ export const DRILLS = [
 ];
 export const DRILL = Object.fromEntries(DRILLS.map(d => [d.id, d])), GRADE = [['S', .92, .5], ['A', .78, .36], ['B', .58, .22], ['C', 0, .10]];
 const AT = { sack: [-3.9, -1.7], banana: [3.9, -2.3], kru: [0, 0], rope: [2.4, 3.1], a: CAMP.ring, b: [4.6, 1.2] }, Y = y => y;
+/** ระดับเป้าของแมวกับช้างที่แขนขาสั้น */
+const LOW = { head: 1.20, body: .88, leg: .50 };
 /** เป้าที่ไม่ใช่คน: ให้หมัดเท้าเล็งเข้าผิวของมัน */
-const target = (x, z, g, r, h = { head: 1.40, body: 1.12, leg: .66 }) => { const p = new Float32Array(66); p[16] = g + 1.35; const T = { x, z, yaw: 0, s: 'prop', mode: 'fight', team: 'prop', alive: true, out: false, giant: false, hp: 1, angle: () => 0, from: null }; T.a = { sc: 1, g, x, z, body: { p }, pt: n => { const E = T.from || { x, z: z + 1 }, d = hypot(E.x - x, E.z - z) || 1, y = /^(jaw|face|chin|nape)/.test(n) ? h.head : /^thi/.test(n) ? h.leg : h.body; return [x + (E.x - x) / d * r, g + y, z + (E.z - z) / d * r]; } }; return T; };
+const target = (x, z, g, r, h = { head: 1.40, body: 1.12, leg: .66 }) => { const p = new Float32Array(66); p[16] = g + 1.35; const T = { x, z, yaw: 0, s: 'prop', mode: 'fight', team: 'prop', alive: true, out: false, giant: false, hp: 1, angle: () => 0, from: null }; T.a = { sc: 1, g, x, z, body: { p }, pt: n => { const E = T.from || { x, z: z + 1 }, d = hypot(E.x - x, E.z - z) || 1, k = T.from?.a?.fit ? LOW : h, y = /^(jaw|face|chin|nape)/.test(n) ? k.head : /^thi/.test(n) ? k.leg : k.body; return [x + (E.x - x) / d * r, g + y, z + (E.z - z) / d * r]; } }; return T; };
 
 export class Camp {
   constructor({ S, nav, grow, save, ui, snd, story, police, say }) {
@@ -51,7 +54,7 @@ export class Camp {
   /** จุดยืนประจำของนักมวยตอนฝึก ออกอาวุธแล้วถอยกลับมาที่เดิม */
   post(h, x, z, yaw = PI) { this.set(h, x, z, yaw); this.S.H.post = [x, z, yaw]; }
   set(f, x, z, yaw) { f.settle(0); f.vx = f.vz = 0; f.want.x = f.want.z = 0; f.a.warpTo(x, z, yaw); f.a.g = f.a.floor = this.S.ground.height(x, z); }
-  shot(x, y, z, tx, ty, tz, fov = 44, fit = .92) { const [cx, cz] = this.c, g = this.g; this.S.cam.shot = { x: cx + x, y: g + y, z: cz + z, tx: cx + tx, ty: g + .9, tz: cz + tz, fov, fit, in: .01 }; }
+  shot(x, y, z, tx, ty, tz, fov = 44, fit = .92) { const [cx, cz] = this.c, g = this.g; this.S.cam.shot = { x: cx + x, y: g + y, z: cz + z, tx: cx + tx, ty: g + .9, tz: cz + tz, fov, fit: fit * (this.hero.a.fit ? 1.22 : 1), in: .01 }; }
   start(id, q, skill, les = null) {
     const S = this.S, h = this.hero, H = S.H, s = this.save.s, d = DRILL[id], [cx, cz] = this.c, at = q.k.camp ? [cx, cz] : [q.f.home[0], q.f.home[1]]; this.ui.close(); this.story.stop = true; this.run = { id, q, d, les, t: les ? -1.1 : -3.2, n: 0, ok: 0, sc: 0, max: 1, skill, kru: q.f, log: [], at }; const r = this.run;
     this.ui.fade(() => {
@@ -75,14 +78,14 @@ export class Camp {
   tick_rope(r, dt, h) { this.miss(r); const n = r.notes.find(q => q.t > r.t - .1) || r.notes.at(-1), T = n.T; h.a.rate = h.a.clip.T / T; const bad = r.notes.filter(q => q.s < 0).length; if (bad > (r.bad || 0)) { r.bad = bad; this.S.cam.shake(.01); this.snd.scuff(); h.a.hit(0, 1, .35); } if (r.t > r.notes.at(-1).t + 1) this.finish(r.sc / r.max, [`ตรงจังหวะ ${r.ok} จาก ${r.max}`]); }
   miss(r) { for (const q of r.notes) if (!q.s && r.t - q.t > .22) { q.s = -1; r.streak = 0; this.ui.judge('พลาด', 0); } }
   /** ออกอาวุธใส่เป้าที่ไม่ใช่คน */
-  hitProp(r, b, rate = 1.15) { const h = this.hero, L = CHAIN[b]; if (!L) return; const c = r.last && r.lastT > r.t - 1.1 && r.last[0] === b ? L[(L.indexOf(r.last[1]) + 1) % L.length] || L[0] : r.last && r.lastT > r.t - 1.1 && AFTER[b]?.[r.last[1]] || L[0], k = c === 'elbSpin' ? 'elbR' : c === 'kickLow' && r.id === 'pads' ? 'kickMid' : c; r.last = [b, c]; r.lastT = r.t; h.arm(true); h.attack(k, r.T, { lunge: .7, rate }); h.mv.out = h.a.clip.T * .8; h.a.feel(.6); this.snd.whoosh({ p: .25, k: .75, n: .5, e: .4 }[b]); if (random() < .5) this.snd.kiai(/F/.test(this.save.s.who) ? 215 : 132); }
+  hitProp(r, b, rate = 1.15) { const h = this.hero, L = CHAIN[b]; if (!L) return; const c = r.last && r.lastT > r.t - 1.1 && r.last[0] === b ? L[(L.indexOf(r.last[1]) + 1) % L.length] || L[0] : r.last && r.lastT > r.t - 1.1 && AFTER[b]?.[r.last[1]] || L[0], k = c === 'elbSpin' ? 'elbR' : c === 'kickLow' && r.id === 'pads' ? 'kickMid' : c; r.last = [b, c]; r.lastT = r.t; h.arm(true); h.attack(k, r.T, { lunge: .7, rate }); h.mv.out = h.a.clip.T * .8; h.a.feel(.6); this.snd.whoosh({ p: .25, k: .75, n: .5, e: .4 }[b]); if (random() < .5) this.snd.kiai(HEROES[this.save.s.who].voice); }
   contact(A, e, Q) {
     const r = this.run, T = A.mv?.T; if (!r || !T || T !== r.T && T !== r.kru) return; const w = { punch: .55, elbow: .6, knee: .7, kick: .85, push: .6 }[e.k] || .5; this.snd.hit(w, /^elb/.test(e.b) ? 'elbow' : e.k, 0, 0); this.S.fx.dust(Q[0], Q[1] - .05, Q[2], 3, .8, .07); this.S.cam.shake(.006 + w * .010); A.a.hold = .035; const d = hypot(T.x - A.x, T.z - A.z) || 1, dx = (T.x - A.x) / d, dz = (T.z - A.z) / d;
     if (r.id === 'bag') { this.swing[2] += dx * w * 1.5; this.swing[3] += dz * w * 1.5; } else if (r.id === 'banana') { this.bend[1] += (r.power || .5) * 3.2; } else { const K = r.kru; if (K.s === 'free' || K.s === 'show') { if (K.pads) { K.act(r.low ? 'padLowHit' : 'padHit', 'show', { blend: .06 }); K.onEnd = () => { if (this.run === r) this.holdPads(r, r.keys ? r.keys[r.i] : 'p'); }; } if (r.base) K.a.slide(r.base[0] - K.x, r.base[1] - K.z, 0, .4); K.a.hit(dx, dz, w * .3); } }
   }
 
   // ---------------------------------------------------------------- ต้นกล้วย: จับจังหวะแรง
-  go_banana(r, h) { const [x, z] = this.P('banana'); this.post(h, x, z + 1.25); r.kind = 'gauge'; r.T = target(x, z, this.g, .14, { head: 1.35, body: .98, leg: .55 }); r.T.from = h; r.max = 8; r.zone = [.62, .22]; r.ph = 0; h.arm(true); this.S.H.tap = b => { if (r.t < 0 || r.wait > 0 || r.n >= r.max) return true; const v = r.v, [c, w] = r.zone, o = abs(v - c) / (w / 2), g = o < .45 ? 3 : o < 1 ? 2 : o < 1.7 ? 1 : 0; r.n++; r.sc += [0, .4, .8, 1][g]; if (g > 1) r.ok++; r.power = [.3, .6, .9, 1.25][g]; r.wait = 1.05; this.ui.judge(['เบาไป', 'พอได้', 'หนักแน่น', 'เต็มแรง'][g], g); h.arm(true); h.attack(['kickMid', 'kickLow', 'kickLeft', 'kickHigh'][r.n % 4], r.T, { lunge: .8, rate: [.85, .95, 1.05, 1.15][g] }); h.a.feel(.8); this.snd.whoosh(.8); this.snd.kiai(/F/.test(this.save.s.who) ? 215 : 132, g === 3); return true; }; this.shot(AT.banana[0] - 2.7, 1.45, AT.banana[1] + 2.5, AT.banana[0] + .1, 1.05, AT.banana[1] + .55); }
+  go_banana(r, h) { const [x, z] = this.P('banana'); this.post(h, x, z + 1.25); r.kind = 'gauge'; r.T = target(x, z, this.g, .14, { head: 1.35, body: .98, leg: .55 }); r.T.from = h; r.max = 8; r.zone = [.62, .22]; r.ph = 0; h.arm(true); this.S.H.tap = b => { if (r.t < 0 || r.wait > 0 || r.n >= r.max) return true; const v = r.v, [c, w] = r.zone, o = abs(v - c) / (w / 2), g = o < .45 ? 3 : o < 1 ? 2 : o < 1.7 ? 1 : 0; r.n++; r.sc += [0, .4, .8, 1][g]; if (g > 1) r.ok++; r.power = [.3, .6, .9, 1.25][g]; r.wait = 1.05; this.ui.judge(['เบาไป', 'พอได้', 'หนักแน่น', 'เต็มแรง'][g], g); h.arm(true); h.attack(['kickMid', 'kickLow', 'kickLeft', 'kickHigh'][r.n % 4], r.T, { lunge: .8, rate: [.85, .95, 1.05, 1.15][g] }); h.a.feel(.8); this.snd.whoosh(.8); this.snd.kiai(HEROES[this.save.s.who].voice, g === 3); return true; }; this.shot(AT.banana[0] - 2.7, 1.45, AT.banana[1] + 2.5, AT.banana[0] + .1, 1.05, AT.banana[1] + .55); }
   tick_banana(r, dt) { r.ph += dt * (1.5 + r.n * .26); r.v = .5 - .5 * cos(r.ph * PI); if (r.wait > 0 && (r.wait -= dt) <= 0) { r.zone = [rand(.28, .86), max(.11, .22 - r.n * .015)]; if (r.n >= r.max) { this.finish(r.sc / r.max, [`เตะเข้าช่องทอง ${r.ok} จาก ${r.max}`]); return; } } this.ui.gauge(r.v, r.zone, r.n, r.max); }
 
   // ---------------------------------------------------------------- เป้าล่อ: ครูขาน เราตาม

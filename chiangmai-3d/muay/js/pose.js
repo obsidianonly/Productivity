@@ -1,4 +1,5 @@
 // กระดูกและมุมหมุน: ควอเทอร์เนียน (x,y,z,w) เก็บเรียงในตารางเดียว, สูตรกระดูกช่วยตรงกับ scripts/muay/rig.py
+import { chains } from './toon.js';
 export const BONES = ['hips', 'spine1', 'spine2', 'chest', 'neck', 'head', 'claL', 'armL', 'foreL', 'handL', 'claR', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
 export const PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
 export const NB = 22, NS = 58, B = Object.fromEntries(BONES.map((n, i) => [n, i]));
@@ -50,12 +51,12 @@ export function untwist(r, o, l, i, kind, s, keep) {
 
 export class Rig {
   /** ข้อมูลโครงของตัวละครหนึ่งแบบ (จากไฟล์ cast-*.bin) */
-  constructor(m) { Object.assign(this, { o: Float64Array.from(m.o), J: Float64Array.from(m.J), Bq: Float64Array.from(m.B), stand: m.stand, leg: m.leg, sole: m.sole, ball: m.ball, height: m.height, tip: m.tip, arm: m.arm }); const u = this.o; for (const [k, g] of [['L', 1], ['R', -1]]) { const a = unit(...m.tip['t1' + k]), b = unit(...m.tip['t2' + k]), d1 = unit(-g * .52, -.78, .30), d2 = unit(-g * .30, -.42, -.85), q = turn(new Float64Array(4), 0, ...a, ...d1), c = unrot([0, 0, 0], 0, q, 0, ...d2); this['th' + k] = [q, turn(new Float64Array(4), 0, ...b, ...c)]; } this.L = { thigh: Math.hypot(u[45], u[46], u[47]), shin: Math.hypot(u[48], u[49], u[50]), arm: Math.hypot(u[24], u[25], u[26]), fore: Math.hypot(u[27], u[28], u[29]) }; }
+  constructor(m) { Object.assign(this, { o: Float64Array.from(m.o), J: Float64Array.from(m.J), Bq: Float64Array.from(m.B), stand: m.stand, leg: m.leg, sole: m.sole, ball: m.ball, height: m.height, tip: m.tip, arm: m.arm, toon: m.toon || null, pts: m.pts || null }); const u = this.o; for (const [k, g] of [['L', 1], ['R', -1]]) { const a = unit(...m.tip['t1' + k]), b = unit(...m.tip['t2' + k]), d1 = unit(-g * .52, -.78, .30), d2 = unit(-g * .30, -.42, -.85), q = turn(new Float64Array(4), 0, ...a, ...d1), c = unrot([0, 0, 0], 0, q, 0, ...d2); this['th' + k] = [q, turn(new Float64Array(4), 0, ...b, ...c)]; } this.L = { thigh: Math.hypot(u[45], u[46], u[47]), shin: Math.hypot(u[48], u[49], u[50]), arm: Math.hypot(u[24], u[25], u[26]), fore: Math.hypot(u[27], u[28], u[29]) }; }
 }
 
 /** ท่าของตัวละครหนึ่งตัว: มุมเทียบข้อแม่ q, มุมโลก w, ตำแหน่งข้อโลก p */
 export class Body {
-  constructor(rig) { this.rig = rig; this.q = new Float64Array(NB * 4); this.w = new Float64Array(NS * 4); this.p = new Float64Array(NS * 3); this.root = [0, 0, 0]; this.spring = new Float64Array(12 * 4); for (let i = 0; i < NB; i++) this.q[i * 4 + 3] = 1; for (let i = 0; i < 12; i++) this.spring[i * 4 + 3] = 1; this.grip = [1, 1]; this.k = 1; }
+  constructor(rig) { this.rig = rig; this.q = new Float64Array(NB * 4); this.w = new Float64Array(NS * 4); this.p = new Float64Array(NS * 3); this.root = [0, 0, 0]; this.spring = new Float64Array(12 * 4); for (let i = 0; i < NB; i++) this.q[i * 4 + 3] = 1; for (let i = 0; i < 12; i++) this.spring[i * 4 + 3] = 1; this.grip = [1, 1]; this.k = 1; this.chains = rig.toon ? chains(rig) : null; }
   /** คำนวณมุมและตำแหน่งโลกจากมุมข้อต่อ; k = ขนาดตัว */
   fk() {
     const { q, w, p, rig: { o }, k } = this; for (let j = 0; j < 4; j++) w[j] = q[j]; p[0] = this.root[0]; p[1] = this.root[1]; p[2] = this.root[2];
@@ -72,6 +73,7 @@ export class Body {
       const y = q[h + 3] < 0 ? Math.atan2(-q[h + 1], -q[h + 3]) : Math.atan2(q[h + 1], q[h + 3]); C[8] = 0; C[9] = Math.sin(y * .5); C[10] = 0; C[11] = Math.cos(y * .5); mul(w, b + 12, w, f, C, 8);
       untwist(C, 0, q, t, 'thigh', g, 0); mul(C, 4, w, 0, C, 0); mix(w, b + 16, w, 0, C, 4, .5); untwist(C, 0, q, t, 'thigh', g, .5); mul(w, b + 20, w, 0, C, 0); mix(w, b + 24, w, t, w, n, .5);
       const at = (i, j) => { p[i * 3] = p[j * 3]; p[i * 3 + 1] = p[j * 3 + 1]; p[i * 3 + 2] = p[j * 3 + 2]; }, B0 = HELP + 7 * s, A = a / 4; at(B0, A); at(B0 + 1, A); at(B0 + 2, A + 1); at(B0 + 3, A + 1); at(B0 + 4, t / 4); at(B0 + 5, t / 4); at(B0 + 6, n / 4);
+      if (rig.toon) { for (let k = 0; k < 3; k++) { const i = SPR + 3 * s + k; at(i, t / 4); mul(w, i * 4, this.spring, (3 * s + k) * 4, w, t); } continue; }
       // นิ้วมือ: 0 = แบผ่อนคลาย, 1 = กำหมัด, ลบ = เหยียดตรง
       const F = FING + 5 * s, H0 = h / 4, G = this.grip[s], u = G > 0 ? [.12 + 1.18 * G, .10 + 1.42 * G, .05 + .72 * G] : [.12 + .3 * G, .1 + .25 * G, .05]; let par = H0;
       for (let k = 0; k < 3; k++) { this.kid(F + k, par); exp(C, 0, 0, 0, -g * u[k]); mul(w, (F + k) * 4, w, par * 4, C, 0); par = F + k; }
@@ -79,6 +81,7 @@ export class Body {
       for (let k = 0; k < 3; k++) { const i = SPR + 3 * s + k; at(i, t / 4); mul(w, i * 4, this.spring, (3 * s + k) * 4, w, t); }
       const i = SPR + 9 + s; this.kid(i, A); mul(w, i * 4, this.spring, (9 + s) * 4, w, a);
     }
+    if (rig.toon) { for (const c of this.chains) c.write(this); return; }
     let par = B.head; for (let k = 0; k < 3; k++) { const i = SPR + 6 + k; this.kid(i, par); mul(w, i * 4, this.spring, (6 + k) * 4, w, B.head * 4); par = i; }
     this.kid(SPR + 11, B.head); for (let j = 0; j < 4; j++) w[(SPR + 11) * 4 + j] = w[B.head * 4 + j];
   }

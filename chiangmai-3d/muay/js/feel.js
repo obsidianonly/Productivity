@@ -1,7 +1,8 @@
 // เชื่อมเหตุการณ์ในการต่อสู้เข้ากับกล้อง เอฟเฟกต์ และเสียง ให้รู้สึกถึงแรงปะทะ
+import { HEROES } from './heroes.js';
 const { min, max, hypot, random } = Math;
 export function feel(S, snd) {
-  const { F, fx, cam } = S, where = f => { const h = F.hero, C = S.C, dx = f.x - h.x, dy = -(f.z - h.z), d = hypot(dx, dy); return [d, (dx * C.fy - dy * C.fx) / (d + 3)]; }, tone = f => f.pitch || (f.pitch = (/wom|heroF|kruF|boss5/.test(f.a.model.name) ? 215 : f.giant ? 92 : 132) * (.94 + random() * .14));
+  const { F, fx, cam } = S, where = f => { const h = F.hero, C = S.C, dx = f.x - h.x, dy = -(f.z - h.z), d = hypot(dx, dy); return [d, (dx * C.fy - dy * C.fx) / (d + 3)]; }, tone = f => f.pitch || (f.pitch = (HEROES[f.a.model.name]?.voice || (/wom|kruF|boss5/.test(f.a.model.name) ? 215 : f.giant ? 92 : 132)) * (.94 + random() * .14));
   F.on((k, a, b, c, d, e) => {
     const H = F.hero; switch (k) {
       case 'hit': { const w = min(1, d.dmg / 17 + (d.big ? .15 : 0)), q = where(a), me = b === H || a === H; fx.hit(d.P, d.x, d.z, w); snd.hit(w, /^elb/.test(c.b) ? 'elbow' : c.k === 'stick' ? 'stick' : c.k, q[0], q[1]); if (me) cam.shake(.007 + w * w * .045 + (a === H ? .012 : 0)); if (random() < .35 + w * .6) snd.ouch(tone(a), q[0], q[1], w); if (a === H && navigator.vibrate) navigator.vibrate(18 + w * 30 | 0); break; }

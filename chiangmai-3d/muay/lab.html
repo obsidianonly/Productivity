@@ -2,7 +2,7 @@
 // หน้าสำหรับตรวจตัวละครและท่าทาง (ใช้ตอนทำงานเท่านั้น ไม่รวมในเกม)
 import * as T from '../game/lib/three.min.js'; import { U } from '../game/js/light.js'; import { unpack } from './js/load.js'; import { Cast, skinArray } from './js/cast.js'; import { Body, B, exp } from './js/pose.js'; import { Clips } from './js/clips.js'; import { Actor } from './js/anim.js';
 const q = new URLSearchParams(location.search), R = new T.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.setPixelRatio(+(q.get('dpr') || 1)); R.setSize(innerWidth, innerHeight); R.autoClear = false; document.body.append(R.domElement);
-const names = (q.get('cast') || 'heroM,heroF').split(','), size = +(q.get('size') || 1024), n = 21, bm = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+const names = (q.get('cast') || 'heroM,heroF').split(','), size = +(q.get('size') || 1024), n = +(q.get('n') || 25), bm = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 const [ims, ds] = await Promise.all([Promise.all(Array.from({ length: n }, (_, i) => bm(`tex/cast-${String(i).padStart(2, '0')}.webp`))), Promise.all(names.map(async m => unpack(await (await fetch(`data/cast-${m}.bin`)).blob())))]);
 const cast = new Cast(skinArray(ims, size, 4), { rows: 96, body: 2048 }); for (const d of ds) cast.add(d, 96);
 const ground = new T.Mesh(new T.BufferGeometry()); { const g = ground.geometry; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-60, 0, -60, -60, 0, 60, 60, 0, 60, 60, 0, -60]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); }

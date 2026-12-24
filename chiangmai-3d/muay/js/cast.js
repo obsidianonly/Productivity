@@ -14,14 +14,14 @@ void pose(out vec3 P, out vec3 N) {
 }
 `;
 const VERT = SKIN + /* glsl */`
-uniform mat4 viewMatrix, projectionMatrix; out vec3 vP, vN; out vec2 vUV; out float vAO; flat out vec2 vK; flat out vec3 vA, vB, vC; flat out vec4 vS;
+uniform mat4 viewMatrix, projectionMatrix; out vec3 vP, vN, vO; out vec2 vUV; out float vAO; flat out vec4 vF; flat out vec2 vK; flat out vec3 vA, vB, vC; flat out vec4 vS;
 void main() {
-  pose(vP, vN); vUV = aUV; vAO = aN.w; vK = vec2(aK.x, aK.w); int a = int(aK.z + .5), b = int(aK.y + .5);
-  vA = a < 12 ? px(176 + a).rgb : vec3(1.); vB = b < 12 ? px(176 + b).rgb : vA; vC = px(183).rgb; vS = px(175);          // vS = เหงื่อ, แดงช้ำ, ความทึบ, สว่างวาบ
+  pose(vP, vN); vUV = aUV; vO = position.xyz * SCALE; vF = px(174); vAO = aN.w; vK = vec2(aK.x, aK.w); int a = int(aK.z + .5), b = int(aK.y + .5);
+  vA = a < 12 ? px(176 + a).rgb : vec3(1.); vB = b < 12 ? px(176 + b).rgb : vA; if (aK.w > 9.5) vB = vec3(aK.y > .5 ? -1. : 1.); vC = px(183).rgb; vS = px(175);          // vS = เหงื่อ, แดงช้ำ, ความทึบ, สว่างวาบ
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`;
 const FRAG = /* glsl */`
-uniform sampler2DArray uSkin; in vec3 vP, vN; in vec2 vUV; in float vAO; flat in vec2 vK; flat in vec3 vA, vB, vC; flat in vec4 vS; out vec4 o; uniform vec3 uHead;
+uniform sampler2DArray uSkin; in vec3 vP, vN, vO; in vec2 vUV; in float vAO; flat in vec4 vF; flat in vec2 vK; flat in vec3 vA, vB, vC; flat in vec4 vS; out vec4 o; uniform vec3 uHead;
 #ifdef BODY
 uniform highp sampler2DShadow uBody; uniform mat4 uBodyM;
 float self(vec3 p, vec3 n) {
@@ -32,6 +32,14 @@ float self(vec3 p, vec3 n) {
 #else
 float self(vec3 p, vec3 n) { return 1.; }
 #endif
+// ตัวการ์ตูน: พื้นสีสองระดับแบบภาพวาด เส้นหมึกจากช่อง A ของแผ่นลาย สีหน้าสลับช่องตา/ปาก
+vec2 mood(vec2 e, vec2 r, vec2 at, vec2 size) { vec2 q = (vec2(vO.x, vO.y) - e) / r; if (max(abs(q.x), abs(q.y)) > .985 || vO.z < .05) return vUV; return vec2(at.x + (q.x * .5 + .5) * size.x, 1024. - at.y - (.5 - q.y * .5) * size.y) / 1024.; }
+vec3 comic(int k, vec4 t, vec3 n) {
+  vec3 c = t.rgb; if (k == 9) c = mix(mix(vA, vB, t.g), vC, t.b) * pow(t.r, .55) * 1.16; else c *= vA;
+  float nl = dot(n, uSun), e = max(fwidth(nl), .012), s = smoothstep(.04 - e, .04 + e, nl), b = self(vP, n); s *= smoothstep(.30, .70, b); float day = sunlight(vP, n), l = dot(c, vec3(.2126, .7152, .0722));
+  vec3 dim = mix(vec3(.46, .41, .50), vec3(.83, .73, .66), smoothstep(.30, .80, l)), sun = mix(dim, vec3(1.), s), veil = mix(vec3(.66, .72, .86), vec3(.80, .86, .97), s);
+  return c * mix(veil * mix(.80, 1., skyOpen(vP)), sun, day);
+}
 float ggx(vec3 n, vec3 h, float r) { float a = r * r, d = max(dot(n, h), 0.); d = d * d * (a * a - 1.) + 1.; return a * a / (3.1416 * d * d); }
 vec3 bump(vec3 P, vec3 N, float h0, float k) {
   vec2 dx = dFdx(vUV), dy = dFdy(vUV); float hx = textureGrad(uSkin, vec3(vUV + dx, vK.x), dx, dy).a - h0, hy = textureGrad(uSkin, vec3(vUV + dy, vK.x), dx, dy).a - h0; vec3 sx = dFdx(P), sy = dFdy(P), r1 = cross(sy, N), r2 = cross(N, sx); float d = dot(sx, r1);
@@ -40,7 +48,14 @@ vec3 bump(vec3 P, vec3 N, float h0, float k) {
 void main() {
   // คนที่ยืนบังหน้ากล้อง: ค่อย ๆ โปร่งเมื่ออยู่ใกล้กล้องเกินไป (ตัวผู้เล่นเริ่มโปร่งช้ากว่าคนอื่น)
   { float n = distance(vP, uCam), m = distance(vP.xz, uHead.xz) < .6 ? .95 : 1.75; if (n < m && n < mix(m * .45, m, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))))) discard; }
-  int k = int(vK.y + .5); vec4 t = texture(uSkin, vec3(vUV, vK.x)); vec3 n = normalize(vN), g = n, v = normalize(uCam - vP); if (!gl_FrontFacing) { n = -n; g = n; } float a = 1.; vec3 c;
+  int k = int(vK.y + .5); vec4 t;
+  if (k >= 8) {
+    vec2 u = vUV, dx = dFdx(vUV), dy = dFdy(vUV);
+    if (k == 10) { bool ele = vB.x < 0.; vec2 E = ele ? vec2(.205, 1.470) : vec2(.190, 1.400); E.x *= vO.x < 0. ? -1. : 1.; vec2 R = vec2(vO.x < 0. ? -.130 : .130, .110); float m = vF.z > .5 ? 604. : vF.y > .45 ? 742. : vF.w > .5 ? 880. : 0.; if (m > 0.) u = mood(E, R, vec2(m, 748.), vec2(130., 110.)); m = vF.x > .5 ? 604. : vF.y > .45 ? 742. : vF.w > .5 ? 880. : 0.; if (m > 0. && !ele && u == vUV) u = mood(vec2(0., 1.243), vec2(.130, .062), vec2(m, 868.), vec2(130., 62.)); }
+    t = textureGrad(uSkin, vec3(u, vK.x), dx, dy); vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float w = clamp(fwidth(t.a) * .75, .012, .5), ink = 1. - smoothstep(.5 - w, .5 + w, t.a);
+    vec3 c = mix(comic(k, t, n), vec3(.012, .008, .010), ink); vec3 v = vP - uCam; float d = length(v), a = 1. - exp(-d * uHaze); c = mix(c, uHazeC * .8, a); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); o = vec4(mix(c, vec3(1., .97, .9), vS.w), vS.z); return;
+  }
+  t = texture(uSkin, vec3(vUV, vK.x)); vec3 n = normalize(vN), g = n, v = normalize(uCam - vP); if (!gl_FrontFacing) { n = -n; g = n; } float a = 1.; vec3 c;
   if (k == 3) { a = clamp((t.a - .42) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .02) discard; c = t.rgb * vA; }
   else if (k == 2 || k == 4) { c = mix(mix(vA, vB, t.g), vC, t.b) * (k == 4 ? .30 + .95 * t.r : t.r * 1.12); }
   else c = t.rgb * vA;
@@ -60,6 +75,12 @@ void main() {
   else { float wr = clamp((nl + .08) / 1.08, 0., 1.), z = k == 5 ? 1. : .25; L = c * (uSunC * wr * sun + amb); L += c * amb * pow(1. - nv, 3.) * .35 * (1. - z); s = uSunC * ggx(n, h, k == 5 ? .32 : .62) * .04 * z * max(nl, 0.) * sun * 1.2 + env * .04 * z * (1. + 6. * fr); }
   vec3 col = tone(haze(L + s, vP)); o = vec4(mix(col, vec3(1., .97, .9), vS.w), a * vS.z);
 }`;
+// เส้นขอบดำของตัวการ์ตูน: พองผิวออกตามความหนาประจำจุด (ช่อง w ของทิศผิว) แล้ววาดเฉพาะด้านหลัง
+const LINE = SKIN + /* glsl */`
+uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uCam; uniform float uFine; out vec3 vP; flat out vec4 vS;
+void main() { vec3 N; pose(vP, N); vS = px(175); float d = distance(vP, uCam), w = aN.w * clamp(.0165, uFine * d, .05); vP += N * w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
+const LINEF = /* glsl */`in vec3 vP; flat in vec4 vS; out vec4 o; uniform vec3 uHead;
+void main() { float n = distance(vP, uCam), m = distance(vP.xz, uHead.xz) < .6 ? .95 : 1.75; if (n < m && n < mix(m * .45, m, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))))) discard; vec3 c = mix(vec3(.012, .008, .010), uHazeC * .8, 1. - exp(-n * uHaze)); o = vec4(mix(pow(c, vec3(1. / 2.2)), vec3(1., .97, .9), vS.w), vS.z); }`;
 // เงาทาบพื้น: กดทุกจุดลงระนาบพื้นตามแนวแดด
 const FLAT = SKIN + /* glsl */`
 uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uSun, uCam; out float vD; out vec3 vQ;
@@ -80,12 +101,12 @@ export class Model {
 export class Cast {
   constructor(tex, { rows = 72, body = 1024 } = {}) {
     this.rows = rows; this.data = new Float32Array(COLS * 4 * rows); const t = this.tex = new T.DataTexture(this.data, COLS, rows, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true;
-    const own = this.own = { uHead: U.uHead, uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() } }, defs = { SCALE: '2.5' };
+    const own = this.own = { uHead: U.uHead, uPose: { value: t }, uSkin: { value: tex }, uBody: { value: null }, uBodyM: { value: new T.Matrix4() }, uFine: { value: .0016 } }, defs = { SCALE: '2.5' };
     this.mat = material({ vert: VERT, frag: FRAG, own, defs, side: T.DoubleSide }); this.mat.alphaToCoverage = true; this.flat = material({ vert: FLAT, frag: FLATF, own, defs, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp });
-    this.scene = new T.Scene(); this.floor = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.floor.matrixWorldAutoUpdate = false; this.models = {}; this.light = null; if (body) this.shade(body);
+    this.ink = material({ vert: LINE, frag: LINEF, own, defs, side: T.BackSide }); this.ink.alphaToCoverage = true; this.scene = new T.Scene(); this.floor = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.floor.matrixWorldAutoUpdate = false; this.models = {}; this.light = null; if (body) this.shade(body);
   }
   add(d, cap) {
-    const m = this.models[d.name] = new Model(d, cap); m.mesh = m.lod.map(g => { const a = new T.Mesh(g, this.mat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.scene.add(a); return a; }); m.flat = m.low.map(g => { const a = new T.Mesh(g, this.flat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.floor.add(a); return a; }); return m;
+    const m = this.models[d.name] = new Model(d, cap); m.mesh = m.lod.map(g => { const a = new T.Mesh(g, this.mat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.scene.add(a); return a; }); if (d.toon) m.line = m.lod.map(g => { const a = new T.Mesh(g, this.ink); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.scene.add(a); return a; }); m.flat = m.low.map(g => { const a = new T.Mesh(g, this.flat); a.frustumCulled = false; a.matrixAutoUpdate = false; a.visible = false; this.floor.add(a); return a; }); return m;
   }
   /** แผนที่เงาเฉพาะตัวละคร: แขนบังลำตัว คนบังคน */
   shade(size) {
@@ -99,12 +120,12 @@ export class Cast {
     const m = a.model, L = Math.min(lod, m.lod.length - 1); if (this.row >= this.rows || m.n[L] >= m.cap) return false; const r = this.row++, o = r * COLS * 4, D = this.data; a.body.extra(); a.body.write(D, o); let q = o + 696; const f = a.face; D[q] = f[0]; D[q + 1] = f[1]; D[q + 2] = f[2]; D[q + 3] = f[3]; D[q + 4] = a.sweat; D[q + 5] = a.hurt; D[q + 6] = a.alpha ?? 1; D[q + 7] = a.flash || 0; q += 8; for (let i = 0; i < 11; i++, q += 4) { D[q] = a.tint[i * 3]; D[q + 1] = a.tint[i * 3 + 1]; D[q + 2] = a.tint[i * 3 + 2]; } D[q] = a.floor || 0; D[q + 1] = a.shadow ?? 1;
     m.lod[L].attributes.iRow.array[m.n[L]++] = r; const w = L < 2 ? 0 : 1; if ((a.shadow ?? 1) > 0 && m.s[w] < m.cap) m.low[w].attributes.iRow.array[m.s[w]++] = r; return true;
   }
-  end() { if (this.row) this.tex.needsUpdate = true; for (const k in this.models) { const m = this.models[k]; m.lod.forEach((g, i) => { const n = m.n[i]; g.instanceCount = n; m.mesh[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); m.low.forEach((g, i) => { const n = m.s[i]; g.instanceCount = n; m.flat[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); } }
+  end() { if (this.row) this.tex.needsUpdate = true; for (const k in this.models) { const m = this.models[k]; m.lod.forEach((g, i) => { const n = m.n[i]; g.instanceCount = n; m.mesh[i].visible = n > 0; if (m.line) m.line[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); m.low.forEach((g, i) => { const n = m.s[i]; g.instanceCount = n; m.flat[i].visible = n > 0; if (n) g.attributes.iRow.needsUpdate = true; }); } }
   /** วาดแผนที่เงารอบจุด (x,y,z) รัศมี r เมตร */
   cast(R, x, y, z, r) {
     const L = this.light; if (!L) return; const { cam, rt } = L, px = 2 * r / L.size, p = new T.Vector3(x, y, z), a = Math.round(p.dot(L.x) / px) * px, b = Math.round(p.dot(L.y) / px) * px, o = new T.Vector3().addScaledVector(L.x, a).addScaledVector(L.y, b).addScaledVector(L.z, p.dot(L.z) + 28);
     cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.matrix.makeBasis(L.x, L.y, L.z).setPosition(o); cam.matrixWorld.copy(cam.matrix); cam.matrixWorldInverse.copy(cam.matrix).invert(); cam.updateProjectionMatrix(); this.own.uBodyM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
-    const auto = R.autoClear; R.autoClear = false; R.setRenderTarget(rt); R.clear(); this.scene.overrideMaterial = L.mat; R.render(this.scene, cam); this.scene.overrideMaterial = null; R.setRenderTarget(null); R.autoClear = auto;
+    const auto = R.autoClear; R.autoClear = false; R.setRenderTarget(rt); R.clear(); const lines = Object.values(this.models).flatMap(m => m.line || []).filter(a => a.visible); for (const a of lines) a.visible = false; this.scene.overrideMaterial = L.mat; R.render(this.scene, cam); this.scene.overrideMaterial = null; for (const a of lines) a.visible = true; R.setRenderTarget(null); R.autoClear = auto;
   }
 }
 

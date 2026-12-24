@@ -6,6 +6,7 @@ import { Hero } from './hero.js';
 import { FX } from './fx.js';
 import { SKILL } from './moves.js';
 import { lookOf } from './looks.js';
+import { HEROES } from './heroes.js';
 const { sin, cos, PI, min, max, exp, hypot, atan2, random } = Math, Y = 300, wrap = a => atan2(sin(a), cos(a));
 const VERT = `uniform mat4 viewMatrix, projectionMatrix, modelMatrix; in vec3 position, normal, color; out vec3 vP, vN, vC; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = normal; vC = color; gl_Position = projectionMatrix * viewMatrix * p; }`;
 const FRAG = `in vec3 vP, vN, vC; out vec4 o; void main() { vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float s = max(dot(n, uSun), 0.), d = length(vP.xz); vec3 c = vC * (uSunC * s * .55 + .62) * mix(1., .55, smoothstep(2.2, 5.2, d)); o = vec4(tone(c), 1.); }`;
@@ -23,14 +24,14 @@ export class Demo {
   }
   /** เตรียมสองตัว: who = ตัวเอก, tint = ชุด */
   open(who, tint) {
-    const S = this.S, world = { move: (x, z, dx, dz) => [x + dx, z + dz], height: () => Y }; if (this.F && this.who === who) { this.A.a.tint = tint; return; } this.who = who; const F = this.F = new Fight({ lib: S.lib, world }); this.A = F.add({ team: 'hero', model: S.cast.models[who], size: who === 'heroF' ? 1.66 : 1.74, tint, x: 0, z: 0, yaw: 0, hp: 1e5, brk: 1e5, stance: 'guard' }); this.V = null; this.H = new Hero(F, this.A, { own: id => id === this.id });
+    const S = this.S, world = { move: (x, z, dx, dz) => [x + dx, z + dz], height: () => Y }; if (this.F && this.who === who) { this.A.a.tint = tint; return; } this.who = who; const F = this.F = new Fight({ lib: S.lib, world }); this.A = F.add({ team: 'hero', model: S.cast.models[who], size: HEROES[who].size, tint, x: 0, z: 0, yaw: 0, hp: 1e5, brk: 1e5, stance: 'guard' }); this.V = null; this.H = new Hero(F, this.A, { own: id => id === this.id });
     F.on((k, a, b, c, d) => { if (k === 'hit') { this.fx.hit(d.P, d.x, d.z, min(1, d.dmg / 17)); this.snd?.hit(.55, /^elb/.test(c.b) ? 'elbow' : c.k, 3, 0); this.shk = .03; } else if (k === 'parry') { this.fx.hit(d, 0, 0, .5, 'parry'); this.snd?.parry(); } else if (k === 'skill') this.done = 1; else if (k === 'pairfree') this.done = 2; });
   }
   /** ดูชุด: ยืนเดี่ยว ออกท่าโชว์ */
-  fit(who, tint, still = false) { this.open(who, tint); if (this.V) { this.F.remove(this.V); this.V = null; } this.id = null; this.mode = 'fit'; const f = this.A; f.settle(0); f.a.warpTo(0, 0, 0); f.arm(false); f.settle(0); this.still = still; this.script = this.pose(); this.goal = { d: 4.1, y: .92, fov: 30 }; if (this.was !== 'fit') { this.yaw = PI + .45; this.pitch = -.02; this.zoom = 1; } this.was = 'fit'; this.fresh = 3; }
+  fit(who, tint, still = false) { this.open(who, tint); if (this.V) { this.F.remove(this.V); this.V = null; } this.id = null; this.mode = 'fit'; const f = this.A; f.settle(0); f.a.warpTo(0, 0, 0); f.arm(false); f.settle(0); this.still = still; this.script = this.pose(); this.goal = f.a.fit ? { d: 5.5, y: .97, fov: 30 } : { d: 4.1, y: .92, fov: 30 }; if (this.was !== 'fit') { this.yaw = PI + .45; this.pitch = -.02; this.zoom = 1; } this.was = 'fit'; this.fresh = 3; }
   *pose() { const f = this.A; yield* this.rest(.7); for (;;) { for (const c of this.still ? ['ready', 'wai'] : ['ready', 'kickHigh', 'elbSpin', 'ram', 'jab', 'cross', 'kneeR', 'wai']) { f.act(c, 'show', { blend: .25 }); f.onEnd = q => { q.mode = 'fight'; q.settle(.25); }; while (f.s === 'show') yield; const d = [-f.x, -f.z]; f.a.slide(d[0], d[1], wrap(-f.yaw), .4); yield* this.rest(c === 'wai' ? 1.6 : .8); } } }
   /** เล่นท่าแม่ไม้ id วนไปเรื่อย ๆ */
-  show(id, who, tint) { this.open(who, tint); const S = this.S; if (!this.V) this.V = this.F.add({ team: 'gang', model: S.cast.models.thugC, size: 1.75, tint: lookOf('thugC'), x: 0, z: 2, yaw: PI, hp: 1e5, brk: 1e5, stance: 'brawl' }); this.id = id; this.mode = 'skill'; this.goal = { d: 5.0, y: 1.0, fov: 33 }; if (this.was !== 'skill') { this.yaw = -PI / 2 + .25; this.pitch = -.06; this.zoom = 1; } this.was = 'skill'; this.script = this.skill(SKILL[id]); this.keys = []; this.onKey(this.keys, 0); }
+  show(id, who, tint) { this.open(who, tint); const S = this.S; if (!this.V) this.V = this.F.add({ team: 'gang', model: S.cast.models.thugC, size: 1.75, tint: lookOf('thugC'), x: 0, z: 2, yaw: PI, hp: 1e5, brk: 1e5, stance: 'brawl' }); this.id = id; this.mode = 'skill'; this.goal = { d: this.A.a.fit ? 5.5 : 5.0, y: 1.0, fov: 33 }; if (this.was !== 'skill') { this.yaw = -PI / 2 + .25; this.pitch = -.06; this.zoom = 1; } this.was = 'skill'; this.script = this.skill(SKILL[id]); this.keys = []; this.onKey(this.keys, 0); }
   *rest(t) { while (t > 0) { t -= this.dt; yield; } }
   *real(t) { while (t > 0) { t -= this.rdt; yield; } }
   tap(b, hold) { this.H.press(b); if (!hold) this.H.release(b); this.keys.push(b); this.onKey(this.keys, 1); }
@@ -49,7 +50,7 @@ export class Demo {
   }
   drag(dx, dy, z) { this.yaw = wrap(this.yaw - dx); this.pitch = max(-.95, min(.32, this.pitch - dy)); this.zoom = max(.5, min(1.5, this.zoom * exp(z * .2))); this.held = 3; }
   tick(rdt) {
-    if (!this.F || !this.script) return; const { F, A, V, H } = this; rdt = min(rdt, .05); this.rdt = rdt * this.speed; F.update(this.rdt); this.dt = F.dt; if (this.mode === 'skill') { H.update(F.dt, this.rdt); if (V && V.s !== 'pair' && V.s !== 'stag' && V.s !== 'atk') { V.lookAt(A); } } this.script.next(); this.t += rdt; if (this.mode === 'skill' && V && V.s === 'down') V.lie = 99; this.held = (this.held || 0) - rdt; if (this.held < 0) this.yaw = wrap(this.yaw + rdt * (this.mode === 'fit' ? .22 : .06) * sin(this.t * .25)); for (const q of F.list) { q.a.lod = 0; q.a.near = true; q.a.pose(F.dt); } this.fx.update(F.dt); this.shk = (this.shk || 0) * exp(-rdt * 9);
+    if (!this.F || !this.script) return; const { F, A, V, H } = this; rdt = min(rdt, .05); this.rdt = rdt * this.speed; F.update(this.rdt); this.dt = F.dt; if (this.mode === 'skill') { H.update(F.dt, this.rdt); if (V && V.s !== 'pair' && V.s !== 'stag' && V.s !== 'atk') { V.lookAt(A); } } this.script.next(); this.t += rdt; if (this.mode === 'skill' && V && V.s === 'down') V.lie = 99; this.held = (this.held || 0) - rdt; if (this.held < 0) this.yaw = wrap(this.yaw + rdt * (this.mode === 'fit' ? .22 : .06) * sin(this.t * .25)); for (const q of F.list) q.vis = true; F.pose(this.mid ||= { x: 0, z: 0 }); this.fx.update(F.dt); this.shk = (this.shk || 0) * exp(-rdt * 9);
   }
   /** view = [x0, y0, กว้าง, สูง] ของช่องว่างบนจอที่ใช้โชว์ (สัดส่วน 0-1) */
   render(view = [0, 0, 1, 1]) {

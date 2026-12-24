@@ -85,9 +85,11 @@ export class Hero {
 
   // ---------------------------------------------------------------- กอดคอ
   grab(T) {
-    const f = this.f, F = this.F, d = f.dist(T), yaw = atan2(T.x - f.x, T.z - f.z), g = d - .66 * (f.a.sc + T.a.sc) / 2, sx = sin(yaw), sz = cos(yaw); f.sta = max(0, f.sta - 8); f.rest = 0; for (const q of [f, T]) { q.vx = q.vz = 0; q.a.look = null; }
-    f.act('st.clinch', 'clinch', { blend: .16 }); T.act('st.bent', 'held', { blend: .2 }); f.a.slide(sx * g * .5, sz * g * .5, wrap(yaw - f.yaw), .16); T.a.slide(-sx * g * .5, -sz * g * .5, wrap(yaw + Math.PI - T.yaw), .16); this.cl = { V: T, t: 2.8, keys: [], n: 0, p: null, w: 0 }; T.safe = 0; F.emit('clinch', f, T);
+    const f = this.f, F = this.F, d = f.dist(T), yaw = atan2(T.x - f.x, T.z - f.z), toon = f.a.fit, g = d - .66 * (f.a.sc + T.a.sc) / 2 - (toon ? toon.get(F.lib.get('plam'), 0).d0 : 0), sx = sin(yaw), sz = cos(yaw); f.sta = max(0, f.sta - 8); f.rest = 0; for (const q of [f, T]) { q.vx = q.vz = 0; q.a.look = null; }
+    f.act('st.clinch', 'clinch', { blend: .16 }); T.act('st.bent', 'held', { blend: .2 }); f.a.slide(sx * g * .5, sz * g * .5, wrap(yaw - f.yaw), .16); T.a.slide(-sx * g * .5, -sz * g * .5, wrap(yaw + Math.PI - T.yaw), .16); if (toon) this.hook(T); this.cl = { V: T, t: 2.8, keys: [], n: 0, p: null, w: 0 }; T.safe = 0; F.emit('clinch', f, T);
   }
+  /** ตัวการ์ตูน: สองมือโน้มคอคู่ต่อสู้ไว้ */
+  hook(V) { const a = this.f.a, v = V.a; a.aims = ['L', 'R'].map((s, i) => ({ p: 'wri' + s, max: .5, to: () => { const n = v.pt('nape'), k = v.pt(i ? 'neckL' : 'neckR'); return n && k ? [k[0] * 1.35 - n[0] * .35 , k[1] + .02, k[2] * 1.35 - n[2] * .35] : null; } })); }
   hug(b) {
     const c = this.cl, f = this.f, F = this.F; if (!c) { f.settle(); return; } if (c.p) { if (b === 'n' && c.p.id === 'plam') { c.n++; if (c.n === 2) c.p.stop = .86; else if (c.n >= 3 && this.own('plam') && f.will >= SKILL.plam.will && !c.p.skill) { f.will -= SKILL.plam.will; c.p.stop = 0; c.p.skill = SKILL.plam; F.emit('skill', SKILL.plam, c.V, c.p); } } return; }
     c.keys.push(b); const k = c.keys.join('');
@@ -99,7 +101,7 @@ export class Hero {
   }
   part() { this.cl = null; }
   /** จบชุดเข่าในวงกอด */
-  unhug(c) { const f = this.f, V = c.V; f.a.yaw = wrap(f.a.yaw); V.a.yaw = wrap(V.a.yaw); if (V.hp <= 0) { this.cl = null; f.settle(.25); V.act('koFold', 'ko', { blend: .2 }); return; } c.p = null; c.t -= .4; if (c.n >= 2 || c.t < .5) { this.cl = null; f.settle(.25); V.act('pushed', 'hurt', { blend: .15 }); return; } f.act('st.clinch', 'clinch', { blend: .15 }); V.act('st.bent', 'held', { blend: .15 }); }
+  unhug(c) { const f = this.f, V = c.V; f.a.yaw = wrap(f.a.yaw); V.a.yaw = wrap(V.a.yaw); if (V.hp <= 0) { this.cl = null; f.settle(.25); V.act('koFold', 'ko', { blend: .2 }); return; } c.p = null; c.t -= .4; if (c.n >= 2 || c.t < .5) { this.cl = null; f.settle(.25); V.act('pushed', 'hurt', { blend: .15 }); return; } f.act('st.clinch', 'clinch', { blend: .15 }); V.act('st.bent', 'held', { blend: .15 }); if (f.a.fit) this.hook(V); }
 
   // ---------------------------------------------------------------- เลือกเป้า
   pick(b) {

@@ -1,5 +1,6 @@
 // ตัวเล่นท่า: ต่อท่าให้ลื่น (เก็บแรงเหวี่ยงเดิม) ล็อกเท้าที่ยืน เล็งอาวุธให้ถึงเป้า หันมอง หายใจ สะดุ้ง ผ้าพลิ้ว
 import { Body, B, NB, mul, rot, unrot, norm, exp, log, turn, SPRING } from './pose.js';
+import { Fit } from './toon.js';
 
 const { sin, cos, min, max, hypot, atan2, sqrt, PI, abs } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = u => u * u * (3 - 2 * u), RAD = PI / 180;
 export const wrap = a => atan2(sin(a), cos(a));
@@ -9,22 +10,24 @@ const TMP = new Map(), LEGS = [[B.thighL, B.shinL, B.footL, B.toeL], [B.thighR, 
 export class Actor {
   /** x, z = จุดยืนบนพื้น (หน่วยเมตร แกน three.js), yaw = ทิศที่หัน, size = ความสูงจริง (เมตร) */
   constructor(lib, model, { x = 0, z = 0, yaw = 0, size = 1.72, tint, stance = 'st.guard' } = {}) {
-    const rig = model.rig; this.lib = lib; this.model = model; this.body = new Body(rig); this.body.k = size / rig.height; this.size = size; this.sc = size / 1.72; this.up = rig.stand * this.body.k / lib.stand;
+    const rig = model.rig; this.lib = lib; this.model = model; this.body = new Body(rig); this.body.k = size / rig.height; this.size = size; this.sc = size / 1.72; this.up = rig.stand * this.body.k / lib.stand; this.fit = rig.toon ? model.fit ||= new Fit(lib, rig) : null; this.low = this.fit ? rig.ball * this.body.k : lib.ball * this.up; this.sole = this.fit ? rig.sole * this.body.k : lib.sole * this.up; this.pace = this.fit ? this.fit.k * this.body.k : this.sc;
     this.x = x; this.z = z; this.yaw = yaw; this.g = 0; this.floor = 0; this.tint = tint; this.face = [0, 0, 0, 0]; this.faceTo = [0, 0, 0, 0]; this.sweat = .25; this.hurt = 0; this.flash = 0; this.alpha = 1; this.shadow = 1;
     this.off = new Float64Array(NB * 3); this.vel = new Float64Array(NB * 3); this.ro = [0, 0, 0]; this.rv = [0, 0, 0]; this.lam = 24; this.shown = new Float64Array(N); this.last = new Float64Array(N); this.rs = [0, 0, 0]; this.rl = [0, 0, 0]; this.fresh = 0;
     this.clip = null; this.t = 0; this.b = 0; this.rate = 1; this.base = [x, z, yaw]; this.idle = lib.get(stance); this.time = Math.random() * 9; this.feet = [0, 1].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0, px: x, pz: z, lift: 0, step: null })); this.foot = true;
     this.look = null; this.lk = [0, 0]; this.aim = null; this.jolt = [0, 0, 0, 0, 0, 0]; this.jv = [0, 0, 0, 0, 0, 0]; this.gripTo = 1; this.breath = .5; this.lean = [0, 0]; this.twist = 0; this.tw = 0; this.dt = 1 / 60; this.lod = 0; this.speed = 0; this.hold = 0; this.warp = null; this.sx = x; this.sz = z;
-    this.spr = new Float64Array(33); this.sv = new Float64Array(33); this.wait = 0; this.seen = true; this.blink = 1 + Math.random() * 3; this.ends = null; this.play(this.idle, { blend: 0 });
+    this.spr = new Float64Array(33); this.sv = new Float64Array(33); this.wait = 0; this.seen = true; this.blink = 1 + Math.random() * 3; this.ends = null; this.aims = this.hop = null; this.air = 0; this.play(this.idle, { blend: 0 });
   }
   /** เริ่มท่าใหม่จากเวลา at; blend = เวลาผสม (วินาที), b = คนที่เท่าไรในท่าคู่, base = จุดอ้างอิงของท่าคู่ */
   play(c, { at = 0, blend = .18, rate = 1, b = 0, base = null, keep = false } = {}) {
-    if (typeof c === 'string') c = this.lib.get(c); this.clip = c; this.b = b; this.rate = rate; this.t = at; this.done = false; this.warp = keep ? this.warp : null;
+    if (typeof c === 'string') c = this.lib.get(c); this.clip = c; this.b = b; this.rate = rate; this.t = at; this.done = false; this.aims = this.hop = null; this.warp = keep ? this.warp : null;
     if (base) this.base = [...base]; else this.rebase();
     if (blend > 0 && this.fresh > 1) { this.shift(blend); if (this.lod < 2) this.paces(blend); } else { this.off.fill(0); this.vel.fill(0); this.ro.fill(0); this.rv.fill(0); this.lam = 24; }
     return this;
   }
+  /** จุดยืนของท่า ณ เวลา t ในกรอบของท่า -> A3 */
+  stand(t) { const c = this.clip; c.anchor(t, this.b, A3); if (this.fit && c.bodies > 1) this.fit.shift(c, t, this.b, A3, this.body.k); }
   /** ตั้งจุดอ้างอิงใหม่ให้จุดยืนของท่า ณ เวลานี้ตรงกับจุดยืนจริง */
-  rebase() { const c = this.clip; if (c.loop) { this.base = [this.x, this.z, this.yaw]; return; } c.anchor(this.t, this.b, A3); const y = this.yaw - A3[2], C = cos(y), S = sin(y); this.base = [this.x - (C * A3[0] + S * A3[1]), this.z - (-S * A3[0] + C * A3[1]), y]; }
+  rebase() { const c = this.clip; if (c.loop) { this.base = [this.x, this.z, this.yaw]; return; } this.stand(this.t); const y = this.yaw - A3[2], C = cos(y), S = sin(y); this.base = [this.x - (C * A3[0] + S * A3[1]), this.z - (-S * A3[0] + C * A3[1]), y]; }
   /** จำแรงเหวี่ยงเดิมไว้ แล้วค่อย ๆ คลายเข้าท่าใหม่ */
   shift(T) {
     const dt = this.dt || 1 / 60; this.target(this.t, qa, ra); this.target(this.t + dt * this.rate, qb, rb); this.lam = 5.2 / T;
@@ -42,22 +45,22 @@ export class Actor {
   }
   /** ท่าดิบของเวลา t ในพิกัดโลก */
   target(t, q, r) {
-    const c = this.clip; c.sample(t, this.b, q, r); const [bx, bz, by] = this.base, s = this.sc; let x = r[0], z = r[2], y = by;
+    const c = this.clip, toon = this.fit; if (toon) toon.sample(c, t, this.b, q, r); else c.sample(t, this.b, q, r); const [bx, bz, by] = this.base, s = toon ? this.body.k : this.sc; let x = r[0], z = r[2], y = by;
     if (c.loop) { x *= s; z *= s; const C = cos(this.yaw), S = sin(this.yaw); r[0] = this.x + C * x + S * z; r[2] = this.z - S * x + C * z; y = this.yaw; }
-    else { c.anchor(t, this.b, A3); x = A3[0] + (x - A3[0]) * s; z = A3[1] + (z - A3[1]) * s; const C = cos(by), S = sin(by); r[0] = bx + C * x + S * z; r[2] = bz - S * x + C * z; }
-    r[1] = this.g + r[1] * this.up; const h = sin(y / 2), w = cos(y / 2), a = q[0], b = q[1], e = q[2], d = q[3]; q[0] = w * a + h * e; q[1] = w * b + h * d; q[2] = w * e - h * a; q[3] = w * d - h * b;
+    else { this.stand(t); if (toon) { x = A3[0] + x * s; z = A3[1] + z * s; } else { x = A3[0] + (x - A3[0]) * s; z = A3[1] + (z - A3[1]) * s; } const C = cos(by), S = sin(by); r[0] = bx + C * x + S * z; r[2] = bz - S * x + C * z; }
+    r[1] = this.g + r[1] * (toon ? s : this.up); const h = sin(y / 2), w = cos(y / 2), a = q[0], b = q[1], e = q[2], d = q[3]; q[0] = w * a + h * e; q[1] = w * b + h * d; q[2] = w * e - h * a; q[3] = w * d - h * b;
   }
   /** จุดยืนของท่า ณ เวลา t (พิกัดโลก) */
-  spot(t) { const c = this.clip; if (c.loop) return [this.x, this.z, this.yaw]; c.anchor(t, this.b, A3); const [bx, bz, by] = this.base, C = cos(by), S = sin(by); return [bx + C * A3[0] + S * A3[1], bz - S * A3[0] + C * A3[1], by + A3[2]]; }
+  spot(t) { const c = this.clip; if (c.loop) return [this.x, this.z, this.yaw]; this.stand(t); const [bx, bz, by] = this.base, C = cos(by), S = sin(by); return [bx + C * A3[0] + S * A3[1], bz - S * A3[0] + C * A3[1], by + A3[2]]; }
   /** ขยับตัวระหว่างท่า (เข้าหาเป้า) dx,dz และหมุน dy ภายในเวลา T วินาที; ท่ายืนขาเดียว: ขายืนก้าวตามไปวางทีเดียว ไม่ไถลพื้น */
   slide(dx, dz, dy, T) {
     this.warp = { dx, dz, dy, T, t: 0 }; const m = hypot(dx, dz), c = this.clip; if (m < .06 || c.loop || this.lod > 1 || this.fresh < 2) return; const bits = c.plant(min(c.T, this.t + T * this.rate), this.b); if (bits !== 1 && bits !== 2) return;
     const s = bits - 1, f = this.feet[s], i = LEGS[s][3] * 3; f.on = 0; f.step = { x: this.body.p[i], z: this.body.p[i + 2], t: 0, T: T * .96, h: clamp(m * .13, .02, .075) };
   }
-  /** เดินเวลาของท่า; คืนการเคลื่อนที่ที่ท่าต้องการ (ให้เกมตรวจกำแพงแล้วเรียก put) */
+  /** เดินเวลาของท่า; คืนจุดยืนที่ท่าต้องการ (ให้เกมตรวจกำแพงแล้วเรียก put); ท่าวนคืนเฉพาะตอนมีคำสั่ง slide */
   step(dt) {
-    this.dt = dt; const c = this.clip, d = dt * this.rate * (this.hold > 0 ? 0 : 1); this.hold = max(0, this.hold - dt); this.time += dt; this.t += d; if (this.warp) { const w = this.warp, a = ease(min(1, w.t / w.T)); w.t += dt; const b = ease(min(1, w.t / w.T)) - a; this.base[0] += w.dx * b; this.base[1] += w.dz * b; if (w.dy) this.spin(w.dy * b); if (w.t >= w.T) this.warp = null; }
-    if (c.loop) return null; if (this.t >= c.T) { this.done = true; } return this.spot(min(this.t, c.T));
+    this.dt = dt; const c = this.clip, d = dt * this.rate * (this.hold > 0 ? 0 : 1); this.hold = max(0, this.hold - dt); this.time += dt; this.t += d; let go = null; if (this.warp) { const w = this.warp, a = ease(min(1, w.t / w.T)); w.t += dt; const b = ease(min(1, w.t / w.T)) - a; this.base[0] += w.dx * b; this.base[1] += w.dz * b; if (w.dy) this.spin(w.dy * b); if (w.dx || w.dz) go = [this.x + w.dx * b, this.z + w.dz * b, this.yaw]; if (w.t >= w.T) this.warp = null; }
+    if (c.loop) return go; if (this.t >= c.T) { this.done = true; } return this.spot(min(this.t, c.T));
   }
   /** หมุนทั้งท่ารอบจุดยืนปัจจุบัน */
   spin(a) { const C = cos(a), S = sin(a), dx = this.base[0] - this.x, dz = this.base[1] - this.z; this.base[0] = this.x + C * dx + S * dz; this.base[1] = this.z - S * dx + C * dz; this.base[2] += a; if (this.clip.loop) this.yaw += a; }
@@ -74,9 +77,11 @@ export class Actor {
     const e = Math.exp(-L * dt), damp = (x, v) => { const n = v + L * x; V[0] = (x + n * dt) * e; V[1] = (v - L * n * dt) * e; };
     for (let i = 0; i < NB; i++) { const k = i * 3; for (let a = k; a < k + 3; a++) { damp(off[a], vel[a]); off[a] = V[0]; vel[a] = V[1]; } const m = abs(off[k]) + abs(off[k + 1]) + abs(off[k + 2]); if (m > 1e-4) { exp(Q, 0, off[k], off[k + 1], off[k + 2]); mul(Q, 4, Q, 0, q, i * 4); q[i * 4] = Q[4]; q[i * 4 + 1] = Q[5]; q[i * 4 + 2] = Q[6]; q[i * 4 + 3] = Q[7]; } }
     for (let a = 0; a < 3; a++) { damp(this.ro[a], this.rv[a]); this.ro[a] = V[0]; this.rv[a] = V[1]; this.rs[a] += this.ro[a]; } this.shown.set(q); if (this.fresh < 9) this.fresh++; if (this.fresh === 1) { this.last.set(q); this.rl = [...this.rs]; }
-    this.layers(dt); b.root[0] = this.rs[0]; b.root[1] = this.rs[1]; b.root[2] = this.rs[2]; b.grip[0] += (this.gripTo - b.grip[0]) * min(1, dt * 14); b.grip[1] += ((this.gripR ?? this.gripTo) - b.grip[1]) * min(1, dt * 14); b.fk();
+    this.layers(dt); this.air = this.hop ? this.leap() : 0; b.root[0] = this.rs[0]; b.root[1] = this.rs[1] + this.air; b.root[2] = this.rs[2]; b.grip[0] += (this.gripTo - b.grip[0]) * min(1, dt * 14); b.grip[1] += ((this.gripR ?? this.gripTo) - b.grip[1]) * min(1, dt * 14); b.fk();
     if (this.lod < 2) { if (this.lod < 1 || this.near) this.strike(); this.legs(dt); } if (this.lod < 1) this.cloth(dt); this.mood(dt);
   }
+  /** กระโดดเสริมให้ถึงเป้า (ตัวการ์ตูน): ลอยตามแรงโน้มถ่วง สูงสุดตอนปะทะ ย่อเข่าสั้น ๆ ก่อนและหลัง */
+  leap() { const { t, h } = this.hop, u = abs((this.t - t) / this.rate), y = h - 4.9 * u * u; if (y >= 0) return y; const v = (u - sqrt(h / 4.9)) / .13; return v < 1 ? -min(.055, h * .3) * sin(PI * v) : 0; }
   /** ชั้นเสริม: หายใจ โยกตัว สะดุ้ง หันมอง เอียงตามแรงวิ่ง บิดลำตัว */
   layers(dt) {
     const q = this.body.q, t = this.time, add = (i, x, y, z) => { exp(Q, 0, x, y, z); mul(Q, 4, q, i * 4, Q, 0); q[i * 4] = Q[4]; q[i * 4 + 1] = Q[5]; q[i * 4 + 2] = Q[6]; q[i * 4 + 3] = Q[7]; };
@@ -90,16 +95,16 @@ export class Actor {
     this.gaze(dt, add);
   }
   gaze(dt, add) {
-    let y = 0, p = 0; const L = this.look; if (L && this.lod < 2) { const q = this.body.q; mul(Q, 0, q, 0, q, 4); mul(Q, 4, Q, 0, q, 8); mul(Q, 8, Q, 4, q, 12); const hx = L.x - this.rs[0], hy = L.y - (this.g + this.size * .9), hz = L.z - this.rs[2]; unrot(V, 0, Q, 8, hx, hy, hz); const m = hypot(V[0], V[2]); if (m > .15 && V[2] > -m * .5) { y = clamp(atan2(V[0], V[2]), -1.15, 1.15); p = clamp(-atan2(V[1], m), -.6, .6); } mul(Q, 0, q, B.neck * 4, q, B.head * 4); log(V2, 0, Q, 0); const k = L.k ?? .8; y = clamp((y - V2[1]) * k, -1, 1); p = clamp((p - V2[0]) * k, -.55, .55); }
+    let y = 0, p = 0; const L = this.look; if (L && this.lod < 2) { const q = this.body.q; mul(Q, 0, q, 0, q, 4); mul(Q, 4, Q, 0, q, 8); mul(Q, 8, Q, 4, q, 12); const hx = L.x - this.rs[0], hy = L.y - (this.g + this.size * (this.fit ? this.model.rig.toon.eye : .9)), hz = L.z - this.rs[2]; unrot(V, 0, Q, 8, hx, hy, hz); const m = hypot(V[0], V[2]); if (m > .15 && V[2] > -m * .5) { y = clamp(atan2(V[0], V[2]), -1.15, 1.15); p = clamp(-atan2(V[1], m), -.6, .6); } mul(Q, 0, q, B.neck * 4, q, B.head * 4); log(V2, 0, Q, 0); const k = L.k ?? .8; y = clamp((y - V2[1]) * k, -1, 1); p = clamp((p - V2[0]) * k, -.55, .55); }
     const s = min(1, dt * 8); this.lk[0] += (y - this.lk[0]) * s; this.lk[1] += (p - this.lk[1]) * s; if (abs(this.lk[0]) + abs(this.lk[1]) < .004) return; add(B.neck, this.lk[1] * .45, this.lk[0] * .45, 0); add(B.head, this.lk[1] * .55, this.lk[0] * .55, 0);
   }
 
   // ---------------------------------------------------------------- เท้า
   /** ล็อกเท้าที่ยืนไว้กับพื้น และไม่ให้เท้าจมพื้น */
   legs(dt) {
-    const b = this.body, bits = this.foot ? this.clip.plant(min(this.t, this.clip.T), this.b) : 0, low = this.lib.ball * this.up, drop = this.lib.sole * this.up;
+    const b = this.body, bits = this.foot ? this.clip.plant(min(this.t, this.clip.T), this.b) : 0, { low, sole: drop } = this;
     for (let s = 0; s < 2; s++) {
-      const f = this.feet[s], toe = LEGS[s][3] * 3, x = b.p[toe], z = b.p[toe + 2], y = b.p[toe + 1] - this.g, on = bits >> s & 1 && y < low + .09, sp = dt > 0 ? hypot(x - f.px, z - f.pz) / dt : 0; f.px = x; f.pz = z; let up = 0;
+      const f = this.feet[s], toe = LEGS[s][3] * 3, x = b.p[toe], z = b.p[toe + 2], y = b.p[toe + 1] - this.g, on = bits >> s & 1 && y < low + .09 && this.air < .012, sp = dt > 0 ? hypot(x - f.px, z - f.pz) / dt : 0; f.px = x; f.pz = z; let up = 0;
       if (f.step) { const q = f.step; q.t += dt; const u = clamp(q.t / q.T, 0, 1), k = 1 - ease(u); f.ox = (q.x - x) * k; f.oz = (q.z - z) * k; up = q.h * sin(PI * u); if (u >= 1) f.step = null; }
       else if (on) {
         if (!f.on && (sp < .5 || hypot(f.ox, f.oz) < .02)) { f.on = 1; f.x = x + f.ox; f.z = z + f.oz; }
@@ -113,22 +118,32 @@ export class Actor {
 
   // ---------------------------------------------------------------- เล็งอาวุธ
   /** ให้จุดบนตัว (เช่น หมัดขวา) ไปแตะเป้าในช่วงเวลาปะทะ */
-  strike() {
-    const a = this.aim; if (!a) return; const u = this.t - a.t, w = u < 0 ? clamp(1 + u / (a.in || .11), 0, 1) : clamp(1 - u / (a.out || .10), 0, 1); if (u > .3) { this.aim = null; return; } if (w <= 0) return; const P = this.pt(a.p, V), T = a.to(); if (!P || !T) return;
+  strike() { if (this.aims) for (const a of this.aims) this.point(a); if (this.aim && this.point(this.aim)) this.aim = null; }
+  /** เล็งหนึ่งจุด; a.t = เวลาปะทะ (ไม่มี = จับค้างไว้), คืน true เมื่อพ้นเวลาแล้ว */
+  point(a) {
+    const u = this.t - a.t, w = a.t === undefined ? (a.w = min(1, (a.w || 0) + this.dt * 6)) : u < 0 ? clamp(1 + u / (a.in || .11), 0, 1) : clamp(1 - u / (a.out || .10), 0, 1); if (u > .3) return true; if (w <= 0) return; const P = this.pt(a.p, V), T = a.to(); if (!P || !T) return;
     let dx = T[0] - P[0], dy = T[1] - P[1], dz = T[2] - P[2]; const m = hypot(dx, dy, dz), L = a.max || .16, k = ease(w) * min(1, L / max(m, 1e-4)); dx *= k; dy *= k; dz *= k; this.miss = m;
     const n = a.p, R = n.endsWith('R') ? 4 : 0, arm = [B.armL + R, B.foreL + R, B.handL + R]; if (/^(fist|palm|fore|wri)/.test(n)) limb(this.body, ...arm, this.body.p[arm[2] * 3] + dx, this.body.p[arm[2] * 3 + 1] + dy, this.body.p[arm[2] * 3 + 2] + dz, -1);
     else if (/^elb/.test(n)) swing(this.body, arm[0], P, dx, dy, dz, [arm[1], arm[2]]);
     else if (/^(shin|inst|heel|sol|ank|ball)/.test(n)) swing(this.body, B.thighL + R, P, dx, dy, dz, [B.shinL + R, B.footL + R, B.toeL + R]);
     else if (/^knee/.test(n)) swing(this.body, B.thighL + R, P, dx, dy, dz, [B.shinL + R, B.footL + R, B.toeL + R]);
   }
+  /** จุดบนผิวหัวโตที่หันไปทาง (x,z) สูง y เมตร เยื้องข้าง side */
+  cheek(x, z, y, side = 0) {
+    const { c, r } = this.model.rig.toon.head, b = this.body, k = b.k, C = b.at(B.head, ...c), t = atan2(x - C[0], z - C[2]) + side * .45, v = clamp((y - C[1]) / (r[1] * k), -.62, .55), h = sqrt(1 - v * v), dx = sin(t) * h, dz = cos(t) * h; unrot(V2, 0, b.w, B.head * 4, dx, v, dz); const s = k / hypot(V2[0] / r[0], V2[1] / r[1], V2[2] / r[2]); return [C[0] + dx * s, C[1] + v * s, C[2] + dz * s];
+  }
+  /** จุดบนผิวตัวการ์ตูน (หัว อก สะโพก) ที่ใกล้จุด p ที่สุด */
+  skin(p) {
+    const b = this.body, k = b.k, f = this.fit; let best = 9, o = p; for (const [i, [c, r]] of [[B.head, f.head], [B.chest, f.trunk], [B.hips, f.hips]]) { const C = b.at(i, ...c); unrot(V2, 0, b.w, i * 4, p[0] - C[0], p[1] - C[1], p[2] - C[2]); const m = hypot(V2[0] / r[0], V2[1] / r[1], V2[2] / r[2]) / k || 1e-3, d = hypot(V2[0], V2[1], V2[2]) * (1 - 1 / m); if (d < best) { best = d; rot(V2, 0, b.w, i * 4, V2[0] / m, V2[1] / m, V2[2] / m); o = [C[0] + V2[0], C[1] + V2[1], C[2] + V2[2]]; } } return o;
+  }
   /** ตำแหน่งโลกของจุดบนตัวตามชื่อ เช่น 'chin', 'fistR' */
-  pt(n, r = [0, 0, 0]) { const p = this.lib.pts[n]; if (!p) return null; const s = this.sc, b = this.body; rot(r, 0, b.w, p[0] * 4, p[1] * s, p[2] * s, p[3] * s); const i = p[0] * 3; r[0] += b.p[i]; r[1] += b.p[i + 1]; r[2] += b.p[i + 2]; return r; }
+  pt(n, r = [0, 0, 0]) { const p = (this.fit ? this.model.rig.pts : this.lib.pts)[n]; if (!p) return null; const s = this.fit ? this.body.k : this.sc, b = this.body; rot(r, 0, b.w, p[0] * 4, p[1] * s, p[2] * s, p[3] * s); const i = p[0] * 3; r[0] += b.p[i]; r[1] += b.p[i + 1]; r[2] += b.p[i + 2]; return r; }
 
   // ---------------------------------------------------------------- ผ้า ผม สีหน้า
   /** ชายกางเกง หางมงคล ผม และผ้าประเจียด: ลูกตุ้มเล็ก ๆ แขวนกับกระดูก */
   cloth(dt) {
-    const b = this.body, S = b.spring, s = this.spr, v = this.sv, h = min(dt, 1 / 30); if (h <= 0) return;
-    for (let i = 0; i < 11; i++) {
+    const b = this.body, S = b.spring, s = this.spr, v = this.sv, h = min(dt, 1 / 30); if (h <= 0) return; if (b.chains) for (const c of b.chains) c.step(b, h, this.clip.loop ? 1 : .4, this.keep);
+    for (let i = 0, n = b.chains ? 6 : 11; i < n; i++) {
       const side = i < 3 ? 0 : i < 6 ? 1 : 0, bone = i < 6 ? B.thighL + side * 4 : i < 9 ? B.head : i === 9 ? B.armL : B.armR, k = i * 3, len = i < 6 ? .16 : i < 9 ? .10 : .14, o = i < 6 ? [[0, 0, 1], [side ? -1 : 1, 0, 0], [0, 0, -1]][i % 3] : [0, 0, i < 9 ? -1 : 0];
       const px = b.p[bone * 3] * 1, py = b.p[bone * 3 + 1], pz = b.p[bone * 3 + 2]; rot(V, 0, b.w, bone * 4, o[0] * .08, i < 6 ? -.26 * this.sc : i < 9 ? .02 : -.16, o[2] * .08); const ax = px + V[0], ay = py + V[1], az = pz + V[2];
       // ปลายผ้าเป็นจุดมวล ถูกดึงลงและลากตาม

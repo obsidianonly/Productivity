@@ -15,7 +15,7 @@ while todo:                                                     # ไล่ต�
     p = todo.pop()
     if p in seen: continue
     seen.add(p); need.add(p); s = (R / p).read_text()
-    todo += [str(((R / p).parent / m).resolve().relative_to(R)) for m in re.findall(r"(?:from|import)\s*\(?\s*['\"](\.{1,2}/[^'\"]+)['\"]", s)]
+    todo += [str(((R / p).parent / m).resolve().relative_to(R)) for m in re.findall(r"(?:from|import|new URL)\s*\(?\s*['\"](\.{1,2}/[^'\"]+)['\"]", s)]
 
 def put(p, data): q = O / p; q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(data); return len(data)
 rows = []

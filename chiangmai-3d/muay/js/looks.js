@@ -9,8 +9,12 @@ export const OUTFITS = [
   { id: 'fai', th: 'ส้มไฟขลิบดำ', lv: 21, c: ['#d0561a', '#1a1614', '#e6d9bd', '#1a1614', '#f0b429', '#d0561a'] }, { id: 'ngoen', th: 'เงินยวงขลิบน้ำเงิน', lv: 26, c: ['#aab4bf', '#1c3a78', '#dfe3e6', '#1c3a78', '#e9edf1', '#c6d0d9'] },
   { id: 'thong', th: 'ทองคำครูมวย', lv: 32, c: ['#c8952a', '#7a1016', '#efe0b4', '#7a1016', '#ffe9a8', '#ffd76a'] }, { id: 'nin', th: 'นิลเจ้าเวียง', lv: 40, c: ['#0f0f13', '#d9ad45', '#26221f', '#d9ad45', '#fff0c0', '#d9ad45'] },
 ];
+/** ชุดของตัวการ์ตูน (แมว ช้าง) สีสดกว่า: กางเกง ขลิบ มงคล ลายกนก */
+const TOON = { daeng: ['#c4121f', '#f3c465', '#c9172a', '#f3c465'], kram: ['#1d47a6', '#f6c860', '#cf2232', '#f6c860'], dam: ['#24252d', '#d8323c', '#c9172a', '#d8323c'], khiao: ['#137a4d', '#f3c465', '#1d8a55', '#f3c465'], muang: ['#6b3aa6', '#f0d9f5', '#8e49bd', '#f3dc8a'], khao: ['#f1ece0', '#d9a437', '#d9a437', '#d9a437'], fai: ['#e8651c', '#2a211d', '#2a211d', '#f7c14a'], ngoen: ['#b4bfcc', '#1f458f', '#1f458f', '#1f458f'], thong: ['#e0a92f', '#8e1420', '#8e1420', '#8e1420'], nin: ['#17171d', '#e6b84c', '#e6b84c', '#e6b84c'] };
+/** สีผ้าหลักและผ้าขลิบของชุด o บนตัว who */
+export const dye = (who, o) => HERO_SKIN[who] ? o.c : TOON[o.id];
 export const HERO_SKIN = { heroM: ['#e0b48f', '#17120f'], heroF: ['#eec3a0', '#1b1310'] };
-export const heroTint = (who, id) => { const o = OUTFITS.find(q => q.id === id) || OUTFITS[0], [a, b, w, m, e, k] = o.c, [skin, hair] = HERO_SKIN[who]; return tint([skin, a, b, w, hair, W, m, e, k, '#101014', W, W]); };
+export const heroTint = (who, id) => { const o = OUTFITS.find(q => q.id === id) || OUTFITS[0]; if (!HERO_SKIN[who]) { const [a, b, m, e] = TOON[o.id]; return tint([W, a, b, '#fdf0de', '#000000', '#fdeee0', m, e, b, '#101014', W, W]); } const [a, b, w, m, e, k] = o.c, [skin, hair] = HERO_SKIN[who]; return tint([skin, a, b, w, hair, W, m, e, k, '#101014', W, W]); };
 const FIX = {
   thugA: L('#d8b195', '#7c2f2a', '#3a4658', '#1a1512'), thugB: L('#caa185', '#30343a', '#4a4238', '#17120f'), thugC: L('#e0bca1', '#e6e2d8', '#2c3340', '#1a1512'), thugD: L('#bf967b', '#4e5a3c', '#33302c', '#17120f', '#c9c4ba', '#7c2f2a'), thugE: L('#cfa68b', '#d0c8ba', '#39465c', '#1a1512'), thief: L('#cfa68b', '#2b2f36', '#41464e', '#17120f', '#8f8a80', '#1f2226'),
   boss1: L('#e3c0a5', '#5a2230', '#2a2226', '#2a2a2c', '#1b1512'), boss2: L('#cfa68b', '#24262b', '#3a2f28', '#15110f', '#1b1512', '#8a1f1f'), boss3: L('#bf967b', '#6b4a24', '#2f3438', '#17120f', '#1f1b18', '#3a2b1c'), boss4: L('#d5ae91', '#1e4a52', '#2b2f36', '#17120f', '#1f1b18', '#b9341f'), boss5: L('#e9c7ad', '#1c1e24', '#1c1e24', '#120e0d', '#e0dcd2', '#7a2440'),

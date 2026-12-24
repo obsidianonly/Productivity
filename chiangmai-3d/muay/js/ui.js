@@ -4,7 +4,8 @@ import { icon } from './icons.js';
 import { SKILLS, SKILL, TRIG, SCHOOL, BTN } from './moves.js';
 import { STAT, RANK, USES, MAX, need } from './grow.js';
 import { ZONES, CAMP, KRUS } from './zones.js';
-import { OUTFITS } from './looks.js';
+import { OUTFITS, dye } from './looks.js';
+import { HEROES, fitOf } from './heroes.js';
 import { GRADE } from './train.js';
 const { min, max, round, hypot, exp, floor } = Math;
 const TABS = [['me', 'ตัวละคร', 'me'], ['book', 'ท่ามวย', 'moves'], ['map', 'แผนที่', 'map'], ['set', 'ตั้งค่า', 'gear'], ['help', 'วิธีเล่น', 'help'], ['data', 'ที่มา', 'data']], PAGE = { me: 'pMe', book: 'pBook', map: 'pMap', set: 'pSet', help: 'pHelp', data: 'pData' };
@@ -21,7 +22,7 @@ export class UI extends Hud {
   get s() { return this.save.s; } get paused() { return !$('panel').hidden; } get busy() { return this.paused || !$('talk').hidden || !$('done').hidden; }
 
   // ---------------------------------------------------------------- หน้าแรก
-  chooser(whoBox, fitBox, on) { const s = this.s; seg(whoBox, [['heroM', 'ชาย'], ['heroF', 'หญิง']], () => this.s.who, k => { this.s.who = k; on(); }); const draw = () => { fitBox.innerHTML = ''; for (const o of OUTFITS) { const lock = this.s.lv < o.lv, b = el('button', 'fit'); b.style.setProperty('--a', o.c[0]); b.style.setProperty('--b', o.c[1]); b.setAttribute('aria-label', o.th + (lock ? ` ปลดที่เลเวล ${o.lv}` : '')); b.title = o.th; b.setAttribute('aria-pressed', String(this.s.fit === o.id)); b.innerHTML = '<i></i>'; if (lock) { b.disabled = true; b.append(el('small', '', `ล. ${o.lv}`)); } b.onclick = () => { this.s.fit = o.id; draw(); on(); }; fitBox.append(b); } }; draw(); }
+  chooser(whoBox, fitBox, on) { const s = this.s; seg(whoBox, Object.entries(HEROES).map(([k, h]) => [k, h.th]), () => this.s.who, k => { this.s.who = k; this.s.fit = fitOf(k, this.s.fit); draw(); on(); }); const draw = () => { fitBox.innerHTML = ''; for (const o of OUTFITS) { const lock = this.s.lv < o.lv, b = el('button', 'fit'); const c = dye(this.s.who, o); b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.setAttribute('aria-label', o.th + (lock ? ` ปลดที่เลเวล ${o.lv}` : '')); b.title = o.th; b.setAttribute('aria-pressed', String(this.s.fit === o.id)); b.innerHTML = '<i></i>'; if (lock) { b.disabled = true; b.append(el('small', '', `ล. ${o.lv}`)); } b.onclick = () => { this.s.fit = o.id; draw(); on(); }; fitBox.append(b); } }; draw(); }
   title(on) { $('title').hidden = !on; $('hud').hidden = on; document.body.classList.toggle('at-title', on); if (!on) return; const s = this.s; this.chooser($('who'), $('fits'), () => this.onLook?.()); seg($('hard'), [['easy', 'ง่าย'], ['mid', 'กลาง'], ['hard', 'ยาก']], () => s.set.hard, k => { this.s.set.hard = k; }); }
   ready() { const s = this.s, b = $('start'); b.disabled = false; b.querySelector('i').style.width = '100%'; $('load').textContent = s.started ? `เล่นต่อ เลเวล ${s.lv}` : 'เริ่มเกม'; b.onclick = () => this.onStart?.(false); const f = $('fresh'); f.hidden = !s.started; if (s.started) { f.innerHTML = ''; f.append(btn('link', 'เริ่มใหม่ตั้งแต่ต้น', () => { f.innerHTML = ''; f.append(el('span', '', 'เลเวลและท่าที่ฝึกไว้จะหายทั้งหมด '), btn('link', 'ลบแล้วเริ่มใหม่', () => this.onStart?.(true)), btn('link', 'ไม่ลบ', () => this.ready())); })); } b.focus({ preventScroll: true }); }
 

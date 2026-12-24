@@ -71,5 +71,11 @@ CAST = dict(
 )
 
 
+TOON = dict(heroC='Cat', heroE='Ele')                                                                  # ตัวการ์ตูน: ปั้นและวาดเองทั้งตัวใน toon.py
+for k in TOON: CAST[k] = dict(toon=TOON[k], budget=None)
+
+
 def make(name):
-    c = CAST[name]; q = Person(name, c['body'], **c.get('opt', {})); c['make'](q); return q
+    c = CAST[name]
+    if 'toon' in c: import toon; return getattr(toon, c['toon'])()
+    q = Person(name, c['body'], **c.get('opt', {})); c['make'](q); return q

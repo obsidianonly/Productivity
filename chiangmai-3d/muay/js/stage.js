@@ -27,7 +27,7 @@ import { Brain } from './brain.js';
 import { Cam } from './camera.js';
 import { FX } from './fx.js';
 import { Gear } from './gear.js';
-import { CAMP } from './zones.js';
+import { CAMP, ZONES } from './zones.js';
 
 const { sin, cos, hypot, min, max, PI, floor, abs } = Math, DECK = [CAMP.at[0] + CAMP.ring[0], -CAMP.at[1] + CAMP.ring[1]];
 export const LEVEL = {
@@ -56,7 +56,7 @@ export class Stage {
     this.wats = this.data.wats.map(w => { const p = undelta(w.ring); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { p, a, b, c, e }; });
     this.roads = new Roads(this.data.net); this.people = new People(d('people'));
     // ตัวละครใหม่
-    const ims = Array.from({ length: 21 }, (_, i) => D[`muay/tex/cast-${String(i).padStart(2, '0')}.webp`]); this.cast = new Cast(skinArray(ims, q.skin, min(q.aniso, 4)), { rows: 84, body: q.body }); freeReader(); for (const k in D) if (k.startsWith('muay/data/cast-')) this.cast.add(D[k], /hero/.test(k) ? 4 : /boss|kru/.test(k) ? 6 : 26); this.lib = new Clips(D['muay/data/clips.bin']);
+    const ims = Object.keys(D).filter(k => k.startsWith('muay/tex/cast-')).sort().map(k => D[k]); this.cast = new Cast(skinArray(ims, q.skin, min(q.aniso, 4)), { rows: 84, body: q.body }); freeReader(); for (const k in D) if (k.startsWith('muay/data/cast-')) this.cast.add(D[k], /hero/.test(k) ? 4 : /boss|kru/.test(k) ? 6 : 26); this.lib = new Clips(D['muay/data/clips.bin']);
     this.foot = new Contact(180); this.folk = new Folk({ lib: this.lib, models: this.cast.models, people: this.people, max: q.folk + 14 });
     const W = this.world; this.ground = { move: (x, z, dx, dz, r) => { const a = W.move(x, -z, dx, -dz, r); if (this.life) { const b = this.life.push(a[0], a[1], r); if (b[0] !== a[0] || b[1] !== a[1]) { const c = W.move(a[0], a[1], b[0] - a[0], b[1] - a[1], r); return [c[0], -c[1]]; } } return [a[0], -a[1]]; }, height: (x, z) => W.height(x, -z) + (abs(x - DECK[0]) < CAMP.deck[0] && abs(z - DECK[1]) < CAMP.deck[0] ? CAMP.deck[1] : 0), blocked: (x, z, r) => W.blocked(x, -z, r) };
     this.F = new Fight({ lib: this.lib, world: this.ground }); this.brain = new Brain(this.F); this.fx = new FX(); this.fx.level = q.fx; this.gear = new Gear();
@@ -69,7 +69,7 @@ export class Stage {
   /** สายตาปรับแสง: ยืนในเงาตึก ภาพสว่างขึ้น */
   eyes(rdt, now) { const h = this.F.hero, L = this.lite; let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = floor((h.x + i * 4.5 + 896) / 4), b = floor((h.z + j * 4.5 + 896) / 4); s += a < 0 || b < 0 || a > 447 || b > 447 ? 1 : 1 - max(0, min(1, L[b * 448 + a] * .2 - .5)); } const want = 1 + .62 * (1 - s / 25); this.bright += (want - this.bright) * (now ? 1 : 1 - Math.exp(-rdt * 1.3)); U.uExpo.value = .72 * this.bright; }
   /** ตัวเอก */
-  enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); return h; }
+  enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); h.a.fit?.ahead(this.D['muay/data/clips.bin'], [...new Set(['khunyak', ...ZONES.map(z => z.boss.sig)].filter(n => this.lib.c[n]?.bodies > 1))]); return h; }
   sync() { const h = this.F.hero, P = this.P; P.x = h.x; P.y = -h.z; P.v = hypot(h.vx, h.vz); P.h = h.a.g; P.az = PI - h.yaw; P.yaw = this.C.yaw; }
   async build(progress) {
     const L = [...this.city.tiles.values()], rest = () => new Promise(r => setTimeout(r)); let t = performance.now(), n = 0;
@@ -92,6 +92,7 @@ export class Stage {
 
   // ---------------------------------------------------------------- หนึ่งก้าวเวลา
   tick(rdt, L) {
+    const toon = this.F.hero.a.fit; if (toon?.idle && toon.todo.length && (this.odd = !this.odd)) toon.next();
     const { F, H, life, P } = this, h = F.hero, eye = this.cam3.position; life.scene = h.mode === 'fight' || H.near < 10 ? { x: h.x, y: -h.z, r: 8.5 } : null;
     for (const f of F.list) { const w = f.want, v = hypot(w.x, w.z); if (f === h || f.s !== 'free' || v < .3) continue; const d = f.dist(h), at = f.ai && (w.x * (h.x - f.x) + w.z * (h.z - f.z)) / v / (d || 1) > .8, q = life.skirt(f.x, f.z, w.x / v, w.z / v, at ? d : 3.4, f.sk ||= {}, rdt); if (q) { w.x = q[0] * v; w.z = q[1] * v; } }       // เดินอ้อมรถ
     F.update(rdt); const dt = F.dt; H.update(dt, rdt); this.brain.eye = this.cam.cine && !this.cam.cine.out ? this.cam.cine.yaw : 0; this.brain.update(dt); this.time += dt; U.uTime.value = this.time; this.sync(); this.eyes(rdt);
@@ -102,7 +103,7 @@ export class Stage {
   lodOf(f, e) { const d = hypot(f.x - e.x, f.z - e.z); return f === this.F.hero ? (d < 18 ? 0 : 1) : d < this.q.near * 1.5 ? 0 : d < this.q.mid * 1.3 ? 1 : 2; }
   sees(x, z, y) { const C = this.C, dx = x - C.x, dy = -z - C.y, d = dx * C.fx + dy * C.fy; return d > -2.2 && dx * dx + dy * dy < 130 * 130 && (d > hypot(dx, dy) * .30 || dx * dx + dy * dy < 9); }
   /** เงานุ่มใต้ฝ่าเท้าสองข้าง (หรือใต้ตัวเมื่อล้ม) */
-  steps(a) { const p = a.body.p, g = a.floor, N = this.foot; if (p[1] - g < .42 * a.sc) { N.push(p[0], g, p[2], a.yaw, .28, .62, .30, .55); return; } for (const i of [16, 20]) { const y = p[i * 3 + 1] - g; if (y < .45) N.push(p[i * 3], g, p[i * 3 + 2], a.yaw, .045, .10, .09, .62 * (1 - y / .45)); } }
+  steps(a) { const p = a.body.p, g = a.floor, N = this.foot; if (p[1] - g < .42 * (a.fit ? a.up : a.sc)) { N.push(p[0], g, p[2], a.yaw, .28, .62, .30, .55); return; } for (const i of [16, 20]) { const y = p[i * 3 + 1] - g; if (y < .45) N.push(p[i * 3], g, p[i * 3 + 2], a.yaw, .045, .10, .09, .62 * (1 - y / .45)); } }
   render() {
     const { R, near, C, P, cast } = this, cam = this.cam3; R.info.reset();
     if (near) { const r = near.r * .44, cx = P.x + C.fx * r, cz = -(P.y + C.fy * r); this.shadowAt -= 1; if (this.shadowAt <= 0 || this.dirty) { const b = this.trees.board; b.visible = false; if (near.update(cx, cz, [[this.sCity, near.solid], [this.sTree, this.trees.depthMaterial(near)], [this.sPark, this.cars.depthMaterial(near)], [this.sProp, near.solid]], this.dirty)) { this.shadowAt = 6; this.dirty = false; } b.visible = true; } }

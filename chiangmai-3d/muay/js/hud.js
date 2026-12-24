@@ -66,7 +66,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- ทุกเฟรม
   /** px ของจุดเหนือหัว */
-  over(f, up) { const p = f.a.body.p, i = B.head * 3; return this.S.project(p[i], p[i + 1] + up * f.a.sc, p[i + 2]); }
+  over(f, up) { const p = f.a.body.p, i = B.head * 3; return this.S.project(p[i], p[i + 1] + (up + (f.a.fit ? .42 : 0)) * f.a.sc, p[i + 2]); }
   frame(dt) {
     const { S, save: { s }, grow } = this, F = S.F, h = F.hero, W = S.w, HH = S.h, k = max(0, h.hp / h.hpMax);
     this.ghost += (k - this.ghost) * (k > this.ghost ? 1 : min(1, dt * 2.6)); put($('hpBar'), 'transform', `scaleX(${k.toFixed(3)})`); put($('hpGhost'), 'transform', `scaleX(${this.ghost.toFixed(3)})`); put($('hpText'), 'text', `${ceil(h.hp)}`); put($('staBar'), 'transform', `scaleX(${(h.sta / h.staMax).toFixed(3)})`); put($('willBar'), 'transform', `scaleX(${(h.will / 100).toFixed(3)})`); $('vital').classList.toggle('low', k < .28 && h.alive); $('willBar').parentElement.classList.toggle('full', h.will >= 99.5);
