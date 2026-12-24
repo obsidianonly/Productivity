@@ -1,6 +1,23 @@
 // การเดินทางของตัวละครที่คิดเอง: เดินตรงถ้าโล่ง ถ้าติดกำแพงใช้เส้นทางถนนจริง
-import { Guide } from '../../game/js/roads.js';
+import { Guide, Path } from '../../game/js/roads.js';
 const { hypot, atan2, min, max, random, PI, sin, cos } = Math;
+/** เดินเองตามเส้นทาง: ถ้าเริ่มในซอกแคบที่ตัววางแผนหลัก (ช่องละ .7 ม.) มองไม่เห็นทาง ค้นช่องละ .25 แล้ว .12 ม. ออกไปหาทางหลักก่อน */
+export class Way extends Guide {
+  constructor(S, path) { super(S.world, path); this.S = S; }
+  replan(x, y) { return super.replan(x, y) || this.exit(x, y, .25, .31) || this.exit(x, y, .12, .30); }
+  exit(x0, y0, c, r) {
+    const { S, w } = this, from = new Map([['0,0', null]]), Q = [[0, 0]], at = (i, j) => [x0 + i * c, y0 + j * c]; let tries = 0, lx = 1e9, ly = 0;
+    for (let n = 0; n < Q.length && n < 30000; n++) {
+      const [i, j] = Q[n], [x, y] = at(i, j);
+      if (S.reach(x, -y) && hypot(x - lx, y - ly) > 2 && !w.blocked(x, y, .34)) {                                      // ถึงพื้นที่หลักแล้ว: วางแผนต่อจากตรงนี้
+        if (super.replan(x, y)) { const L = [], P = new Path(); for (let k = i + ',' + j; k; k = from.get(k)) L.push(at(...k.split(',').map(Number))); L.reverse(); for (let a = 0; a < L.length;) { P.push(...L[a]); let b = min(L.length - 1, a + (6 / c | 0)); while (b > a + 1 && !w.open(L[a], L[b], r)) b--; a = b > a ? b : L.length; } for (const q of this.L.p) P.push(...q); this.L = P; return true; }
+        lx = x; ly = y; if (++tries > 3) return false;
+      }
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + u, b = j + v, k = a + ',' + b; if (from.has(k) || hypot(a, b) * c > 45) continue; const [X, Y] = at(a, b); if (w.blocked(X, Y, r) || w.crosses(x, y, X, Y) || !w.inPlay(X, Y)) continue; from.set(k, i + ',' + j); Q.push([a, b]); }
+    }
+    return false;
+  }
+}
 export class Nav {
   constructor(S) { this.S = S; this.budget = 0; }
   /** ให้ f เดินไป (tx,tz) ด้วยความเร็ว v; คืนระยะที่เหลือ */

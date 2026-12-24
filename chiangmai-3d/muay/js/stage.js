@@ -11,7 +11,8 @@ import { Stream } from '../../game/js/stream.js';
 import { People } from '../../game/js/people.js';
 import { Vehicles } from '../../game/js/vehicles.js';
 import { World } from '../../game/js/world.js';
-import { Roads, Guide } from '../../game/js/roads.js';
+import { Roads } from '../../game/js/roads.js';
+import { Way } from './nav.js';
 import { KINGS, SHRINE } from '../../game/js/life.js';
 import { Birds } from '../../game/js/birds.js';
 import { Contact } from '../../game/js/contact.js';
@@ -88,7 +89,7 @@ export class Stage {
   free(x, z, r = .4, far = 14, road = true) { const W = this.world, ok = (a, b) => this.reach(a, b) && W.inPlay(a, -b) && !W.blocked(a, -b, r) && W.kind(a, -b) !== 4 && (road || W.kind(a, -b) !== 1); if (ok(x, z)) return [x, z]; for (let d = .6; d < far; d += .7) for (let k = 0, n = Math.ceil(d * 5); k < n; k++) { const t = k / n * 2 * PI + d, a = x + sin(t) * d, b = z + cos(t) * d; if (ok(a, b) && !W.crosses(a, -b, a + .01, -b)) return [a, b]; } return null; }
   warp(x, z, yaw) { const h = this.F.hero, a = h.a; this.guide = null; h.settle(0); h.vx = h.vz = 0; a.warpTo(x, z, yaw); a.g = a.floor = this.ground.height(x, z); this.cam.put(yaw); this.sync(); this.life.clear(); this.stream.update(x, -z, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; this.fx.clear(); this.eyes(0, true); }
   /** ทางเดินไปยังจุดหมาย */
-  autoTo(x, y) { const a = [this.P.x, this.P.y], r = this.roads.route(a, [x, y]); this.guide = r ? new Guide(this.world, this.roads.walkway(r, a, [x, y])) : null; return !!this.guide; }
+  autoTo(x, y) { const a = [this.P.x, this.P.y], r = this.roads.route(a, [x, y]); this.guide = r ? new Way(this, this.roads.walkway(r, a, [x, y])) : null; return !!this.guide; }
 
   // ---------------------------------------------------------------- หนึ่งก้าวเวลา
   tick(rdt, L) {
