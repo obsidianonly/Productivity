@@ -422,7 +422,8 @@ class Points:
         """ข้อมูลการ์ตูน: สายโซ่ หัวรี (จุดศูนย์กลาง/รัศมีในกรอบหัว) ลำตัว จุดปะทะ และโครงคนที่ท่าทั้งหมดปั้นไว้"""
         b = s.b; f = lambda v: np.round(A(v, float), 4).ravel().tolist(); hc, hr = s.SKULL; r = s.c['arm']; l = s.c['leg']
         ch = [dict(p=I[c['p']], b=[S[n] for n in c['bones']], tip=f(c['tip']), **{k: v for k, v in c.items() if k in ('k', 'd', 'g', 'r', 'lag')}) for c in s.chains()]
-        return dict(chains=ch, head=dict(c=f(b.loc('head', A(hc)[None])), r=f(hr)), fist=round(.118 * s.c['fist'], 4), limb=dict(arm=f(r), leg=f(l), foot=f(s.c['foot'])), body=dict(y=f([b.j('spine1')[1], b.j('chest')[1]]), r=f(s.BODY)), eye=round((hc[1]) / b.height, 4))
+        V = s.bit('head').V; brim = [f(b.loc('head', V[(V @ A(d, float)).argmax()][None])) for d in ((0, 1, 0), (.5, 1, 0), (-.5, 1, 0), (1, 1, 0), (-1, 1, 0), (1, .35, 0), (-1, .35, 0), (0, 1, .8), (0, 1, -.8))]      # ขอบนอกของหัวรวมหู ให้กล้องเก็บครบ
+        return dict(chains=ch, brim=brim, head=dict(c=f(b.loc('head', A(hc)[None])), r=f(hr)), fist=round(.118 * s.c['fist'], 4), limb=dict(arm=f(r), leg=f(l), foot=f(s.c['foot'])), body=dict(y=f([b.j('spine1')[1], b.j('chest')[1]]), r=f(s.BODY)), eye=round((hc[1]) / b.height, 4))
 
 
 class Cat(Points, Build, Paint, Toon):

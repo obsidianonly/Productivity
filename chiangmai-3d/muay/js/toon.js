@@ -55,7 +55,7 @@ export const dodge = b => (x, y, z, r) => { let hit = null; for (let i = 0; i < 
 
 export class Fit {
   constructor(lib, rig) {
-    const t = rig.toon, o = rig.o; Object.assign(this, { lib, rig, all: new Map(), far: new Map(), G: new Body({ o: MAN }), G2: new Body({ o: MAN }), G3: new Body({ o: MAN }), W: new Body(rig), k: rig.leg / lib.leg }); this.head = [t.head.c, t.head.r]; const [bx, bz] = t.body.r; this.trunk = [[0, .01, 0], [bx + .012, .25, bz + .012]]; this.hips = [[0, -.045, 0], [bx + .035, .20, bz + .025]]; this.rf = t.fist * .84; this.cf = t.fist * .80; this.re = t.limb.arm[1] * .92; this.rk = t.limb.leg[1] * .92; this.dx = o[THIGH * 3] - MAN[THIGH * 3] * this.k; this.hy = o[THIGH * 3 + 1]; this.anc = [0, 0, 0]; this.anb = [0, 0, 0]; this.quick = false;
+    const t = rig.toon, o = rig.o; Object.assign(this, { lib, rig, all: new Map(), far: new Map(), G: new Body({ o: MAN }), G2: new Body({ o: MAN }), G3: new Body({ o: MAN }), W: new Body(rig), k: rig.leg / lib.leg }); this.head = [t.head.c, t.head.r]; this.brim = t.brim; const [bx, bz] = t.body.r; this.trunk = [[0, .01, 0], [bx + .012, .25, bz + .012]]; this.hips = [[0, -.045, 0], [bx + .035, .20, bz + .025]]; this.rf = t.fist * .84; this.cf = t.fist * .80; this.re = t.limb.arm[1] * .92; this.rk = t.limb.leg[1] * .92; this.dx = o[THIGH * 3] - MAN[THIGH * 3] * this.k; this.hy = o[THIGH * 3 + 1]; this.anc = [0, 0, 0]; this.anb = [0, 0, 0]; this.quick = false;
   }
   /** จุดปะทะของท่าเดี่ยว: y,x,z = ปลายอาวุธ, s = ข้อต้น (ไหล่/สะโพก), L = ระยะจากข้อต้น, a = จุดยืนที่เดินหน้าไปแล้ว */
   reach(c) {

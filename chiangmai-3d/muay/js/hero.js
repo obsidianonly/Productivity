@@ -125,6 +125,7 @@ export class Hero {
     const F = this.F, f = this.f, D = this.dir; if (this.q[0] && (this.q[0].t -= rdt) < 0) this.q.shift(); if (this.counterT > 0 && (this.counterT -= rdt) <= 0 && !F.gap) f.counter = 0; if (f.s === 'dodge' && f.st > .37) f.dodging = false; if (f.s !== 'dodge') f.dodging = false;
     if (this.wait) { const w = this.wait; if ((w.t -= rdt) <= 0) { this.wait = null; const L = this.own('khaoloi'); if (!L || !this.leap(SKILL.khaoloi, w.T, f.dist(w.T))) this.fire('kneeR', w.T, 'n', 1.2); } }
     if (this.soon) { const q = this.soon; q.t -= rdt; if (q.t < 0 || !q.T.alive || f.s !== 'free') this.soon = null; else if (f.dist(q.T) < 2.9) { this.soon = null; this.cast(q.s, q.T); } }
+    if (this.cl?.p && f.s !== 'pair') this.cl = null;      // ชุดเข่าในวงกอดกลายเป็นท่าเต็มและจบไปแล้ว
     if (this.cl && !this.cl.p) { const c = this.cl; c.t -= dt; if (c.w > 0 && (c.w -= rdt) <= 0) { const k = c.keys.at(-1); this.part(c); f.settle(.05); c.V.settle(.1); if (k === 'e') this.fire('elbL', c.V, 'e', .5); else f.act('dodgeB', 'dodge', { blend: .1 }); } else if (c.t <= 0 || !c.V.alive || c.V.s !== 'held') { this.cl = null; f.settle(.2); if (c.V.s === 'held') c.V.act('pushed', 'hurt', { blend: .12 }); } }
     if (this.q.length) this.flush(); if (this.held.has('b') && (f.s === 'free' || f.s === 'shift') && !this.q.length && this.free && !this.cl) this.go('b'); if (f.s === 'block' && !this.held.has('b') && !F.gap && f.st > .30) f.settle(.18);
     // ท่าทีพร้อมสู้เมื่อมีศัตรูใกล้
