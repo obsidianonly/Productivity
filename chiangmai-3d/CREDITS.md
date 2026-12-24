@@ -36,7 +36,18 @@ The organisations in charge of the Copernicus programme by law or by delegation 
 
 ภาพหน้าจอจากเกม ให้คงข้อความ "© OpenStreetMap contributors" ที่มุมจอไว้
 
-## 4. ที่มาของข้อมูลแต่ละชุด
+## 4. เผยแพร่เกมมวย (`muay.html`, โฟลเดอร์ `muay` และ `game`)
+
+ทำตามข้อ 3 ทุกอย่าง แล้วคงเครดิตส่วน "นักมวยและท่าทาง" ในเมนู "ที่มา" ของเกมไว้ด้วย ข้อความคือ:
+
+```
+Characters, hair and clothes: MakeHuman (CC0) by Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed)
+```
+
+ท่าเดิน วิ่ง เซ ล้ม ลุก ใน `muay/data/clips.bin` มาจากคลังของ CMU ใช้ในเกมหรืองานขายได้ แต่ **ห้ามขายข้อมูลท่าต่อโดยตรง** แม้แปลงเป็นไฟล์แบบอื่นแล้ว
+
+## 5. ที่มาของข้อมูลแต่ละชุด
 
 | ข้อมูล | ใช้ทำอะไร | สัญญาอนุญาต | สิ่งที่ดัดแปลง |
 |---|---|---|---|
@@ -46,6 +57,9 @@ The organisations in charge of the Copernicus programme by law or by delegation 
 | [Google Open Buildings v3](https://sites.research.google/open-buildings/) (เฉพาะในเกม) | เติมผังอาคารที่ OpenStreetMap ยังไม่มี | เลือกได้ระหว่าง [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) กับ [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) งานนี้เลือก ODbL เพราะรวมกับข้อมูล OpenStreetMap | เลื่อนให้ตรงแนว ตัดหลังที่ซ้ำหรือทับถนน |
 | [Meta & World Resources Institute, High Resolution Canopy Height Maps](https://registry.opendata.aws/dataforgood-fb-forests/) (Tolan et al. 2023, ภาพต้นทาง © 2016 Maxar) | ตำแหน่งและความสูงต้นไม้ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | หายอดไม้จากแผนที่ความสูง |
 | Sentinel-2 L2A ภาพวันที่ 11 ธ.ค. 2026 (Contains modified Copernicus Sentinel data 2026) | สีพื้นดิน สีหลังคา ความเขียว | [ใช้ฟรี ต้องอ้างอิง](https://ads.atmosphere.copernicus.eu/licences/ec-sentinel) | ปรับสีและลบเงาบนภูเขา |
+| [MakeHuman](http://www.makehumancommunity.org/) ผ่านแพ็กเกจ npm `ara3d-data` 1.4.0 (เฉพาะเกมมวย) | ร่างคน ผิว ผม เสื้อผ้า | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ไม่บังคับเครดิต | ปรับรูปร่าง ทำโครงข้อต่อใหม่ ลดความละเอียด เปลี่ยนสี เพิ่มกางเกงมวย มงคล ประเจียด ผ้าพันมือ |
+| [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu) ผ่านไฟล์ของ dm_control และไฟล์ BVH ของ Bruce Hahne (เฉพาะเกมมวย) | ท่าเดิน วิ่ง เซ ล้ม ลุก และช่วงข้อต่อของคนจริง | ใช้ได้ฟรี ห้ามขายข้อมูลท่าต่อโดยตรง | ย้ายมาใส่โครงข้อต่อใหม่ ปิดรอบท่าวน แก้เท้าไถล |
+| ตัวอักษร Kanit และ Anuphan โดย Cadson Demak | ตัวหนังสือในเกมมวย | [SIL OFL 1.1](https://openfontlicense.org/) | |
 
 ห้ามทำให้เข้าใจว่าเจ้าของข้อมูลเหล่านี้รับรองหรือสนับสนุนงานชิ้นนี้
 

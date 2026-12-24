@@ -55,7 +55,7 @@ export class Hero {
     if (c === 'elbSpin' && T && d > 1.5) c = 'elbR'; this.fire(c, T, b, t);
   }
   lungeFor(b, d) { return b === 'k' ? .75 : b === 'p' ? .85 : 1.0; }
-  fire(c, T, b, lunge) { const f = this.f, m = BASIC[c], tired = f.sta < m.cost; f.tired = tired; f.sta = max(0, f.sta - m.cost); f.rest = 0; if (!T) { const y = this.dir.m > .2 ? atan2(this.dir.x, this.dir.z) : f.yaw; f.a.slide(0, 0, 0, .01); f.attack(c, null, {}); const d = wrap(y - f.yaw); if (abs(d) > .05) f.a.slide(0, 0, d, .12); } else f.attack(c, T, { lunge, rate: (tired ? .82 : 1) * this.speed }); f.mv.cut = m.cut; f.mv.btn = b; f.a.feel(.75, 0, 0, 0); this.note(b, f.mv, c, T); this.F.emit('swing', f, c, b); }
+  fire(c, T, b, lunge) { const f = this.f, m = BASIC[c], tired = f.sta < m.cost; f.tired = tired; f.sta = max(0, f.sta - m.cost); f.rest = 0; if (!T) { const y = this.dir.m > .2 ? atan2(this.dir.x, this.dir.z) : f.yaw; f.a.slide(0, 0, 0, .01); f.attack(c, null, {}); const d = wrap(y - f.yaw); if (abs(d) > .05) f.a.slide(0, 0, d, .12); } else { const v = hypot(T.vx || 0, T.vz || 0), flee = v > 2.2 && (T.vx * (T.x - f.x) + T.vz * (T.z - f.z)) > 0; f.attack(c, T, { lunge: lunge + (flee ? v * .4 : 0), lead: flee ? 1 : 0, rate: (tired ? .82 : 1) * this.speed }); } f.mv.cut = m.cut; f.mv.btn = b; f.a.feel(.75, 0, 0, 0); this.note(b, f.mv, c, T); this.F.emit('swing', f, c, b); }
   note(b, mv, c, T) { this.hist.push({ b, mv, c, T, t: this.F.time }); if (this.hist.length > 6) this.hist.shift(); }
   /** ลำดับปุ่มก่อนหน้า + ปุ่มนี้ ตรงกับท่าไหม */
   match(s, b, T) {

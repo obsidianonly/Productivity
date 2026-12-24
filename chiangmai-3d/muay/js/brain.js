@@ -26,6 +26,9 @@ export class Brain {
   think(f, H, dt, gang, down) {
     const F = this.F, A = f.ai, d = f.dist(H), w = f.want; A.t -= dt; A.fear = max(0, (A.fear || 0) - dt); A.wait0 = (A.wait0 || 0) + dt; f.arm(d < 9 && !A.fear); f.lookAt(H); w.x = w.z = 0; w.face = atan2(H.x - f.x, H.z - f.z);
     if (f.s === 'block') { A.guard -= dt; if (A.guard <= 0) { if (f.riposte) { f.riposte = 0; this.hitBack(f, H); } else f.settle(.18); } return; } if (f.s !== 'free') { if (f.s === 'hurt' || f.s === 'down' || f.s === 'stag') { A.st = 'ring'; A.t = rand(.3, .8) / this.hard; A.combo = 0; } return; }
+    // มีกำแพงกั้น: เดินอ้อมตามทางจริงมาหา (ถ้าตัวเอกหลบในวัด ยืนรอข้างนอก)
+    if ((A.look = (A.look ?? random() * .5) - dt) <= 0) { A.look = rand(.45, .75); A.shut = d > 2.2 && d < 60 && !!this.nav && !this.nav.S.world.open([f.x, -f.z], [H.x, -H.z], .15); }
+    if (A.shut && d > 2.2) { if (!down) this.nav.go(f, H.x, H.z, d > 5 ? 3.9 : 2.4, dt, 1.2); return; }
     if (down) { this.ring(f, H, dt, gang, 1.4); return; } if (A.fear > 0) { this.step(f, -1, 0, 2.1, H); return; }
     // กันเมื่อเห็นตัวเอกออกอาวุธใส่
     if (H.s === 'atk' && H.mv?.T === f && H.st < .10 && d < 2 && !A.seen) { A.seen = true; if (random() < (f.guard || 0) * (f.brk / f.brkMax * .5 + .5)) { f.act('st.block', 'block', { blend: .10 }); A.guard = rand(.45, .9); return; } if (random() < (f.agile || 0) && d > .9) { const s = random() < .5; f.act(s ? 'dodgeL' : 'dodgeB', 'dodge', { blend: .08 }); f.dodging = true; f.onEnd = q => { q.dodging = false; q.settle(.2); }; return; } } if (H.s !== 'atk') A.seen = false; else if (H.st < .03) A.seen = false;

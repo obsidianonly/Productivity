@@ -15,7 +15,7 @@ import { FightMap } from './fmap.js';
 import { Demo } from './demo.js';
 import { feel } from './feel.js';
 import { SKILLS } from './moves.js';
-import { ZONES, CAMP, STATION } from './zones.js';
+import { ZONES, CAMP, STATION, zoneAt } from './zones.js';
 import { OUTFITS, heroTint } from './looks.js';
 import { wrap } from './anim.js';
 
@@ -33,7 +33,7 @@ export class Play {
   constructor(D, canvas, level, save) {
     const S = this.S = new Stage(D, canvas, level), t = save.s.set; this.save = save; this.mode = 'title'; this.t = 0; this.hold = 0; this.useT = 0; this.holyT = 0; this.holy = false; this.saveT = 0; this.tiredT = 0; this.prayed = -999; this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.grow = new Grow(save, S.lib); this.snd = new Sound(); this.snd.on = t.sound; this.snd.vol = t.vol; this.snd.mvol = t.music ? .7 : 0; this.ui = new UI({ S, save, grow: this.grow, snd: this.snd }); const ui = this.ui, say = (f, x, n) => ui.say(f, x, n);
-    this.nav = new Nav(S); this.police = new Police(S, this.nav, say); this.civil = new Civil(S, this.nav, S.brain, say); const o = { S, nav: this.nav, grow: this.grow, save, police: this.police, say, ui, snd: this.snd }; this.story = new Story(o); this.camp = new Camp({ ...o, story: this.story }); S.extra = feel(S, this.snd); this.demo = new Demo(S, this.snd);
+    this.nav = S.brain.nav = new Nav(S); this.police = new Police(S, this.nav, say); this.civil = new Civil(S, this.nav, S.brain, say); const o = { S, nav: this.nav, grow: this.grow, save, police: this.police, say, ui, snd: this.snd }; this.story = new Story(o); this.camp = new Camp({ ...o, story: this.story }); S.extra = feel(S, this.snd); this.demo = new Demo(S, this.snd);
     this.input = new Input({ stage: canvas, stick: $('stick'), knob: $('stick').firstElementChild, press: b => this.press(b), release: b => S.H?.release(b), action: a => this.action(a) }); this.input.fight = () => S.H && (S.H.near < 9 || !!this.camp.run); this.tutor = new Tutor({ S, camp: this.camp, ui, story: this.story, grow: this.grow, save, input: this.input });
     this.wire(); this.sets();
   }
@@ -83,7 +83,7 @@ export class Play {
   }
 
   // ---------------------------------------------------------------- ปุ่ม
-  press(b) { const { S, ui, story } = this; if (this.mode !== 'play' || ui.busy) return; const q = story.boss; if (q?.s === 'intro') { if (q.t > 1) q.skip = true; return; } if (S.guide && b !== 'b' && b !== 'd') S.guide = null; S.H.press(b); }
+  press(b) { const { S, ui, story } = this; if (this.mode !== 'play' || ui.busy) return; const q = story.boss; if (q?.s === 'intro') { if (q.t > 1) q.skip = true; return; } if (S.guide && b !== 'b' && b !== 'd' && story.ev?.s !== 'chase') S.guide = null; S.H.press(b); }
   action(a) {
     const { S, ui } = this; if (this.mode !== 'play') return; if (a === 'menu') { if (ui.paused) ui.shut(); else if ($('done').hidden && $('talk').hidden) ui.open(ui.tab === 'data' ? 'me' : ui.tab); return; } if ({ map: 1, book: 1, me: 1, help: 1 }[a]) { if (ui.paused && ui.tab === a) ui.shut(); else ui.open(a); return; } if (ui.busy) return;
     if (a === 'use') { if (this.ctx) this.ctx.act(); else this.wai(); } else if (a === 'swap') S.H.swap(); else if (a === 'auto') { if (S.guide) S.guide = null; else { const g = ui.goal; if (g?.x !== undefined) this.walk(g.x, g.y, true); } }
@@ -102,7 +102,9 @@ export class Play {
 
   // ---------------------------------------------------------------- แพ้ และโดนจับ
   home(x, z, yaw, k) { const { S, story, police, civil, ui } = this, h = S.F.hero; story.reset(); police.clear(false); civil.clear(); ui.bossBar(null); ui.stars(0); S.guide = null; S.F.peace = null; ui.staged = false; S.F.gap = null; S.F.pairs = []; S.F.slowT = 0; S.F.scale = 1; S.cam.shot = null; const p = S.free(x, z, .6, 16) || [x, z]; h.onEnd = h.onUp = null; h.koLater = false; h.will = 0; h.brk = h.brkMax; h.safe = 1.5; S.H.held.clear(); S.H.cl = S.H.soon = S.H.wait = null; S.H.q = []; S.H.lock = null; h.hp = max(h.hpMax * k, 1); h.sta = h.staMax; S.warp(p[0], p[1], yaw); h.mode = 'calm'; S.H.free = true; this.camp.folk(0); }
-  defeat() { if (this.hold > 0) return; const s = this.s, lost = min(100, round(s.money * .1)); this.hold = 3.1; this.S.guide = null; this.input.leave(); this.snd.play(0); s.won.lost++; this.after = () => { this.ui.lose('แพ้ยกนี้', ['ชาวบ้านช่วยหามกลับมาที่ค่าย', lost ? `เสียค่ายา ${lost} บาท` : 'ครูไม่คิดค่ายา', 'ลองอัปค่าพลัง ฝึกท่าเพิ่ม หรือปรับความยากในหน้าตั้งค่า'], () => {}); this.home(CAMP.at[0] + 2, -CAMP.at[1] + 5, PI, .7); this.S.H.free = false; s.money -= lost; this.save.put(); }; }
+  defeat() { if (this.hold > 0) return; const s = this.s, lost = min(100, round(s.money * .1)); this.hold = 3.1; this.S.guide = null; this.input.leave(); this.snd.play(0); s.won.lost++; this.story.fall(); const h0 = this.S.F.hero, at = [h0.x, h0.z], z = zoneAt(at[0], -at[1]), far = hypot(at[0] - CAMP.at[0], at[1] + CAMP.at[1]) > 110; this.after = () => { this.ui.lose('แพ้ยกนี้', ['ชาวบ้านช่วยหามกลับมาที่ค่าย', lost ? `เสียค่ายา ${lost} บาท` : 'ครูไม่คิดค่ายา', 'ลองอัปค่าพลัง ฝึกท่าเพิ่ม หรือปรับความยากในหน้าตั้งค่า'], () => {}, 'ลุกขึ้นที่ค่าย', far ? [`นั่งรถแดงกลับไป${z.th}`, () => this.back(at)] : null); this.home(CAMP.at[0] + 2, -CAMP.at[1] + 5, PI, .7); this.S.H.free = false; s.money -= lost; this.save.put(); }; }
+  /** กลับไปใกล้จุดที่แพ้ (ลุงรถแดงไปส่งฟรี) */
+  back(at) { this.ui.fade(() => { const p = this.nav.spot(at[0], at[1], 16, 40, { r: .8 }) || at; this.home(p[0], p[1], atan2(at[0] - p[0], at[1] - p[1]), this.s.set.hard === 'hard' ? .8 : 1); this.save.put(); }, 300); }
   /** ตำรวจคว้าตัวได้: ตัวเอกยกมือไหว้ยอมแต่โดยดี */
   yield(c) {
     const { S, ui } = this, F = S.F, h = F.hero; S.H.free = false; S.H.held.clear(); S.H.dir.m = 0; F.peace = true; F.gap = null; h.want.x = h.want.z = 0; ui.staged = true; if (!c || h.s === 'pair' || h.s === 'down' || h.s === 'ko') return; const yaw = atan2(c.x - h.x, c.z - h.z), g = h.a.g, mx = (h.x + c.x) / 2, mz = (h.z + c.z) / 2; let best = null, bs = -1; for (const s of [1, -1]) for (const k of [1.25, .8, 1.7]) { const t = yaw + s * k, e = S.world.sight(mx, -mz, g + 1.3, mx + sin(t) * 3.1, -(mz + cos(t) * 3.1), g + 1.5); if (e > bs + .05) { bs = e; best = t; } }
@@ -116,8 +118,9 @@ export class Play {
   // ---------------------------------------------------------------- หนึ่งก้าว
   steer(dt) {
     const { S, input, ui } = this, H = S.H, h = S.F.hero, a = input.axis(), D = H.dir, y = S.cam.dir ?? S.cam.yaw; if (a.m > .3 && S.guide) S.guide = null; if (S.guide && (S.H.near < 7 || this.camp.run || h.s === 'down')) { S.guide = null; if (S.H.near < 7) ui.note('เจอศัตรู หยุดเดินเอง', 2); }
-    if (S.guide && this.goTo && ui.goal?.x !== undefined && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > 14 && this.follow) this.walk(ui.goal.x, ui.goal.y, true);
-    if (S.guide && this.goTo && hypot(this.goTo[0] - S.P.x, this.goTo[1] - S.P.y) < 2.3) { S.guide = null; } if (S.guide) { const P = S.P, d = S.guide.step(P.x, P.y, dt, max(1.2, hypot(h.vx, h.vz))); if (!d) { if (S.guide.fail) ui.note('ไปต่อเองไม่ได้ เดินต่อด้วยตัวเองนะ', 3); S.guide = null; D.m = 0; H.run = false; } else { D.x = d[0]; D.z = -d[1]; D.m = 1; const far = hypot(this.goTo[0] - P.x, this.goTo[1] - P.y) > 24; this.dash = far && (this.dash ? h.sta > 12 : h.sta > h.staMax * .7); H.run = this.dash; } return; }
+    const T = this.story.ev?.s === 'chase' ? this.story.ev.thief : null; if (S.guide && this.goTo && ui.goal?.x !== undefined && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > (T ? 5 : 14) && this.follow) this.walk(ui.goal.x, ui.goal.y, true);
+    if (S.guide && T?.alive && this.follow) { const q = T.dist(h); if ((this.opT = (this.opT || 0) - dt) <= 0) { this.opT = .2; this.op = q < 16 && S.world.open([h.x, -h.z], [T.x, -T.z], .28); } if (q < (T.s === 'free' ? 1.25 : 2.1)) { D.m = 0; H.run = this.dash = false; return; } if (this.op) { D.x = (T.x - h.x) / (q || 1); D.z = (T.z - h.z) / (q || 1); D.m = 1; this.dash = q > 1.7 && h.sta > (this.dash ? 4 : 25); H.run = this.dash; return; } }
+    if (S.guide && this.goTo && hypot(this.goTo[0] - S.P.x, this.goTo[1] - S.P.y) < 2.3) { S.guide = null; } if (S.guide) { const P = S.P, d = S.guide.step(P.x, P.y, dt, max(1.2, hypot(h.vx, h.vz))); if (!d) { if (S.guide.fail) ui.note('ไปต่อเองไม่ได้ เดินต่อด้วยตัวเองนะ', 3); S.guide = null; D.m = 0; H.run = false; } else { D.x = d[0]; D.z = -d[1]; D.m = 1; const far = hypot(this.goTo[0] - P.x, this.goTo[1] - P.y) > (T ? 3 : 24); this.dash = far && (this.dash ? h.sta > (T ? 4 : 12) : h.sta > h.staMax * (T ? .3 : .7)); H.run = this.dash; } return; }
     D.x = sin(y) * a.y - cos(y) * a.x; D.z = cos(y) * a.y + sin(y) * a.x; D.m = a.m; H.run = a.run && a.m > .3;
   }
   step(rdt, draw = true) {

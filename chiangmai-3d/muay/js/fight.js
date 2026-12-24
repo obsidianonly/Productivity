@@ -70,6 +70,7 @@ export class Fighter {
     if (this.s === 'block') { if (a.done || a.clip.name === 'st.block') { if (a.clip.name !== 'st.block') a.play('st.block', { blend: .15 }); } }
     else if (this.s === 'stag') { if (a.done && a.clip.name === 'stagger') a.play('dizzy', { blend: .2 }); if (this.st > (this.dizzy || 3)) { this.brk = this.brkMax; this.settle(.35); F.emit('recover', this); } }
     else if (this.s === 'down') { if (this.st > this.lie && a.done !== false) this.rise(); }
+    else if (this.s === 'show' && a.clip.loop && this.onEnd && this.st > 3.4) { const f = this.onEnd; this.onEnd = null; f(this); }     // ท่าวน เช่น ยืนคุย: จบเองตามเวลา
     else if (a.done && this.s !== 'free' && this.s !== 'ko' && this.s !== 'clinch' && this.s !== 'held') { const f = this.onEnd; this.onEnd = null; if (f) f(this); else this.settle(.2); }
   }
   /** ลุกจากพื้น */
@@ -130,6 +131,8 @@ export class Fight {
   }
   stagger(V, A) { V.act('stagger', 'stag', { blend: .08, rate: 1 }); V.brk = 0; V.dizzy = V.team === 'hero' ? 1.5 : (V.boss ? 3.1 : 3.4); const d = A ? wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw) : 0; if (abs(d) > .1) V.a.slide(0, 0, d, .2); this.emit('stagger', V, A); }
   /** ล้มแต่ยังไม่แพ้ */
+  /** โดนตอนกำลังวิ่งหนี: เสียหลักล้มไปข้างหน้าตามแรงวิ่ง */
+  trip(V, A, vx, vz) { V.act('koFold', 'down', { blend: .1 }); V.a.slide(vx * .3, vz * .3, 0, .45); V.lie = this.lib.get('koFold').T + .5; V.brk = V.brkMax; this.emit('knock', V, A); }
   knock(V, A, e) { const c = e.push || e.up || !e.swing ? 'koBack' : e.h === 'body' ? 'koFold' : 'koSpin', d = wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw); V.act(c, 'down', { blend: .08 }); if (abs(d) > .1) V.a.slide(0, 0, d, .16); V.lie = this.lib.get(c).T + (V.team === 'hero' ? .15 : .6 + random() * .8); V.brk = V.brkMax; this.emit('knock', V, A); }
   /** หมดแรง */
   fell(V, A, e, pair) {
