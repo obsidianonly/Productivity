@@ -12,7 +12,7 @@ def heroM(q):
 
 
 def heroF(q):
-    q.wear('hair_ponytail01', (4, 4), Part.HAIR); q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05); q.eyes(2, 6); q.teeth(); q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear()); q.boxer(length=.56); q.paint_under()
+    q.wear('hair_ponytail01', (4, 4), Part.HAIR); q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05); q.eyes(2, 6); q.teeth(); q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True); q.boxer(length=.56); q.paint_under()
 
 
 GEN = 'body_male_generic'; GENF = 'body_female_generic'
@@ -65,7 +65,7 @@ CAST = dict(
     womB=dict(make=lambda q: street(q, 'outfit_toigo_dress_with_tiered_skirt', 'hair_long01', skin=('heroF', 'headF'), shoes='shoes_shoes04', brow=3, lashes=1, mesh=GENF), body=f(weight=.52, height=.46, extra=FACE_F), budget=SOFT),
     womC=dict(make=lambda q: street(q, 'outfit_female_elegantsuit01', 'hair_rehmanpolanski_hair_bun_brown', skin=('oldF', None), shoes='shoes_shoes06', brow=4, lashes=0, mesh=GENF), body=f(muscle=.36, weight=.6, height=.32, age=.93), budget=SOFT),
     kruM=dict(make=lambda q: (street(q, None, 'hair_short04', shoes=None, brow=12, skin=('old', None)), q.boxer(length=.62, wraps=False, bands=True, ankles=True), q.paint_under()), body=m(muscle=.74, weight=.44, height=.52, age=.84, prop=.8, extra={'torso/torso-vshape-incr': .2, 'stomach/stomach-tone-incr': .4}), budget=BIG),
-    kruF=dict(make=lambda q: (q.wear('hair_rehmanpolanski_hair_bun_brown', (4, 4), Part.HAIR), q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05), q.eyes(1, 2), q.teeth(), q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear()), q.boxer(length=.60, mongkol=False), q.paint_under()), body=f(muscle=.6, weight=.42, height=.56, age=.6, extra=FACE_F), budget=BIG),
+    kruF=dict(make=lambda q: (q.wear('hair_rehmanpolanski_hair_bun_brown', (4, 4), Part.HAIR), q.wear('outfit_female_sportsuit01', (1, 2), drop=lambda c, low, i: low, hide=lambda v: v[1] > 1.05), q.eyes(1, 2), q.teeth(), q.skin('heroF', 'headF', 'body_female_muscle_13442', hide=q.under_gear(), cloth=True), q.boxer(length=.60, mongkol=False), q.paint_under()), body=f(muscle=.6, weight=.42, height=.56, age=.6, extra=FACE_F), budget=BIG),
 )
 
 

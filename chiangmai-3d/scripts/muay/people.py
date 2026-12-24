@@ -111,7 +111,8 @@ class Person:
     def belt(self, buckle='steel', slot=5, off=.016):
         l, uv = X.swatch('white'); q, c, W = G.belt(self.sk, l, uv, slot, off=off); self.parts.append(q); l, uv = X.swatch(buckle); self.parts.append(G.ball(c, .021, W, l, uv, 255, Part.METAL, (1, .8, .28), name='buckle'))
 
-    def chain(self, metal='gold', r=.0042, drop=.085): l, uv = X.swatch(metal); self.parts.append(G.chain(self.sk, l, uv, 255, r, drop))
+    def chain(self, metal='gold', r=.0042, drop=.085):
+        from mathutils.bvhtree import BVHTree; q = [p for p in self.parts if p.kind[0] == Part.CLOTH]; m = M.merge(q) if q else None; t = BVHTree.FromPolygons([tuple(v) for v in m.V], [tuple(map(int, f)) for f in m.F]) if q else None; l, uv = X.swatch(metal); self.parts.append(G.chain(self.sk, l, uv, 255, r, drop, t))
 
     def far_hair(self):
         h = [q for q in self.parts if q.name.startswith('hair') and len(q.F)]
@@ -147,7 +148,7 @@ class Person:
         """budget = จำนวนสามเหลี่ยมรวมโดยประมาณของแต่ละระดับ (None = เต็ม)"""
         self.far_hair(); p = M.merge(self.parts); names = np.concatenate([np.full(len(q.F), i) for i, q in enumerate(self.parts)]); 
         if ao:
-            step = p; u, inv = np.unique(np.round(p.V / .0012).astype(int), axis=0, return_index=False, return_inverse=True); first = np.full(len(u), -1); inv = inv.ravel(); first[inv[::-1]] = np.arange(len(p.V))[::-1]; big = np.isin(p.kind, [Part.SKIN, Part.CLOTH, Part.SATIN, Part.HARD, Part.ROPE]); occ = p.F[~np.isin(p.kind[p.F[:, 0]], [Part.HAIR, Part.EYE])]; a = M.ao(p.V[first], p.N[first], p.V, occ, 40, .30); p.ao = np.clip(.12 + .95 * a[inv] ** .85, 0, 1); p.ao[p.kind == Part.EYE] = 1; hr = p.kind == Part.HAIR; p.ao[hr] = np.clip(p.ao[hr] * 1.15 + .1, 0, 1)
+            step = p; u, inv = np.unique(np.round(p.V / .0012).astype(int), axis=0, return_index=False, return_inverse=True); first = np.full(len(u), -1); inv = inv.ravel(); first[inv[::-1]] = np.arange(len(p.V))[::-1]; big = np.isin(p.kind, [Part.SKIN, Part.CLOTH, Part.SATIN, Part.HARD, Part.ROPE]); occ = p.F[~np.isin(p.kind[p.F[:, 0]], [Part.HAIR, Part.EYE])]; a = M.ao(p.V[first], p.N[first], p.V, occ, 40, .30); p.ao = np.clip(.12 + .95 * a[inv] ** .85, 0, 1); p.ao[p.kind == Part.EYE] = 1; sk = p.kind == Part.SKIN; p.ao[sk] = np.maximum(p.ao[sk], .60); hr = p.kind == Part.HAIR; p.ao[hr] = np.clip(p.ao[hr] * 1.15 + .1, 0, 1)
         full = len(p.F); L = []; w = {'body': 1., 'head': 2.6, 'mouth': .1, 'teeth': .5, 'eyes_low-poly': 3}
         for lv, b in enumerate(budget):
             if b is None: L.append(p.F[names != [i for i, q in enumerate(self.parts) if q.name == 'scalp'][0]] if any(q.name == 'scalp' for q in self.parts) else p.F); continue

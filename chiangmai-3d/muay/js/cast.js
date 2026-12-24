@@ -26,8 +26,8 @@ uniform sampler2DArray uSkin; in vec3 vP, vN; in vec2 vUV; in float vAO; flat in
 uniform highp sampler2DShadow uBody; uniform mat4 uBodyM;
 float self(vec3 p, vec3 n) {
   vec3 c = (uBodyM * vec4(p + n * .012 + uSun * .010, 1.)).xyz; if (any(lessThan(c, vec3(.01))) || any(greaterThan(c, vec3(.99)))) return 1.;
-  float a = hash(gl_FragCoord.xy) * 6.283, s = 0., t = BODY; vec2 d = vec2(cos(a), sin(a));
-  for (int i = 0; i < 5; i++) { float r = (float(i) + .5) * .62; s += texture(uBody, vec3(c.xy + d * r * t, c.z)); d = vec2(d.x * -.737 - d.y * .676, d.x * .676 + d.y * -.737); } return s / 5.;
+  float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.283, s = 0., t = BODY; vec2 d = vec2(cos(a), sin(a));
+  for (int i = 0; i < 9; i++) { float r = sqrt((float(i) + .5) / 9.) * 2.6; s += texture(uBody, vec3(c.xy + d * r * t, c.z)); d = vec2(d.x * -.737 - d.y * .676, d.x * .676 + d.y * -.737); } return s / 9.;
 }
 #else
 float self(vec3 p, vec3 n) { return 1.; }
@@ -43,11 +43,11 @@ void main() {
   else if (k == 2 || k == 4) { c = mix(mix(vA, vB, t.g), vC, t.b) * (k == 4 ? .30 + .95 * t.r : t.r * 1.12); }
   else c = t.rgb * vA;
   if (k != 3 && k != 7) n = bump(vP, n, t.a, k == 0 ? .0015 : k == 2 ? .011 : k == 4 ? .012 : .0055);
-  float ao = vAO, sun = sunlight(vP, g) * self(vP, g), nl = dot(n, uSun), gl = dot(g, uSun); vec3 h = normalize(uSun + v), L = vec3(0.), s = vec3(0.); float nv = max(dot(n, v), 0.), f = pow(1. - max(dot(h, v), 0.), 5.), fr = pow(1. - nv, 5.);
-  float o_ = (.50 + .50 * skyOpen(vP)) * ao; vec3 amb = mix(uGndC * (.65 + .35 * o_), uSkyC, n.y * .5 + .5) * o_ * (1. + .30 * (1. - sun)), R = reflect(-v, n); vec3 env = mix(uGndC * .7, skyColor(R), smoothstep(-.25, .3, R.y)) * o_;
+  float ao = vAO, nl = dot(n, uSun), gl = dot(g, uSun), sun = sunlight(vP, g) * mix(1., self(vP, g), k == 3 ? 1. : smoothstep(0., .14, gl)); vec3 h = normalize(uSun + v), L = vec3(0.), s = vec3(0.); float nv = max(dot(n, v), 0.), f = pow(1. - max(dot(h, v), 0.), 5.), fr = pow(1. - nv, 5.);
+  float o_ = (.50 + .50 * skyOpen(vP)) * ao; vec3 amb = mix(uGndC * (.65 + .35 * o_), uSkyC, n.y * .5 + .5) * o_ * (1. + .30 * (1. - sun * clamp(nl * 2.2 + .12, 0., 1.))), R = reflect(-v, n); vec3 env = mix(uGndC * .7, skyColor(R), smoothstep(-.25, .3, R.y)) * o_;
   if (k == 0) {                                                                                         // ผิวคน: แสงซึมใต้ผิวที่ขอบเงา มันเหงื่อ
-    float w = vS.x, r = mix(.50, .30, w) + (t.a - .5) * .25; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .84); c = mix(c, c * vec3(1.12, .58, .52), vS.y * .55); vec3 q = vec3(.22, .10, .06), dif = clamp((vec3(nl) + q) / (1. + q), 0., 1.) * mix(vec3(sun), sqrt(vec3(sun)), vec3(.16, .06, .03));
-    L = c * (uSunC * dif + amb * vec3(1.05, 1., .97)); float vis = .25 / mix(1., max(nv, .2), .5); s = uSunC * (ggx(n, h, r) * .75 + ggx(n, h, r * 1.9) * .4) * (.028 + .97 * f) * vis * max(nl, 0.) * sun * (1. + w * .9); s += env * (.028 + .55 * fr) * (.35 + .75 * w);
+    float w = vS.x, r = mix(.50, .30, w) + (t.a - .5) * .25; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .86); c = mix(c, c * vec3(1.12, .58, .52), vS.y * .55); vec3 q = vec3(.24, .13, .08), z = max(vec3(nl) + q, 0.), dif = mix(z * z / (4. * q), vec3(nl), step(q, vec3(nl))) * mix(vec3(sun), sqrt(vec3(sun)), vec3(.16, .06, .03));
+    L = c * (uSunC * dif + amb * vec3(1.16, 1.05, .96)); float vis = .25 / mix(1., max(nv, .2), .5); s = uSunC * (ggx(n, h, r) * .75 + ggx(n, h, r * 1.9) * .4) * (.028 + .97 * f) * vis * max(nl, 0.) * sun * (1. + w * .9); s += env * vec3(1., .94, .84) * (.026 + .42 * fr) * (.35 + .75 * w);
   } else if (k == 2) {                                                                                  // ซาติน: ประกายยาวตามรอยผ้า
     float wr = clamp((nl + .15) / 1.15, 0., 1.); L = c * (uSunC * wr * sun * .72 + amb * .95); vec3 F = c * .55 + .05; s = uSunC * F * (ggx(n, h, .34) * .55 + ggx(n, h, .62) * .55) * .32 * max(nl, 0.) * sun + env * F * (.28 + .9 * fr);
   } else if (k == 3) {                                                                                  // เส้นผม

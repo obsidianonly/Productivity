@@ -164,12 +164,15 @@ def belt(sk, layer, uvc, slot=5, h=.020, off=.016):
     p = rows([c + d * (r - .004)[:, None] - [0, h, 0], c + d * r[:, None] - [0, h, 0], c + d * r[:, None] + [0, h, 0], c + d * (r - .004)[:, None] + [0, h, 0]], W, layer, uvc, slot, 5, 'belt'); return p, c + z * (r[0] + .003), W
 
 
-def chain(sk, layer, uvc, slot=255, r=.0042, drop=.085):
-    """สร้อยคอเส้นใหญ่"""
-    J = sk.rig.J; n = J[I['neck']]; c = n + np.array([0, .0, .0]); a = np.linspace(0, 2 * np.pi, 48, endpoint=False); P = []
-    for t in a:
-        f = .5 + .5 * np.cos(t); o = c + np.array([0, -.012 - drop * f ** 1.6, .03 * f]); q, m = sk.ray(o, np.array([np.sin(t), .0, np.cos(t)]), .3); P.append(q + m * .010)
-    V, F, UV = M.tube(np.array(P), r, 6, up=(0, 1, 0), closed=True, uv=(0, 0, 1, 1)); W = sk.weight(V, 6); p = Part(V, F, np.tile(uvc, (len(V), 1)), W, layer, slot=slot, kind=6, name='chain'); p.N = weld_normals(p.V, p.F); return p
+def chain(sk, layer, uvc, slot=255, r=.0042, drop=.085, cloth=None):
+    """สร้อยคอเส้นใหญ่ พาดโคนคอแล้วห้อยหน้าอก (วางนอกเสื้อถ้ามี)"""
+    n = sk.rig.J[I['neck']]; P = []
+    for t in np.linspace(0, 2 * np.pi, 48, endpoint=False):
+        f = .5 + .5 * np.cos(t); o = n + np.array([.084 * np.sin(t), -.004 - drop * f ** 1.6, -.052 + .150 * f]); d = unit(np.array([.55 * np.sin(t), .75, .75 * np.cos(t)])); s = o + d * .15
+        h = [x[3] for x in (b.ray_cast(Vector(s), Vector(-d), .30) for b in (sk.t, cloth) if b) if x[0] is not None]; P.append(s - d * (min(h) if h else .15) + d * r * 1.25)
+    P = np.array(P)
+    for _ in range(2): P = P * .5 + (np.roll(P, 1, 0) + np.roll(P, -1, 0)) * .25
+    V, F, UV = M.tube(P, r, 6, up=(0, 1, 0), closed=True, uv=(0, 0, 1, 1)); W = sk.weight(V, 6); p = Part(V, F, np.tile(uvc, (len(V), 1)), W, layer, slot=slot, kind=6, name='chain'); p.N = weld_normals(p.V, p.F); return p
 
 
 def scalp(sk, hair, eye):

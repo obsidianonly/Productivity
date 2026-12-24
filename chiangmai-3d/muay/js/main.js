@@ -91,7 +91,7 @@ export class Play {
   walk(x, y, follow = false) { const { S, ui } = this; if (this.camp.run) return; this.follow = follow; const p = S.free(x, -y, .5, 16) || [x, -y]; if (S.autoTo(p[0], -p[1])) { this.goTo = [x, y]; } else ui.note('หาทางเดินไปไม่ได้ ลองเดินเองดูก่อน'); }
   ride(x, y, cost) { const { S, ui, story } = this, s = this.s; if (s.money < cost || ui.canRide()) return; s.money -= cost; ui.fade(() => { if (story.ev || story.boss) story.reset(); this.civil.clear(); S.guide = null; const p = S.free(x + 7, -y + 6, .6, 20) || S.free(x, -y, .6, 24) || [x, -y]; S.warp(p[0], p[1], atan2(x - p[0], -y - p[1])); story.wait = max(story.wait, 3); this.camp.folk(0); }, 300); this.snd.honk?.(3, 0); this.save.put(); }
   /** ไหว้ทักทาย */
-  wai() { const { S } = this, h = S.F.hero; if (h.s !== 'free' || S.H.near < 8) return; h.arm(false); S.H.calm = 0; h.act('wai', 'show', { blend: .25 }); h.onEnd = f => f.settle(.3); for (const p of S.life.near(h, 4.5).slice(0, 3)) S.folk.feel?.(p, 'wai', 2.6, h); }
+  wai() { const { S } = this, h = S.F.hero; if (h.s !== 'free' || S.H.near < 8) return; h.arm(false); S.H.calm = 0; h.act('wai', 'show', { blend: .25 }); h.onEnd = f => f.settle(.3); for (const p of [...S.life.near(h, 4.5)].slice(0, 3)) S.folk.feel?.(p, 'wai', 2.6, h); }
 
   // ---------------------------------------------------------------- สิ่งที่ทำได้ตรงนี้
   look4() {

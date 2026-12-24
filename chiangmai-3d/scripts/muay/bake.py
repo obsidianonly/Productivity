@@ -16,6 +16,36 @@ def feet(p, W, m, dt=1 / 60):
     return out
 
 
+CLA = np.array([-.15, .13, -.22])                                       # ข้อมูลจับการเคลื่อนไหวยกและห่อไหปลาร้าไว้ราว 10 องศา
+
+
+def rodr(v):
+    """เวกเตอร์หมุน (n,3) -> (n,3,3)"""
+    a = np.linalg.norm(v, axis=1); k = v / np.maximum(a, 1e-9)[:, None]; K = np.zeros((len(v), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -k[:, 2], k[:, 1], k[:, 2], -k[:, 0], -k[:, 1], k[:, 0]
+    return np.eye(3) + np.sin(a)[:, None, None] * K + (1 - np.cos(a))[:, None, None] * K @ K
+
+
+def touch(m, me, foe, T, ev, b, loop):
+    """(n,2) มือหรือศอกซ้าย/ขวากำลังโดนคู่ต่อสู้ไหม: 1 = โดนอยู่ (ไหล่ต้องอยู่ที่เดิม จุดปะทะจึงไม่เลื่อน)"""
+    n = len(me[0]); out = np.zeros((n, 2)); t = np.arange(n) / 60
+    for k, q in enumerate('LR'):
+        if foe is not None:
+            p, W = foe; C = p[:, m.sb] + np.einsum('nsij,sj->nsi', W[:, m.sb], m.so); g = np.full(n, 9.)
+            for nm in ('fist', 'wri', 'foreO', 'elb'): i, o = m.pt[nm + q]; x = me[0][:, i] + me[1][:, i] @ o; g = np.minimum(g, (np.linalg.norm(C - x[:, None], axis=2) - m.sr).min(1))
+            out[:, k] = np.clip((.13 - g) / .08, 0, 1)
+        for e in ev:
+            if e.get('w', 0) == b and str(e.get('b', ''))[-1:] == q and str(e['b'])[:3] in ('fis', 'elb', 'pal', 'for', 'wri', 'han'): out[:, k] = np.maximum(out[:, k], np.clip((.26 - np.abs(t - e['t'])) / .14, 0, 1))
+        out[:, k] = np.clip(gaussian_filter1d(out[:, k], 3.5, mode='wrap' if loop else 'nearest') * 1.12, 0, 1) if n > 1 else out[:, k]
+    return out
+
+
+def drop(m, root, L, w):
+    """ลดไหล่ลงสู่ระดับธรรมชาติ แขนทั้งท่อนเลื่อนตามโดยไม่เปลี่ยนมุม; w (n,2) = คงไหล่ไว้เท่าเดิม"""
+    L = L.copy(); W = M.fk(m, root, L)[1]; T = lambda x: x.transpose(0, 2, 1)
+    for k, (sg, q) in enumerate(((1, 'L'), (-1, 'R'))): c, a, ch = I['cla' + q], I['arm' + q], W[:, I['chest']]; Wc = ch @ rodr((CLA * [1, sg, sg])[None] * (1 - w[:, k:k + 1])) @ L[:, c]; L[:, c] = T(ch) @ Wc; L[:, a] = T(Wc) @ W[:, a]
+    return L
+
+
 def pred(x):
     """เก็บผลต่างอันดับสอง (ค่าเล็ก บีบได้ดี)"""
     x = x.astype(np.int32); y = x.copy(); y[1:] -= x[:-1]; z = y.copy(); z[2:] -= y[1:-1]; return z.astype(np.int16)
@@ -27,9 +57,9 @@ def run(src, out=None, names=None):
     for nm, path in items:
         if path is None: s = act.STANCE[nm].pose; d = dict(meta=dict(loop=1), marks=[], T=1 / 60, root=s['root'][None, None], L=s['L'][None, None], p=s['p'][None, None], W=s['W'][None, None], n=1, end=[(0, 0, 0)], at=[(0, 0, 0)], st=[(nm, nm)]); key = 'st.' + nm
         else: d = pickle.load(open(path, 'rb')); key = nm
-        B, n, loop = len(d['root']), d['n'], d['meta'].get('loop'); plant = d.get('plant'); g = []
+        B, n, loop = len(d['root']), d['n'], d['meta'].get('loop'); plant = d.get('plant'); K = [M.fk(m, d['root'][b], d['L'][b]) for b in range(B)]
         for b in range(B):
-            x, L, (ax, az, ay), (ex, ez, ey) = d['root'][b].copy(), d['L'][b], d['at'][b], d['end'][b]; c, s = np.cos(np.radians(ay)), np.sin(np.radians(ay)); u = np.linspace(0, 1, n) if n > 1 else np.zeros(1)
+            x, L, (ax, az, ay), (ex, ez, ey) = d['root'][b].copy(), drop(m, d['root'][b], d['L'][b], touch(m, K[b], K[1 - b] if B == 2 else None, d['T'], d['marks'], b, loop)), d['at'][b], d['end'][b]; c, s = np.cos(np.radians(ay)), np.sin(np.radians(ay)); u = np.linspace(0, 1, n) if n > 1 else np.zeros(1)
             if loop:                                                    # ท่าวน: ตำแหน่งเทียบจุดที่เคลื่อนไปสม่ำเสมอ
                 if plant is None and path: x[:, 0] -= ex * u; x[:, 2] -= ez * u
                 an = np.zeros((n, 3))

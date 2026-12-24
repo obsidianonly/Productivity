@@ -42,7 +42,7 @@ const unit = (x, y, z) => { const k = 1 / Math.hypot(x, y, z); return [x * k, y 
 const REF = { arm: unit(.82, -.42, .38), thigh: unit(.12, -.86, .5) }, H = new Float64Array(64);
 const CR = {}; for (const k in REF) for (const s of [1, -1]) { const d = REF[k]; CR[k + s] = turn(new Float64Array(4), 0, 0, -1, 0, d[0] * s, d[1], d[2]); }
 /** แขนขา: แยกการบิดรอบแกน เหลือไว้ตามสัดส่วน keep; l = มุมเทียบข้อแม่ */
-function untwist(r, o, l, i, kind, s, keep) {
+export function untwist(r, o, l, i, kind, s, keep) {
   const d = REF[kind]; rot(H, 0, l, i, 0, -1, 0); turn(H, 4, d[0] * s, d[1], d[2], H[0], H[1], H[2]); mul(H, 8, H, 4, CR[kind + s], 0);
   if (!keep) { r[o] = H[8]; r[o + 1] = H[9]; r[o + 2] = H[10]; r[o + 3] = H[11]; return; }
   rel(H, 12, H, 8, l, i); const y = Math.atan2(H[13], H[15]) * 2, a = (y > Math.PI ? y - 2 * Math.PI : y < -Math.PI ? y + 2 * Math.PI : y) * keep / 2; H[16] = 0; H[17] = Math.sin(a); H[18] = 0; H[19] = Math.cos(a); mul(r, o, H, 8, H, 16);
