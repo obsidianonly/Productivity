@@ -52,9 +52,23 @@ class Person:
         p = H.Proxy(name); V, D = self.fit(p); W = p.skin(self.W); W = np.maximum(W, 0); W /= np.maximum(W.sum(1, keepdims=True), 1e-9); F, FU = p.polys(); F, FU = np.asarray(F), np.asarray(FU); l, put = X.place(name); lab = islands(F, p.n); low = np.array([W[lab == c][:, [S[n + s] for n in ('thigh', 'shin', 'thighTw', 'knee', 'hip') for s in 'LR']].sum(1).mean() for c in range(lab.max() + 1)]); bot = low[lab] > .30; keep = np.ones(len(F), bool)
         if drop: keep = ~np.array([drop(V[lab == c].mean(0), bool(low[c] > .30), c) for c in range(lab.max() + 1)])[lab[F[:, 0]]]
         if hide: self.gone |= {int(v) for v in p.gone if hide is True or hide(self.P[int(v)])}
-        T = M.tris(F); N = M.normals(V, T); V = V + N * grow; ok = self._ok(F[keep]); both = lambda f: np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])[ok]; T, TU = both(F[keep]), both(FU[keep]); q = Part.split(V, T, TU, p.uv, N=N, W=W, layer=l, slot=np.where(bot, slots[1], slots[0]), kind=kind, M=D, nl=slot2, name=name2 or name); q.UV = put(q.UV)
+        T = M.tris(F); N = M.normals(V, T); V = V + N * grow
+        if kind == Part.CLOTH and (bot[F[:, 0]] & keep).any() and (~bot[F[:, 0]] & keep).any(): V, keep = self.tuck(V, N, F, bot, keep)
+        ok = self._ok(F[keep]); both = lambda f: np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])[ok]; T, TU = both(F[keep]), both(FU[keep]); q = Part.split(V, T, TU, p.uv, N=N, W=W, layer=l, slot=np.where(bot, slots[1], slots[0]), kind=kind, M=D, nl=slot2, name=name2 or name); q.UV = put(q.UV)
         if tris: q = q.simplify(tris, lock_border=True)
         self.parts.append(q); return q
+
+    def tuck(self, V, N, F, bot, keep, gap=.006, deep=.035):
+        """สอดขอบกางเกงไว้ใต้ชายเสื้อ: ส่วนที่เสื้อคลุมลึกแล้วตัดทิ้ง ส่วนใกล้ชายเสื้อหุบเข้าให้ไม่ทะลุ"""
+        import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector
+        top = ~bot[F[:, 0]] & keep; t = BVHTree.FromPolygons([tuple(v) for v in V], [tuple(map(int, f)) for f in M.tris(F[top])]); V = V.copy(); low = np.zeros(len(V), bool); down = np.array([0, deep, 0])
+        def cover(v, n): h = t.ray_cast(Vector(v - n * .018), Vector(n), .065); return None if h[0] is None else h[3] - .018
+        for i in np.unique(F[bot[F[:, 0]] & keep]):
+            n = N[i] * [1, .2, 1]; n = n / max(np.linalg.norm(n), 1e-9); g = cover(V[i], n)
+            if g is None: continue
+            low[i] = cover(V[i] - down, n) is not None
+            if g < gap: V[i] -= n * (gap - g)
+        return V, keep & ~(bot[F[:, 0]] & low[F].all(1))
 
     def eyes(self, lashes=1, brow=1, tb=None):
         q = self.wear('eyes_low-poly', (255, 255), Part.EYE, hide=False)
