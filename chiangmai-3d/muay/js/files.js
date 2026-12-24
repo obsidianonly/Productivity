@@ -9,7 +9,6 @@ export const FILES = [
   { path: 'game/data/people.json', bytes: 1132263 },
   { path: 'game/data/places.json', bytes: 26375 },
   { path: 'game/data/props.json', bytes: 377464 },
-  { path: 'game/data/signs.json', bytes: 56007 },
   { path: 'game/data/temples.json', bytes: 8664 },
   { path: 'game/data/trees.json', bytes: 467811 },
   { path: 'game/data/vehicles.json', bytes: 836737 },
@@ -56,6 +55,8 @@ export const FILES = [
   { path: 'muay/data/cast-womC.bin', bytes: 164838 },
   { path: 'muay/data/clips.bin', bytes: 1287661 },
   { path: 'muay/data/reach.bin', bytes: 110336 },
+  { path: 'muay/data/fronts.json', bytes: 162 },
+  { path: 'muay/data/shops.json', bytes: 100908 },
   { path: 'muay/tex/cast-00.webp', bytes: 148610 },
   { path: 'muay/tex/cast-01.webp', bytes: 156254 },
   { path: 'muay/tex/cast-02.webp', bytes: 139240 },
@@ -81,4 +82,6 @@ export const FILES = [
   { path: 'muay/tex/cast-22.webp', bytes: 87746 },
   { path: 'muay/tex/cast-23.webp', bytes: 43864 },
   { path: 'muay/tex/cast-24.webp', bytes: 87414 },
+  { path: 'muay/tex/fronts-mask.webp', bytes: 6738 },
+  { path: 'muay/tex/fronts.webp', bytes: 147474 },
 ];
