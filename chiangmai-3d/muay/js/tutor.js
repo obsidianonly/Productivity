@@ -13,7 +13,7 @@ export class Tutor {
       { id: 'pads', th: 'ออกอาวุธ', tip: 'กดปุ่มตามป้ายจากซ้ายไปขวา ไม่ต้องรีบ', list: ['pp', 'ppp', 'k', 'n', 'e', 'ppk'] },
       { id: 'dodge', th: 'ป้องกัน', tip: 'กดป้องกันค้างไว้ก่อนวงแหวนหดถึงตัว', guard: true, n: 2, say: 'กันหมัดครูให้ได้' },
       { id: 'dodge', th: 'หลบ', tip: 'กดหลบตอนวงแหวนหดเกือบสุด', n: 2, say: 'หลบหมัดครูให้พ้น' },
-      { id: 'exam', th: 'หนุมานถวายแหวน', tip: 'หลบหมัดให้ได้ก่อน พอภาพช้าลงกดชกสองครั้ง', skill: SKILL.hanuman, n: 1 },
+      { id: 'exam', th: 'หนุมานถวายแหวน', tip: 'หลบหมัดให้ได้ก่อน พอภาพช้าลงกดชกสองครั้ง แล้วกดชกอีกทีตอนวงแหวนทับกัน', skill: SKILL.hanuman, n: 1 },
     ]; return L[this.i - 1];
   }
   next() { this.i++; const l = this.lesson(), q = this.kru(); if (!l || !q) { this.end(false); return; } this.ui.tutor(null); l.done = () => { this.story.stop = true; this.wait = 1.1; }; this.camp.start(l.id, q, l.skill, l); }

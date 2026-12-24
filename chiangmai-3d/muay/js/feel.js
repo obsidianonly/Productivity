@@ -11,6 +11,10 @@ export function feel(S, snd) {
       case 'window': snd.focus(a.fine); break;
       case 'swing': snd.whoosh({ p: .25, k: .75, n: .5, e: .4 }[c] || .4); if (random() < .4) snd.kiai(tone(a)); break;
       case 'tell': { const q = where(a); if (q[0] < 6) { fx.tell(a, b, d / a.a.rate); snd.tell(b); setTimeout(() => { if (a.s === 'atk') snd.whoosh(.55, q[0], q[1]); }, max(0, d - .12) * 1000 / max(.2, F.scale)); } break; }
+      case 'wind': fx.tell(a, d, e); snd.wind(d); snd.kiai(tone(a)); break;
+      case 'pair': if (a.foe && a.V === H) { snd.skill(); snd.kiai(tone(a.A), true); cam.skill(a, S.crowd?.length ? S.F.list.concat(S.crowd) : S.F.list); } break;
+      case 'beat': snd.beat(c); if (c === 3) { cam.shake(.024); if (navigator.vibrate) navigator.vibrate(26); } break;
+      case 'answer': if (d > 1) { snd.parry(); snd.answer(d); cam.shake(.03 + .015 * d); fx.dust(a.x, a.a.g, a.z, 5, 1.1, .12); } break;
       case 'skill': snd.skill(); snd.kiai(tone(H), true); cam.skill(c || { A: H, V: null }, S.crowd?.length ? S.F.list.concat(S.crowd) : S.F.list); break;
       case 'skillhit': if (d) { cam.shake(.055); fx.dust(c[0], c[1], c[2], 4, 1.4, .12); snd.crowd(S.crowd?.length || S.watchers || 0); for (const q of S.crowd || []) if (!q.back && random() < .55) { S.folk.feel(q, random() < .5 ? 'cheer' : 'clap', 1.6 + random()); q.mood.see = H; } } break;
       case 'guardbreak': { const q = where(a); snd.hit(.8, 'stick', ...q); fx.hit(c, 0, 0, .9, 'parry'); break; }

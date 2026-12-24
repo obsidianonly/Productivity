@@ -16,7 +16,7 @@ export class Hero {
 
   // ---------------------------------------------------------------- ปุ่ม
   press(b) {
-    const F = this.F, f = this.f; if (!f.alive || this.tap?.(b) || !this.free) return; if (HIT.has(b) && this.ban?.(b)) return; this.held.add(b); if (F.gap) { this.key(b); return; } const r = [b, F.time]; this.raw.push(r); if (this.raw.length > 8) this.raw.shift(); if (this.wait && b === 'n') { const w = this.wait; this.wait = null; if (!this.leap(SKILL.hakdan, w.T, f.dist(w.T)) && !(this.own('khaoloi') && this.leap(SKILL.khaoloi, w.T, f.dist(w.T)))) this.fire('kneeR', w.T, 'n', 1.2); return; }
+    const F = this.F, f = this.f; if (!f.alive || this.tap?.(b) || !this.free) return; if (HIT.has(b) && this.ban?.(b)) return; if (f.s === 'pair' && F.beat.cur) { if (b === 'n' && this.cl?.p) { this.hug(b); F.beat.press(b); return; } if (F.beat.press(b)) { if (b === 'b') this.held.add(b); return; } } this.held.add(b); if (F.gap) { this.key(b); return; } const r = [b, F.time]; this.raw.push(r); if (this.raw.length > 8) this.raw.shift(); if (this.wait && b === 'n') { const w = this.wait; this.wait = null; if (!this.leap(SKILL.hakdan, w.T, f.dist(w.T)) && !(this.own('khaoloi') && this.leap(SKILL.khaoloi, w.T, f.dist(w.T)))) this.fire('kneeR', w.T, 'n', 1.2); return; }
     if (b === 'b' || b === 'd') { const now = F.time; this.taps = this.taps.filter(q => now - q[1] < .9); this.taps.push([b, now]); if (this.taps.map(q => q[0]).join('').endsWith('bbd') && f.will >= 100 && this.own('tobmaphab') && !f.busy) { this.taps = []; this.cast(SKILL.tobmaphab, null); return; } }
     // กดล่วงหน้าได้สองปุ่ม ปุ่มป้องกันกับหลบแซงคิวเสมอ
     if (b === 'b' || b === 'd') this.q = []; else if (this.q.length > 1) this.q.pop(); this.q.push({ b, t: WAIT, r }); this.flush();
@@ -75,7 +75,7 @@ export class Hero {
   cast(s, V) {
     const F = this.F, f = this.f, why = this.can(s, V); if (why !== true) { F.emit('cant', s, why, V); return false; } f.will = max(0, f.will - s.will); f.rest = 0; f.sta = max(0, f.sta - 6); this.hist = []; this.q = []; this.wait = this.soon = null; this.cl = null; f.arm(true); f.a.feel(.55, 0, 0, 0);
     if (s.solo) { f.act(s.id, 'show', { blend: .2 }); f.safe = 3.2; f.onEnd = q => { q.buff = 14; q.settle(.3); F.emit('buff', q); }; F.emit('skill', s, null); return true; }
-    const p = F.pair(s.id, f, V, { dmg: s.dmg * f.pow, mul: this.rank(s.id) * (f.skill || 1) * (f.buff > 0 ? 1.35 : 1) * (f.mulFor?.(s) || 1) }); p.skill = s; f.counter = 0; F.emit('skill', s, V, p); return true;
+    const p = F.pair(s.id, f, V, { dmg: s.dmg * f.pow, mul: this.rank(s.id) * (f.skill || 1) * (f.buff > 0 ? 1.35 : 1) * (f.mulFor?.(s) || 1), keys: s.seq }); p.skill = s; f.counter = 0; F.emit('skill', s, V, p); return true;
   }
   dodge(T) {
     const f = this.f, a = f.a, D = this.dir; if (f.sta < 5) { this.F.emit('tired', f); } f.sta = max(0, f.sta - 7); f.rest = 0; let c = T && f.dist(T) < 2.2 ? 'slip' : 'dodgeB'; let yaw = a.yaw; if (T && f.dist(T) < 6) yaw = atan2(T.x - f.x, T.z - f.z);
@@ -94,7 +94,7 @@ export class Hero {
     const c = this.cl, f = this.f, F = this.F; if (!c) { f.settle(); return; } if (c.p) { if (b === 'n' && c.p.id === 'plam') { c.n++; if (c.n === 2) c.p.stop = .86; else if (c.n >= 3 && this.own('plam') && f.will >= SKILL.plam.will && !c.p.skill) { f.will -= SKILL.plam.will; c.p.stop = 0; c.p.skill = SKILL.plam; F.emit('skill', SKILL.plam, c.V, c.p); } } return; }
     c.keys.push(b); const k = c.keys.join('');
     if (k.endsWith('dn') && this.own('wiang')) { this.cl = null; if (this.cast(SKILL.wiang, c.V)) return; this.cl = c; } if (k.endsWith('ee') && this.own('phasutha')) { this.cl = null; if (this.cast(SKILL.phasutha, c.V)) return; this.cl = c; }
-    if (b === 'n') { c.n = 1; c.p = F.pair('plam', f, c.V, { dmg: SKILL.plam.dmg * f.pow, mul: (f.mulFor?.(SKILL.plam) || 1) * this.rank('plam'), stop: .50 }); c.p.onStop = () => this.unhug(c); f.safe = .3; return; }
+    if (b === 'n') { c.n = 1; c.p = F.pair('plam', f, c.V, { dmg: SKILL.plam.dmg * f.pow, mul: (f.mulFor?.(SKILL.plam) || 1) * this.rank('plam'), stop: .50, keys: ['n'] }); c.p.onStop = () => this.unhug(c); f.safe = .3; return; }
     if (b === 'e') { if (this.own('phasutha') && c.keys.at(-2) !== 'e') { c.w = .32; return; } this.part(c); f.settle(.05); c.V.settle(.1); this.fire('elbL', c.V, 'e', .5); return; }
     if (b === 'd') { if (this.own('wiang')) { c.w = .40; return; } this.part(c); f.act('dodgeB', 'dodge', { blend: .1 }); c.V.settle(.2); return; }
     if (b === 'k' || b === 'p') { this.part(c); f.settle(.05); c.V.settle(.1); this.fire(b === 'k' ? 'teep' : 'upper', c.V, b, .4); }

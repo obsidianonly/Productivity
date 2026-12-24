@@ -6,5 +6,5 @@ def clip(name, **meta):
 
 
 def all():
-    from . import basic, guard, react, street, skill1, skill2, skill3  # noqa
+    from . import basic, guard, react, street, skill1, skill2, skill3, wind  # noqa
     return CLIPS

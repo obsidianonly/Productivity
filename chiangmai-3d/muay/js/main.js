@@ -14,7 +14,8 @@ import { UI } from './ui.js';
 import { FightMap } from './fmap.js';
 import { Demo } from './demo.js';
 import { feel } from './feel.js';
-import { SKILLS } from './moves.js';
+import { LEVEL as LEAD } from './beat.js';
+import { SKILLS, SKILL, baseOf } from './moves.js';
 import { ZONES, CAMP, STATION, zoneAt } from './zones.js';
 import { OUTFITS, heroTint } from './looks.js';
 import { HEROES, fitOf } from './heroes.js';
@@ -42,7 +43,7 @@ export class Play {
 
   // ---------------------------------------------------------------- ต่อสายทุกระบบ
   wire() {
-    const { S, ui, grow, police, civil, story, camp, tutor, snd, demo } = this, F = S.F; ui.story = story; ui.demo = demo; demo.onKey = k => ui.demoKeys(k); ui.action = a => this.action(a); for (const b in ui.pads) this.input.button(ui.pads[b], b);
+    const { S, ui, grow, police, civil, story, camp, tutor, snd, demo } = this, F = S.F; ui.story = story; ui.demo = demo; demo.onKey = (k, n) => ui.demoKeys(k, n); ui.action = a => this.action(a); for (const b in ui.pads) this.input.button(ui.pads[b], b);
     ui.lockMenu = () => this.mode !== 'play' || this.hold > 0 || !$('done').hidden || story.boss?.s === 'intro'; ui.onPause = on => { this.input.on = !on && this.mode === 'play'; if (on) { this.input.leave(); ui.close(); S.H.held.clear(); snd.set(snd.on); } else { S.canvas.focus?.(); } };
     ui.onDemo = (k, id) => { const s = this.s; demo.speed = ui.slowDemo && k === 'skill' ? .4 : 1; if (k === 'fit') demo.fit(s.who, heroTint(s.who, s.fit)); else demo.show(id, s.who, heroTint(s.who, s.fit)); }; ui.onLook = () => this.look(); ui.onStart = fresh => this.start(fresh); ui.onSet = (k, v) => this.sets(k, v);
     ui.onTalk = on => { const H = S.H, h = F.hero; this.input.on = !on && this.mode === 'play'; this.input.leave(); if (on) { S.guide = null; H.free = false; H.dir.m = 0; h.arm(false); const q = camp.near(); if (q) { const a = atan2(h.x - q.f.x, h.z - q.f.z), s = a + 1.15, mx = (h.x + q.f.x) / 2, mz = (h.z + q.f.z) / 2, g = h.a.g; const b = a + .42, side = S.h < 520 ? 1.25 : 0; S.cam.shot = S.w > S.h && !side ? { x: mx + sin(s) * 2.9, y: g + 1.5, z: mz + cos(s) * 2.9, tx: mx, ty: g + 1.08, tz: mz, fov: 44, in: .6 } : { x: q.f.x + sin(b) * 2.35 + cos(b) * side, y: g + 1.42, z: q.f.z + cos(b) * 2.35 - sin(b) * side, tx: q.f.x + cos(b) * side, ty: g + (side ? 1.22 : .92), tz: q.f.z - sin(b) * side, fov: 50, in: .6 }; } } else if (!camp.run) { H.free = true; S.cam.shot = null; } };
@@ -53,7 +54,7 @@ export class Play {
       const h = F.hero, r = camp.run; if (!h) return; switch (k) {
         case 'hit': if (a === h) { ui.hurtT = min(1, .45 + d.dmg / 40); ui.comboN = 0; } else if (b === h) { ui.comboN++; ui.comboT = 1.7; if (!r) this.wrong(a, false); } break;
         case 'ko': if (a === h) { if (!r) this.defeat(); } else if (a.team === 'gang' && !r) { this.s.won.ko++; if (!a.boss) grow.gain(round(7 + 3.4 * a.lv)); } else if (!r) this.wrong(a, true); break;
-        case 'caught': this.caught(b); break; case 'skill': ui.call(a); break; case 'skillhit': { const p = a; if (d && p.skill && !p.counted && p.A === h) { p.counted = true; ui.comboN++; ui.comboT = 2.4; if (!r) grow.used(p.skill.id); } break; } case 'buff': if (!r) grow.used('tobmaphab'); ui.note('ใจมาเต็ม แรงเพิ่มชั่วคราว', 3); break;
+        case 'caught': this.caught(b); break; case 'skill': ui.call(a); break; case 'wind': ui.warn(a, c, d); break; case 'pair': if (a.foe && a.V === h) ui.call(SKILL[baseOf(a.id)], a.A); break; case 'beat': ui.mark(b, c, d); if (c === 3 && a.A === h && !r) this.s.won.fine++; break; case 'answer': ui.answer(c, d); if (!r && d > 1) this.s.won.fix++; break; case 'skillhit': { const p = a; if (d && p.skill && !p.counted && p.A === h) { p.counted = true; ui.comboN++; ui.comboT = 2.4; if (!r) grow.used(p.skill.id); } break; } case 'buff': if (!r) grow.used('tobmaphab'); ui.note('ใจมาเต็ม แรงเพิ่มชั่วคราว', 3); break;
         case 'cant': ui.note(b === 'will' ? `ใจสู้ไม่พอ ${a.th}ใช้ ${a.will}%` : b === 'heavy' ? `ตัวใหญ่เกินไป ${a.th}ใช้ไม่ได้` : `ยังออก${a.th}ไม่ได้`, 2.4); break; case 'tired': if (this.t - this.tiredT > 6) { this.tiredT = this.t; ui.note('ลมหายใจหมด ถอยพักหายใจก่อน', 2.4); } break;
         case 'window': if (!this.s.seen.win && !this.tutor.on) { this.s.seen.win = true; ui.note('ภาพช้าลงแล้ว กดปุ่มตามป้ายจากซ้ายไปขวา', 4); } break; case 'guardbreak': if (a === h) ui.note('การ์ดแตก ถอยก่อน', 2); break;
       }
@@ -106,7 +107,7 @@ export class Play {
   }
 
   // ---------------------------------------------------------------- แพ้ และโดนจับ
-  home(x, z, yaw, k) { const { S, story, police, civil, ui } = this, h = S.F.hero; story.reset(); police.clear(false); civil.clear(); ui.bossBar(null); ui.stars(0); S.guide = null; S.F.peace = null; ui.staged = false; S.F.gap = null; S.F.pairs = []; S.F.slowT = 0; S.F.scale = 1; S.cam.shot = null; const p = S.free(x, z, .6, 16) || [x, z]; h.onEnd = h.onUp = null; h.koLater = false; h.will = 0; h.brk = h.brkMax; h.safe = 1.5; S.H.held.clear(); S.H.cl = S.H.soon = S.H.wait = null; S.H.q = []; S.H.lock = null; h.hp = max(h.hpMax * k, 1); h.sta = h.staMax; S.warp(p[0], p[1], yaw); h.mode = 'calm'; S.H.free = true; this.camp.folk(0); }
+  home(x, z, yaw, k) { const { S, story, police, civil, ui } = this, h = S.F.hero; story.reset(); police.clear(false); civil.clear(); ui.bossBar(null); ui.stars(0); S.guide = null; S.F.peace = null; ui.staged = false; S.F.gap = null; S.F.pairs = []; S.F.later = []; S.F.beat.clear(); S.F.slowT = 0; S.F.scale = 1; S.cam.shot = null; const p = S.free(x, z, .6, 16) || [x, z]; h.onEnd = h.onUp = null; h.koLater = false; h.will = 0; h.brk = h.brkMax; h.safe = 1.5; S.H.held.clear(); S.H.cl = S.H.soon = S.H.wait = null; S.H.q = []; S.H.lock = null; h.hp = max(h.hpMax * k, 1); h.sta = h.staMax; S.warp(p[0], p[1], yaw); h.mode = 'calm'; S.H.free = true; this.camp.folk(0); }
   defeat() { if (this.hold > 0) return; const s = this.s, lost = min(100, round(s.money * .1)); this.hold = 3.1; this.S.guide = null; this.input.leave(); this.snd.play(0); s.won.lost++; this.story.fall(); const h0 = this.S.F.hero, at = [h0.x, h0.z], z = zoneAt(at[0], -at[1]), far = hypot(at[0] - CAMP.at[0], at[1] + CAMP.at[1]) > 110; this.after = () => { this.ui.lose('แพ้ยกนี้', ['ชาวบ้านช่วยหามกลับมาที่ค่าย', lost ? `เสียค่ายา ${lost} บาท` : 'ครูไม่คิดค่ายา', 'ลองอัปค่าพลัง ฝึกท่าเพิ่ม หรือปรับความยากในหน้าตั้งค่า'], () => {}, 'ลุกขึ้นที่ค่าย', far ? [`นั่งรถแดงกลับไป${z.th}`, () => this.back(at)] : null); this.home(CAMP.at[0] + 2, -CAMP.at[1] + 5, PI, .7); this.S.H.free = false; s.money -= lost; this.save.put(); }; }
   /** กลับไปใกล้จุดที่แพ้ (ลุงรถแดงไปส่งฟรี) */
   back(at) { this.ui.fade(() => { const p = this.nav.spot(at[0], at[1], 16, 40, { r: .8 }) || at; this.home(p[0], p[1], atan2(at[0] - p[0], at[1] - p[1]), this.s.set.hard === 'hard' ? .8 : 1); this.save.put(); }, 300); }
@@ -118,7 +119,7 @@ export class Play {
   caught(c) { if (this.hold > 0 || !this.police.stars) return; const s = this.s, n = this.police.stars, fine = FINE[n], pay = min(s.money, fine); this.hold = 2.1; this.S.guide = null; this.input.leave(); this.yield(c || this.police.cops.filter(q => !q.off && q.alive).sort((a, b) => a.dist(this.S.F.hero) - b.dist(this.S.F.hero))[0]); s.won.caught++; this.after = () => { this.home(STATION.at[0], -STATION.at[1], 0, max(.4, this.S.F.hero.hp / this.S.F.hero.hpMax)); s.money -= pay; s.fame = max(-100, s.fame - 4 * n); if (pay < fine) s.tired = min(100, s.tired + 25); this.police.grace = 5; this.ui.lose('โดนตำรวจจับ', [`เสียค่าปรับ ${pay} บาท`, ...(pay < fine ? ['เงินไม่พอ กวาดลานโรงพักชดใช้จนเหนื่อย'] : []), 'ชกแต่คนที่รังแกชาวบ้าน จะได้ไม่ต้องกลับมาอีก'], () => {}, 'ออกจากโรงพัก'); this.save.put(); }; }
 
   // ---------------------------------------------------------------- ตั้งค่า
-  sets(k, v) { const t = this.s.set, S = this.S; S.cam.calm = this.reduce ? .15 : t.shake ? 1 : 0; S.cam.follow = t.follow; S.F.noslow = !t.slow; this.input.speed = t.speed; this.snd.vol = t.vol; this.snd.mvol = t.music ? .7 : 0; if (k === 'sound' || k === 'vol') { this.snd.start(); this.snd.set(t.sound); } if (k === 'hard' && S.F.hero) this.grow.apply(); if (k === 'q') { const q = v === 'auto' ? this.auto : v; if (q !== S.level) S.quality(q); } }
+  sets(k, v) { const t = this.s.set, S = this.S; S.cam.calm = this.reduce ? .15 : t.shake ? 1 : 0; S.cam.follow = t.follow; S.F.noslow = !t.slow; S.F.beat.on = t.beat; S.F.beat.lv = LEAD[t.hard]; this.input.speed = t.speed; this.snd.vol = t.vol; this.snd.mvol = t.music ? .7 : 0; if (k === 'sound' || k === 'vol') { this.snd.start(); this.snd.set(t.sound); } if (k === 'hard' && S.F.hero) this.grow.apply(); if (k === 'q') { const q = v === 'auto' ? this.auto : v; if (q !== S.level) S.quality(q); } }
 
   // ---------------------------------------------------------------- หนึ่งก้าว
   /** เดินเอง: อ้อมรถที่ขวางอยู่ */

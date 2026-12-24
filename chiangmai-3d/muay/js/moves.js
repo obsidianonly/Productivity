@@ -89,5 +89,7 @@ export const SKILLS = [
   S('montho', 'มณโฑนั่งแท่น', X, 'stagger', 'dde', 30, 62, 'chaiya', 'กระโดดนั่งบนอกคู่ต่อสู้ แล้วทิ้งศอกลงกระหม่อม', { will: 30 }),
 ];
 export const SKILL = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+/** ท่าแบบบุกเข้าหาเองของหัวหน้าแก๊ง (ลงท้าย B) ใช้ชื่อและความแรงของท่าเดิม */
+export const baseOf = id => id.replace(/B$/, '');
 /** ช่วงคลิปที่ตัวใหญ่เกินจะทุ่มหรือปีนไม่ไหว */
 export const HEAVY_NO = new Set(['khunyak', 'wiang', 'salab', 'hakdan', 'montho', 'phasutha']);

@@ -28,7 +28,7 @@ import { Brain } from './brain.js';
 import { Cam } from './camera.js';
 import { FX } from './fx.js';
 import { Gear } from './gear.js';
-import { CAMP, ZONES } from './zones.js';
+import { CAMP, ZONES, FOE_MOVES } from './zones.js';
 
 const { sin, cos, hypot, min, max, PI, floor, abs } = Math, DECK = [CAMP.at[0] + CAMP.ring[0], -CAMP.at[1] + CAMP.ring[1]];
 export const LEVEL = {
@@ -70,7 +70,7 @@ export class Stage {
   /** สายตาปรับแสง: ยืนในเงาตึก ภาพสว่างขึ้น */
   eyes(rdt, now) { const h = this.F.hero, L = this.lite; let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = floor((h.x + i * 4.5 + 896) / 4), b = floor((h.z + j * 4.5 + 896) / 4); s += a < 0 || b < 0 || a > 447 || b > 447 ? 1 : 1 - max(0, min(1, L[b * 448 + a] * .2 - .5)); } const want = 1 + .62 * (1 - s / 25); this.bright += (want - this.bright) * (now ? 1 : 1 - Math.exp(-rdt * 1.3)); U.uExpo.value = .72 * this.bright; }
   /** ตัวเอก */
-  enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); h.a.fit?.ahead(this.D['muay/data/clips.bin'], [...new Set(['khunyak', ...ZONES.map(z => z.boss.sig)].filter(n => this.lib.c[n]?.bodies > 1))]); return h; }
+  enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); h.a.fit?.ahead(this.D['muay/data/clips.bin'], FOE_MOVES.filter(n => this.lib.c[n]?.bodies > 1)); return h; }
   sync() { const h = this.F.hero, P = this.P; P.x = h.x; P.y = -h.z; P.v = hypot(h.vx, h.vz); P.h = h.a.g; P.az = PI - h.yaw; P.yaw = this.C.yaw; }
   async build(progress) {
     const L = [...this.city.tiles.values()], rest = () => new Promise(r => setTimeout(r)); let t = performance.now(), n = 0;

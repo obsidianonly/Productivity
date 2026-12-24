@@ -54,7 +54,7 @@ export const FILES = [
   { path: 'muay/data/cast-womA.bin', bytes: 178992 },
   { path: 'muay/data/cast-womB.bin', bytes: 224026 },
   { path: 'muay/data/cast-womC.bin', bytes: 164838 },
-  { path: 'muay/data/clips.bin', bytes: 1220921 },
+  { path: 'muay/data/clips.bin', bytes: 1287661 },
   { path: 'muay/data/reach.bin', bytes: 110336 },
   { path: 'muay/tex/cast-00.webp', bytes: 148610 },
   { path: 'muay/tex/cast-01.webp', bytes: 156254 },

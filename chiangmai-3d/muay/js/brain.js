@@ -14,9 +14,9 @@ export class Brain {
   constructor(F) { this.F = F; this.cool = 1.2; this.turns = 1; this.hard = 1; }
   /** ให้ f เริ่มคิดเอง: style = ชุดอาวุธ */
   join(f, style = 'brawler', o = {}) { f.ai = { style, kit: KIT[style], st: 'ring', t: rand(.2, 1), side: random() < .5 ? 1 : -1, r: rand(2.3, 3.1), slot: random() * 6.28, last: '', combo: 0, brave: 1, ...o }; f.aware = true; return f; }
-  weigh(f, d) { if (f.ai.sig && f.ai.last !== 'grab' && random() < (f.ai.rage || 0)) return 'grab'; const L = f.ai.kit.filter(q => q[0] !== f.ai.last || f.ai.kit.length < 3); let s = L.reduce((a, q) => a + q[1], 0) * random(); for (const q of L) if ((s -= q[1]) <= 0) return q[0]; return L[0][0]; }
+  weigh(f, d) { const M = f.ai.moves; if (M && !(f.ai.wait > 0)) { const m = pick(M.length > 1 ? M.filter(id => id !== f.ai.big) : M); return '@' + m; } const L = f.ai.kit.filter(q => q[0] !== f.ai.last || f.ai.kit.length < 3); let s = L.reduce((a, q) => a + q[1], 0) * random(); for (const q of L) if ((s -= q[1]) <= 0) return q[0]; return L[0][0]; }
   update(dt) {
-    const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk') busy++; const down = !H.alive || F.peace || this.quiet;
+    const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk' || f.s === 'wind') busy++; const down = !H.alive || F.peace || this.quiet;
     // หัวหน้าแก๊งที่เพิ่งหลุดจากชุดหมัด สวนกลับทันที
     const eg = gang.find(f => f.ai.eager && f.s === 'free'); if (eg && !busy && !down && !F.gap && !F.pairs.length) { eg.ai.eager = false; eg.ai.st = 'go'; eg.ai.t = 3; eg.ai.mv = this.weigh(eg); busy++; }
     // แจกตาเข้าตี
@@ -24,7 +24,7 @@ export class Brain {
     const p = F.pairs.find(p => !p.freed && (p.A === H || p.V === H)); for (const f of gang) if (p && f !== p.A && f !== p.V && f.s === 'free') this.clear(f, p, H, dt, gang); else this.think(f, H, dt, gang, down);
   }
   think(f, H, dt, gang, down) {
-    const F = this.F, A = f.ai, d = f.dist(H), w = f.want; A.t -= dt; A.fear = max(0, (A.fear || 0) - dt); A.wait0 = (A.wait0 || 0) + dt; f.arm(d < 9 && !A.fear); f.lookAt(H); w.x = w.z = 0; w.face = atan2(H.x - f.x, H.z - f.z);
+    const F = this.F, A = f.ai, d = f.dist(H), w = f.want; A.t -= dt; if (A.wait > 0) A.wait -= dt; A.fear = max(0, (A.fear || 0) - dt); A.wait0 = (A.wait0 || 0) + dt; f.arm(d < 9 && !A.fear); f.lookAt(H); w.x = w.z = 0; w.face = atan2(H.x - f.x, H.z - f.z);
     if (f.s === 'block') { A.guard -= dt; if (A.guard <= 0) { if (f.riposte) { f.riposte = 0; this.hitBack(f, H); } else f.settle(.18); } return; } if (f.s !== 'free') { if (f.s === 'hurt' || f.s === 'down' || f.s === 'stag') { A.st = 'ring'; A.t = rand(.3, .8) / this.hard; A.combo = 0; } return; }
     // มีกำแพงกั้น: เดินอ้อมตามทางจริงมาหา (ถ้าตัวเอกหลบในวัด ยืนรอข้างนอก)
     if ((A.look = (A.look ?? random() * .5) - dt) <= 0) { A.look = rand(.45, .75); A.shut = d > 2.2 && d < 60 && !!this.nav && !this.nav.S.world.open([f.x, -f.z], [H.x, -H.z], .15); }
@@ -33,6 +33,7 @@ export class Brain {
     // กันเมื่อเห็นตัวเอกออกอาวุธใส่
     if (H.s === 'atk' && H.mv?.T === f && H.st < .10 && d < 2 && !A.seen) { A.seen = true; if (random() < (f.guard || 0) * (f.brk / f.brkMax * .5 + .5)) { f.act('st.block', 'block', { blend: .10 }); A.guard = rand(.45, .9); return; } if (random() < (f.agile || 0) && d > .9) { const s = random() < .5; f.act(s ? 'dodgeL' : 'dodgeB', 'dodge', { blend: .08 }); f.dodging = true; f.onEnd = q => { q.dodging = false; q.settle(.2); }; return; } } if (H.s !== 'atk') A.seen = false; else if (H.st < .03) A.seen = false;
     if (A.st === 'go') {
+      if (A.mv[0] === '@') { const id = A.mv.slice(1), D = F.gapOf(id, f, H); if (A.t <= 0) { A.st = 'ring'; A.t = rand(.4, 1); return; } if (H.s === 'pair' || H.s === 'clinch' || H.safe > 0 || H.s === 'down') { this.ring(f, H, dt, gang, 1); return; } if (d > D + .55) { this.step(f, 1, 0, d > 4 ? 4.2 : f.quick || 2.3, H); return; } if (abs(f.angle(H)) > .6) return; A.big = id; A.last = A.mv; A.wait = A.rest * rand(.85, 1.2); A.st = 'ring'; A.t = rand(.9, 1.8) / this.hard; F.wind(f, H, id, F.beat.lv.wind); return; }
       const R = F.reach(A.mv), far = R.z * f.a.sc + .16; if (A.t <= 0) { A.st = 'ring'; A.t = rand(.4, 1); return; } if (H.s === 'pair' || H.s === 'clinch') { this.ring(f, H, dt, gang, 1); return; }
       if (d > far + .28) { this.step(f, 1, 0, d > 4 ? 4.2 : f.quick || 2.3, H); return; } if (abs(f.angle(H)) > .5) return; this.swing(f, H, A.mv); return;
     }

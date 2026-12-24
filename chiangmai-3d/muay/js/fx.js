@@ -34,11 +34,11 @@ export class FX {
   /** แสงกระแทก */
   hit(P, dx, dz, w, kind) { const c = kind === 'block' ? [.75, .85, 1] : kind === 'parry' ? [1, .86, .45] : [1, .95, .82]; this.add({ k: 2, x: P[0], y: P[1], z: P[2], s: .10 + .16 * w, gs: .9, c, a: .85, T: .11 + .06 * w }); if (kind !== 'block') this.sweat(P[0], P[1], P[2], dx, dz, 4 + w * 7, 1.6 + w * 1.8); if (w > .8) this.dust(P[0], P[1], P[2], 2, .7, .10, dx, dz); }
   /** วงเตือน: หดเข้าหาตัวศัตรูจนถึงจังหวะปะทะ */
-  tell(f, type, T) { const c = type === 'x' ? [1, .16, .10] : type === 'k' ? [1, .50, .08] : [1, .84, .20]; const o = { k: 3, s: .46, c, a: .95, T, r: 0, ring: true, f, y0: type === 'k' ? .95 : 1.36 }; this.L.push({ x: f.x, y: 0, z: f.z, vx: 0, vy: 0, vz: 0, gs: 0, sp: 0, st: 1, t: 0, g: 0, d: 0, ...o }); }
+  tell(f, type, T) { const c = { x: [1, .16, .10], g: [1, .16, .10], k: [1, .50, .08], n: [1, .62, .10], e: [.16, .95, .70] }[type] || [1, .84, .20]; const o = { k: 3, s: .46, c, a: .95, T, r: 0, ring: true, f, y0: 'kn'.includes(type) ? .95 : 1.36 }; this.L.push({ x: f.x, y: 0, z: f.z, vx: 0, vy: 0, vz: 0, gs: 0, sp: 0, st: 1, t: 0, g: 0, d: 0, ...o }); }
   slam(x, y, z, w = 1) { this.add({ k: 4, x, y: y + .03, z, s: .25, gs: 2.6 * w, c: [.66, .58, .46], a: .5, T: .42 }); this.dust(x, y, z, 7 * w, 1.5, .20); }
   clear() { this.L.length = 0; }
   update(dt) {
-    const P = this.P.array, C = this.C.array, K = this.K.array; let n = 0; const L = this.L; for (let i = L.length - 1; i >= 0; i--) { const o = L[i]; o.t += dt; if (o.t >= o.T || o.ring && (o.f.out || o.f.s !== 'atk')) { L[i] = L[L.length - 1]; L.pop(); } }
+    const P = this.P.array, C = this.C.array, K = this.K.array; let n = 0; const L = this.L; for (let i = L.length - 1; i >= 0; i--) { const o = L[i]; o.t += dt; if (o.t >= o.T || o.ring && (o.f.out || o.f.s !== 'atk' && o.f.s !== 'wind')) { L[i] = L[L.length - 1]; L.pop(); } }
     for (const o of L) {
       const u = o.t / o.T, e = Math.exp(-o.d * dt); o.vx *= e; o.vy = o.vy * e - o.g * dt; o.vz *= e; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.r += o.sp * dt; let s = o.s + o.gs * o.t, a = o.a * (o.k === 0 || o.k === 4 ? min(1, u * 9) * (1 - u) : o.k === 1 ? 1 - u * u : 1 - u); if (o.k === 4) s = o.s + o.gs * o.T * (1 - (1 - u) * (1 - u)); if (o.ring) { const p = o.f.a.body.p; o.x = p[0] * .5 + o.f.a.x * .5; o.z = p[2] * .5 + o.f.a.z * .5; o.y = o.f.a.g + o.y0 * o.f.a.sc; s = .13 + .38 * (1 - u); a = o.a * min(1, u * 7); }
       const q = n * 4; P[q] = o.x; P[q + 1] = o.y; P[q + 2] = o.z; P[q + 3] = s; C[q] = o.c[0]; C[q + 1] = o.c[1]; C[q + 2] = o.c[2]; C[q + 3] = a; K[q] = o.k; K[q + 1] = o.r; K[q + 2] = o.st; K[q + 3] = u; n++;
