@@ -13,7 +13,7 @@ export const ZONES = [
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 /** ย่านของจุด (x, y) บนแผนที่ = ศูนย์กลางที่ใกล้ที่สุด */
 export const zoneAt = (x, y) => { let b = null, d = 1e18; for (const z of ZONES) { const q = (z.at[0] - x) ** 2 + (z.at[1] - y) ** 2 - (z.last ? 9000 : 0); if (q < d) { d = q; b = z; } } return b; };
-/** ค่ายมวย ครู และสถานีตำรวจ (จุดบนแผนที่ เป็นตำแหน่งสมมติในเกม) */
+/** ค่ายมวยและครู (ตำแหน่งสมมติในเกม) กับสถานีตำรวจ (หน้าอาคารจริงตามแผนที่) */
 export const CAMP = { th: 'ค่ายมวยเวียงพิงค์', at: [750, 3], ring: [-1.4, -9.4], deck: [2.95, .9] }, STATION = { th: 'สถานีตำรวจ', at: [-106, -47] };
 export const KRUS = [
   { id: 'korat', th: 'ครูสายโคราช', model: 'kruM', at: [152.8, 712.6], school: 'korat', text: 'หมัดหนัก เตะหนัก ยืนมั่นคงเหมือนเสา หมัดหนักโคราชต้องส่งแรงจากส้นเท้า' },
