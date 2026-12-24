@@ -2,7 +2,7 @@
 import * as T from '../../game/lib/three.min.js';
 import { U } from '../../game/js/light.js';
 import { tileArray, mapTexture, noiseTexture } from '../../game/js/load.js';
-import { City } from '../../game/js/city.js';
+import { Wiang } from './wiang.js';
 import { Props } from '../../game/js/props.js';
 import { Temples } from '../../game/js/temples.js';
 import { Trees } from '../../game/js/trees.js';
@@ -51,7 +51,7 @@ export class Stage {
     const d = n => D[`game/data/${n}.json`], t = n => D[`game/tex/${n}`], info = t('tiles.json'), sheet = k => [0, 1, 2, 3].map(i => t(`${k}${i}.webp`));
     this.lite = lowMap(t('shade.jpg')); this.bright = 1; U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
     this.data = Object.fromEntries(['buildings', 'ground', 'signs', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts', 'places'].map(n => [n, d(n)]));
-    this.city = new City(this.data, info.names, this.tex); this.props = new Props(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples); peek(this.city.mat, ` && (vL.x == ${this.city.L('plain')[0]}. || vL.x == ${this.city.L('r_metal')[0]}.)`);
+    this.city = new Wiang(this.data, info.names, this.tex); this.props = new Props(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples); peek(this.city.mat, ` && (vL.x == ${this.city.L('plain')[0]}. || vL.x == ${this.city.L('r_metal')[0]}.)`);
     const box = (x, y, w, l, h) => [[x - w, y - l, x + w, y - l], [x + w, y - l, x + w, y + l], [x + w, y + l, x - w, y + l], [x - w, y + l, x - w, y - l]].map(s => [...s, .06, h]);
     this.world = new World({ info: this.city.info, ...this.data, solids: [...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...box(CAMP.at[0] - 3.9, CAMP.at[1] + 1.7, .16, .16, 1.7), ...box(CAMP.at[0] - 4.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] - 2.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] + 3.9, CAMP.at[1] + 2.3, .10, .10, 1.7), ...box(CAMP.at[0] + CAMP.ring[0], CAMP.at[1] - CAMP.ring[1], CAMP.deck[0], CAMP.deck[0], CAMP.deck[1]), ...box(CAMP.at[0] + CAMP.ring[0] + 2, CAMP.at[1] - CAMP.ring[1] - 3.42, .5, .45, .6), ...[-2.95, 2.55].flatMap(k => box(CAMP.at[0] + CAMP.ring[0] + k, CAMP.at[1] - CAMP.ring[1] + 3.75, .07, .07, 3.9)), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
     this.wats = this.data.wats.map(w => { const p = undelta(w.ring); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { p, a, b, c, e }; });
