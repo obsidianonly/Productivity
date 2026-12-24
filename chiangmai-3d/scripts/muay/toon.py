@@ -350,7 +350,7 @@ class Paint:
                 kind, slot, nl = s.DYE.get(x.name, (8, 255, 255)); c = s.charts.get(k)
                 if c is None: q = np.tile(A(FLAT[k if k != 'flat' else 'red'], float), (len(F), 3, 1)); sheet_ = 1; kind, slot, nl = (8, 255, 255) if k in ('dark', 'fur', 'white', 'cream') else (kind, slot, nl)
                 else: q = c.px(K if c.K else x.V, F); sheet_ = c.sheet
-                if k == 'headF': kind, nl = 10, s.FACE
+                if k in ('headF', 'trunk'): kind, nl = 10, s.FACE                             # ตาช้างกินเข้าไปถึงโคนงวง
                 if x.dye: kind, slot, nl = x.dye
                 z = np.round(q.reshape(-1, 2) * 16).astype(np.int64); u, i, inv = np.unique(z[:, 0] * (1 << 20) + z[:, 1], return_index=True, return_inverse=True); q = q.reshape(-1, 2)[i]; L = np.arange(len(x.V)).astype(float); p = Part.split(x.V, F, inv.reshape(-1, 3), np.stack([q[:, 0] / 1024, 1 - q[:, 1] / 1024], 1), N=x.N, W=x.W, ao=x.line, layer=s.LAYER + sheet_, nl=nl, slot=slot, kind=kind, name=x.name); out.append(p)
         return out

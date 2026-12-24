@@ -12,12 +12,15 @@ const GAIT = [['stroll', .2, 1.02], ['walk', 1.02, 1.24], ['brisk', 1.24, 1.75],
 export const ARMED = { stickO: 1, stickS: 1, knifeT: 1, knifeS: 1 };
 let ID = 1;
 
+/** สีหน้าตามสถานะและตามท่า [ร้องออกแรง, เจ็บ, หลับตา, ยิ้ม] */
+const MIEN = { atk: [.7, 0, 0, 0], pair: [.7, 0, 0, 0], clinch: [.55, 0, 0, 0], hurt: [0, .85, 0, 0], stag: [0, .6, 0, 0], held: [0, .7, 0, 0], down: [0, .8, 0, 0], rise: [0, .5, 0, 0], ko: [0, .5, 1, 0] };
+const SHOW = { tobmaphab: [.8, 0, 0, 0], cheer: [.3, 0, 0, .9], clap: [0, 0, 0, .8], thank: [0, 0, 0, .8], wai: [0, 0, 0, .7], yield: [0, .6, 0, 0], scared: [0, .7, 0, 0], cower: [0, .7, 0, 0] }, CALM = [0, 0, 0, 0], GLAD = [0, 0, 0, .9];
 export class Fighter {
   /** o = { name, team: hero|gang|folk|cop, model, size, tint, x, z, yaw, hp, brk, pow, stance, skilled, giant, weapon, rate } */
   constructor(F, { x, z, yaw = 0, ...o }) {
     Object.assign(this, { F, id: ID++, name: '', team: 'gang', hp: 45, brk: 30, pow: 1, stance: 'brawl', skilled: false, giant: false, weapon: null, rate: 1, tough: 1 }, o); this.hpMax = this.hp; this.brkMax = this.brk;
     this.a = o.actor || new Actor(F.lib, o.model, { x, z, yaw, size: o.size || 1.72, tint: o.tint, stance: 'st.stand' }); this.a.gripTo = .2; this.a.sweat = o.sweat ?? .15;
-    this.s = 'free'; this.st = 0; this.mode = 'calm'; this.want = { x: 0, z: 0, face: null }; this.vx = this.vz = 0; this.gc = 'st.stand'; this.gt = 9; this.mv = null; this.fired = 0; this.target = null; this.foe = null; this.sta = this.staMax = 100; this.rest = 0; this.will = 0; this.safe = 0; this.since = 9; this.out = false; this.vis = true; this.buff = 0; this.g0 = F.world.height(x, z); this.a.g = this.a.floor = this.g0; this.onEnd = null; this.lie = 0; this.combo = 0; this.mad = 0;
+    this.s = 'free'; this.st = 0; this.mode = 'calm'; this.want = { x: 0, z: 0, face: null }; this.vx = this.vz = 0; this.gc = 'st.stand'; this.gt = 9; this.mv = null; this.fired = 0; this.target = null; this.foe = null; this.sta = this.staMax = 100; this.rest = 0; this.will = 0; this.safe = 0; this.since = 9; this.out = false; this.vis = true; this.buff = 0; this.g0 = F.world.height(x, z); this.a.g = this.a.floor = this.g0; this.onEnd = null; this.lie = 0; this.combo = 0; this.mad = 0; this.glad = 0;
   }
   get x() { return this.a.x; } get z() { return this.a.z; } get yaw() { return this.a.yaw; }
   get alive() { return this.hp > 0 && !this.out; }
@@ -26,9 +29,12 @@ export class Fighter {
   get open() { return this.alive && !['down', 'rise', 'pair', 'ko'].includes(this.s) && this.safe <= 0; }
   dist(o) { return hypot(o.x - this.x, o.z - this.z); }
   angle(o) { return wrap(atan2(o.x - this.x, o.z - this.z) - this.yaw); }
-  set(s) { this.s = s; this.st = 0; }
+  /** เปลี่ยนสถานะ พร้อมสีหน้าของสถานะนั้น */
+  set(s, clip) { this.s = s; this.st = 0; this.a.feel(...(s === 'free' && this.glad > 0 ? GLAD : SHOW[clip] || MIEN[s] || CALM)); }
+  /** ยิ้มดีใจ t วินาที */
+  smile(t) { this.glad = t; if (this.s === 'free') this.a.feel(...GLAD); }
   /** เล่นท่าเดี่ยวแล้วค้างอยู่ในสถานะ s */
-  act(clip, s, o = {}) { this.mv = null; this.fired = 0; this.set(s); this.a.aim = null; this.a.twist = 0; this.gc = ''; this.a.play(clip, { blend: .16, rate: this.rate, ...o }); return this; }
+  act(clip, s, o = {}) { this.mv = null; this.fired = 0; this.set(s, clip); this.a.aim = null; this.a.twist = 0; this.gc = ''; this.a.play(clip, { blend: .16, rate: this.rate, ...o }); return this; }
   /** กลับท่ายืน */
   settle(blend = .22) { this.set('free'); this.mv = null; this.a.aim = null; this.gc = this.rest0(); this.gt = 9; this.a.play(this.gc, { blend }); this.a.rate = 1; }
   rest0() { return this.mode === 'fight' ? 'st.' + (this.stance === 'guard' ? 'guard' : 'brawl') : this.calm || 'st.stand'; }
@@ -64,7 +70,7 @@ export class Fighter {
   }
   lookAt(T) { const a = this.a; if (!T) { a.look = null; return; } a.look = a.look || { x: 0, y: 0, z: 0 }; this.eye = T; }
   tick(dt) {
-    const a = this.a, F = this.F, W = F.world; this.st += dt; this.since += dt; this.safe = max(0, this.safe - dt); this.buff = max(0, this.buff - dt); this.rest += dt; if (this.rest > .55 && this.sta < this.staMax) this.sta = min(this.staMax, this.sta + dt * (this.s === 'block' ? 9 : 24) * (this.regen || 1)); if (this.since > 2.6 && this.brk < this.brkMax && this.s !== 'stag') this.brk = min(this.brkMax, this.brk + dt * this.brkMax * .22); a.breath += ((this.mode === 'fight' ? .55 : .25) + (1 - this.sta / this.staMax) * .8 - a.breath) * min(1, dt * 1.5);
+    const a = this.a, F = this.F, W = F.world; this.st += dt; this.since += dt; this.safe = max(0, this.safe - dt); this.buff = max(0, this.buff - dt); if (this.glad > 0 && (this.glad -= dt) <= 0 && this.s === 'free') a.feel(); this.rest += dt; if (this.rest > .55 && this.sta < this.staMax) this.sta = min(this.staMax, this.sta + dt * (this.s === 'block' ? 9 : 24) * (this.regen || 1)); if (this.since > 2.6 && this.brk < this.brkMax && this.s !== 'stag') this.brk = min(this.brkMax, this.brk + dt * this.brkMax * .22); a.breath += ((this.mode === 'fight' ? .55 : .25) + (1 - this.sta / this.staMax) * .8 - a.breath) * min(1, dt * 1.5);
     if (this.eye && a.look) { const E = this.eye; if (E.out) { a.look = null; this.eye = null; } else { const p = E.a ? E.a.body.p : null; a.look.x = E.x; a.look.z = E.z; a.look.y = p ? p[16] + (E.a.fit ? .28 : .06) : a.g + 1.5; a.look.k = this.s === 'atk' ? .55 : .75; } }
     if (this.s === 'free') this.move(dt);
     const w = a.step(dt);
@@ -130,7 +136,7 @@ export class Fight {
     dmg *= V.tough; const a = V.a, dx = V.x - A.x, dz = V.z - A.z, q = hypot(dx, dz) || 1, ux = dx / q, uz = dz / q, big = e.heavy || dmg > 13 || crit, pow = clamp(dmg / 16, .3, 1.3); V.hp -= dmg; V.brk -= brk; V.since = 0; V.rest = min(V.rest, .2); if (V.team === 'hero') V.will = max(0, V.will - 2); a.hurt = clamp(1 - V.hp / V.hpMax, 0, 1) * .8; a.sweat = min(1, a.sweat + .04); a.flash = .16;
     const left = e.side ? e.side < 0 : random() < .5, tw = e.swing ? (left ? -1 : 1) : 0; a.hit(ux, uz, pow * (e.h === 'body' ? .7 : 1), e.up ? .8 : 0, tw * pow * 1.4); if (A.mv) A.mv.hits++; A.a.hold = max(A.a.hold, big ? .075 : .045); a.hold = max(a.hold, big ? .065 : .04);
     if (A.team === 'hero') { A.combo++; A.lastHit = this.time; A.will = min(100, A.will + (big ? 5 : 3.2) * (A.wgain || 1)); } this.emit('hit', V, A, e, { P, dmg, big, crit, pow, x: ux, z: uz });
-    if (V.hp <= 0) { this.fell(V, A, e, pair); return; } if (pair) return;
+    if (pair) a.feel(0, .9); if (V.hp <= 0) { this.fell(V, A, e, pair); return; } if (pair) return;
     if (V.brk <= 0 && (e.heavy || e.push || e.up && big)) { this.knock(V, A, e); return; } if (V.s === 'stag') return; if (V.brk <= 0) { this.stagger(V, A); return; }
     if (V.giant && V.s === 'atk' && !big) return; if (V.s === 'clinch' || V.s === 'held') return;
     if (V.boss || V.poise) { V.fl = this.time - (V.flT ?? -9) < 1.2 ? (V.fl || 0) + 1 : 1; V.flT = this.time; if (!big && V.s === 'atk' && random() < .5) return; if (V.fl > (V.hp < V.hpMax * .4 ? 2 : 3)) { V.fl = 0; V.act(random() < .6 ? 'dodgeB' : random() < .5 ? 'dodgeL' : 'dodgeR', 'dodge', { blend: .08 }); V.dodging = true; V.onEnd = f => { f.dodging = false; f.settle(.15); if (f.ai) f.ai.eager = true; }; return; } }
@@ -156,7 +162,7 @@ export class Fight {
   /** เริ่มท่าคู่: A ทำใส่ V ทั้งสองคนใช้จุดอ้างอิงเดียวกัน */
   pair(id, A, V, { dmg = 30, mul = 1, foe = false, stop = 0 } = {}) {
     const c = this.lib.get(id), D = hypot(c.at[1][0], c.at[1][1]) * (A.a.sc + V.a.sc) / 2, d = A.dist(V), yaw = d > .05 ? atan2(V.x - A.x, V.z - A.z) : A.yaw, o = A.a.fit ? A.a.fit.get(c, 0).d0 * A.a.body.k : 0, gap = clamp(d - D - o, -.7, 1.1), sx = sin(yaw), sz = cos(yaw), base = [A.x + sx * (gap * .5 + o), A.z + sz * (gap * .5 + o), yaw], bv = [base[0] + sx * (D - hypot(c.at[1][0], c.at[1][1])), base[1] + sz * (D - hypot(c.at[1][0], c.at[1][1])), yaw];
-    for (const f of [A, V]) { f.mv = null; f.a.aim = null; f.a.twist = 0; f.set('pair'); f.gc = ''; f.vx = f.vz = 0; f.a.look = null; f.a.gripTo = f === A && !foe ? 1 : .8; f.a.rate = 1; } A.safe = c.T + .3; V.koLater = false; const bl = d > D + .5 ? .26 : .18;
+    for (const f of [A, V]) { f.mv = null; f.a.aim = null; f.a.twist = 0; f.set('pair'); f.gc = ''; f.vx = f.vz = 0; f.a.look = null; f.a.gripTo = f === A && !foe ? 1 : .8; f.a.rate = 1; } A.safe = c.T + .3; V.koLater = false; V.a.feel(0, .5); const bl = d > D + .5 ? .26 : .18;
     A.a.play(c, { b: 0, base, blend: bl }); V.a.play(c, { b: 1, base: bv, blend: bl }); for (const f of [A, V]) { f.a.gripR = undefined; f.a.yaw = f.a.spot(0)[2]; } if (A.a.fit || V.a.fit) this.mesh(A, V, c); const heavy = c.ev.filter(e => !['parry', 'block', 'grab', 'step'].includes(e.k)); const p = { id, A, V, c, dmg, mul, i: 0, foe, stop, share: 1 / (heavy.length + 1.2), n: heavy.length }; this.pairs.push(p); this.emit('pair', p); return p;
   }
   /** ท่าคู่ที่มีตัวการ์ตูน: เล็งอาวุธเข้าจุดปะทะจริงของคู่นี้ และกระโดดเพิ่มถ้าคู่ต่อสู้ตัวสูงกว่าที่ปั้นท่าไว้ */
