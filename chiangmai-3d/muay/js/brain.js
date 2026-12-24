@@ -19,7 +19,7 @@ export class Brain {
     const F = this.F, H = F.hero; if (!H) return; const gang = F.list.filter(f => f.ai && f.aware && f.alive && !f.ai.off); this.cool -= dt; let busy = 0; for (const f of gang) if (f.ai.st === 'go' || f.s === 'atk') busy++; const down = !H.alive || F.peace || this.quiet;
     // แจกตาเข้าตี
     if (this.cool <= 0 && busy < this.turns && !down && !F.gap && !F.pairs.length && H.s !== 'down' && H.s !== 'rise') { const L = gang.filter(f => f.ai.st === 'ring' && f.s === 'free' && f.ai.t <= 0 && f.dist(H) < 7 && !(f.ai.fear > 0)); if (L.length) { L.sort((a, b) => a.dist(H) + a.ai.wait0 * -.2 - b.dist(H) + b.ai.wait0 * .2); const f = L[0]; f.ai.st = 'go'; f.ai.t = 3; f.ai.mv = this.weigh(f); this.cool = rand(.55, 1.25) / this.hard / (gang.length > 3 ? 1.15 : 1); } }
-    for (const f of gang) this.think(f, H, dt, gang, down);
+    const p = F.pairs.find(p => !p.freed && (p.A === H || p.V === H)); for (const f of gang) if (p && f !== p.A && f !== p.V && f.s === 'free') this.clear(f, p, H, dt, gang); else this.think(f, H, dt, gang, down);
   }
   think(f, H, dt, gang, down) {
     const F = this.F, A = f.ai, d = f.dist(H), w = f.want; A.t -= dt; A.fear = max(0, (A.fear || 0) - dt); A.wait0 = (A.wait0 || 0) + dt; f.arm(d < 9 && !A.fear); f.lookAt(H); w.x = w.z = 0; w.face = atan2(H.x - f.x, H.z - f.z);
@@ -32,6 +32,11 @@ export class Brain {
       if (d > far + .28) { this.step(f, 1, 0, d > 4 ? 4.2 : f.quick || 2.3, H); return; } if (abs(f.angle(H)) > .5) return; this.swing(f, H, A.mv); return;
     }
     this.ring(f, H, dt, gang, 1);
+  }
+  /** มีคนกำลังออกท่าแม่ไม้: ถอยออกจากวงและไม่ยืนบังกล้อง */
+  clear(f, p, H, dt, gang) {
+    const mx = (p.A.x + p.V.x) / 2, mz = (p.A.z + p.V.z) / 2, w = f.want; let x = f.x - mx, z = f.z - mz, d = hypot(x, z) || 1, vx = 0, vz = 0; f.ai.st = 'ring'; f.ai.t = max(f.ai.t - dt, .5); f.lookAt(H); if (d < 2.7) { const k = (2.7 - d) * 2.6; vx += x / d * k; vz += z / d * k; }
+    if (this.eye) { const s = sin(this.eye), c = cos(this.eye), t = -(x * s + z * c), l = x * c - z * s; if (t > 0 && t < 4.2 && abs(l) < 1.25) { const k = (1.4 - abs(l)) * 2.4 * (l < 0 ? -1 : 1); vx += c * k; vz -= s * k; } } const v = hypot(vx, vz); w.x = vx; w.z = vz; if (v > 3.2) { w.x *= 3.2 / v; w.z *= 3.2 / v; } if (v < .3) w.x = w.z = 0; w.face = atan2(mx - f.x, mz - f.z);
   }
   swing(f, H, mv) { const A = f.ai, m = FOE[mv] || FOE.hay; f.attack(mv, H, { lunge: f.boss ? .7 : .45, rate: (f.speed || 1) * (this.hard > 1 ? 1.06 : 1) }); f.mv.out = f.a.clip.T * .92; f.a.feel(.7); A.last = mv; A.wait0 = 0; f.tell = m.tell; this.F.emit('tell', f, m.tell, mv, f.mv.c.main?.t || .4); f.onEnd = null; A.st = 'after'; A.t = 9; A.combo = random() < (f.combo2 || 0) ? A.combo + 1 : 0; const back = () => { A.st = A.combo > 0 && A.combo < 4 ? 'go' : 'ring'; A.mv = this.weigh(f); A.t = A.st === 'go' ? 1.2 : rand(.7, 1.7) / this.hard; }; const old = f.settle; f.settle = b => { f.settle = old; back(); f.settle(b); }; const act = f.act; f.act = (...a) => { f.act = act; f.settle = old; if (A.st === 'after') { A.st = 'ring'; A.t = rand(.5, 1.2); } return f.act(...a); }; }
   hitBack(f, H) { f.settle(.08); this.swing(f, H, pick(['elbR', 'cross', 'kneeR'])); }

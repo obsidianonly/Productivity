@@ -1,6 +1,7 @@
 // กล้องแบบหนังแอ็กชัน: ตามหลังตอนเดิน กว้างขึ้นตอนสู้ เข้าใกล้และอ้อมข้างตอนออกท่าแม่ไม้ สั่นเมื่อปะทะ
 import { U } from '../../game/js/light.js';
 import { wrap } from './anim.js';
+import { ANGLES, VIEWS } from './angles.js';
 
 const { sin, cos, min, max, hypot, atan2, abs, exp, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), ease = u => u * u * (3 - 2 * u);
 
@@ -11,8 +12,8 @@ export class Cam {
   /** จากจุดมอง a ถอยหลังไประยะ d ตามทิศ yaw/pitch โดยไม่ทะลุกำแพง */
   back(o, ax, ay, az, yaw, pitch, d, keep = 1) { const c = cos(pitch), dx = sin(yaw) * c, dy = sin(pitch), dz = cos(yaw) * c, W = this.world; let hx = ax - dx * d, hy = ay - dy * d, hz = az - dz * d, t = W.sight(ax, -az, ay, hx, -hz, hy); if (t < 1) t = max(.06, t - .26 / d); const g = W.height(hx, -hz), low = (g < -.5 ? .1 : g) + .24; if (hy < low) t = min(t, max(.05, (ay - low) / max(.01, ay - hy))); o.t = t; t = max(.05, t * keep); o.x = ax - dx * d * t; o.y = ay - dy * d * t; o.z = az - dz * d * t; return o; }
   /** เริ่มภาพยนตร์ท่าแม่ไม้: เลือกด้านข้างที่โล่ง */
-  skill(p) {
-    const A = p.A, V = p.V || A, mx = (A.x + V.x) / 2, mz = (A.z + V.z) / 2, dir = p.V ? atan2(V.x - A.x, V.z - A.z) : A.yaw + PI / 2, q = {}; let best = null, bs = -1; for (const s of [1, -1]) for (const o of [1.25, 1.85, .8]) { const y = wrap(dir + s * o), g = this.back(q, mx, A.a.g + 1.1, mz, y, -.02, 3.1); const sc = g.t * 2 - abs(wrap(y - this.yaw)) * .22 - abs(o - 1.25) * .3; if (sc > bs) { bs = sc; best = { y, s, t: g.t }; } }
+  skill(p, men) {
+    const A = p.A, V = p.V || A, mx = (A.x + V.x) / 2, mz = (A.z + V.z) / 2, dir = p.V ? atan2(V.x - A.x, V.z - A.z) : A.yaw + PI / 2, q = {}; let best = null, bs = -99; const seen = ANGLES[p.id]; for (const [i, [s, o]] of [...VIEWS, [1, .8], [-1, .8]].entries()) { const y = wrap(dir + s * o), g = this.back(q, mx, A.a.g + 1.1, mz, y, -.02, 3.1); let sc = g.t * 2 - abs(wrap(y - this.yaw)) * .14 + (seen ? (seen[i] ?? .4) * 1.4 : -abs(o - 1.62) * .3); for (const f of men || []) if (f !== A && f !== V && f.s !== 'ko') { const x = f.x - mx, z = f.z - mz, t = -(x * sin(y) + z * cos(y)), l = abs(x * cos(y) - z * sin(y)); if (t > .2 && t < 3.6 && l < .8) sc -= .55; } if (sc > bs) { bs = sc; best = { y, s, t: g.t }; } }
     if (best.t < .62) return; this.cine = { p, A, V, yaw: best.y, s: best.s, t: 0, out: false, T: p.V ? 9 : 3.2 }; this.yaw = wrap(dir + best.s * .55); this.idle = 1;
   }
   update(rdt, L, H, F, hub) {

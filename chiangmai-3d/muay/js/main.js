@@ -86,9 +86,9 @@ export class Play {
   press(b) { const { S, ui, story } = this; if (this.mode !== 'play' || ui.busy) return; const q = story.boss; if (q?.s === 'intro') { if (q.t > 1) q.skip = true; return; } if (S.guide && b !== 'b' && b !== 'd') S.guide = null; S.H.press(b); }
   action(a) {
     const { S, ui } = this; if (this.mode !== 'play') return; if (a === 'menu') { if (ui.paused) ui.shut(); else if ($('done').hidden && $('talk').hidden) ui.open(ui.tab === 'data' ? 'me' : ui.tab); return; } if ({ map: 1, book: 1, me: 1, help: 1 }[a]) { if (ui.paused && ui.tab === a) ui.shut(); else ui.open(a); return; } if (ui.busy) return;
-    if (a === 'use') { if (this.ctx) this.ctx.act(); else this.wai(); } else if (a === 'swap') S.H.swap(); else if (a === 'auto') { if (S.guide) S.guide = null; else { const g = ui.goal; if (g?.x !== undefined) this.walk(g.x, g.y); } }
+    if (a === 'use') { if (this.ctx) this.ctx.act(); else this.wai(); } else if (a === 'swap') S.H.swap(); else if (a === 'auto') { if (S.guide) S.guide = null; else { const g = ui.goal; if (g?.x !== undefined) this.walk(g.x, g.y, true); } }
   }
-  walk(x, y) { const { S, ui } = this; if (this.camp.run) return; const p = S.free(x, -y, .5, 16) || [x, -y]; if (S.autoTo(p[0], -p[1])) { this.goTo = [x, y]; } else ui.note('หาทางเดินไปไม่ได้ ลองเดินเองดูก่อน'); }
+  walk(x, y, follow = false) { const { S, ui } = this; if (this.camp.run) return; this.follow = follow; const p = S.free(x, -y, .5, 16) || [x, -y]; if (S.autoTo(p[0], -p[1])) { this.goTo = [x, y]; } else ui.note('หาทางเดินไปไม่ได้ ลองเดินเองดูก่อน'); }
   ride(x, y, cost) { const { S, ui, story } = this, s = this.s; if (s.money < cost || ui.canRide()) return; s.money -= cost; ui.fade(() => { if (story.ev || story.boss) story.reset(); this.civil.clear(); S.guide = null; const p = S.free(x + 7, -y + 6, .6, 20) || S.free(x, -y, .6, 24) || [x, -y]; S.warp(p[0], p[1], atan2(x - p[0], -y - p[1])); story.wait = max(story.wait, 3); this.camp.folk(0); }, 300); this.snd.honk?.(3, 0); this.save.put(); }
   /** ไหว้ทักทาย */
   wai() { const { S } = this, h = S.F.hero; if (h.s !== 'free' || S.H.near < 8) return; h.arm(false); S.H.calm = 0; h.act('wai', 'show', { blend: .25 }); h.onEnd = f => f.settle(.3); for (const p of S.life.near(h, 4.5).slice(0, 3)) S.folk.feel?.(p, 'wai', 2.6, h); }
@@ -111,7 +111,7 @@ export class Play {
   // ---------------------------------------------------------------- หนึ่งก้าว
   steer(dt) {
     const { S, input, ui } = this, H = S.H, h = S.F.hero, a = input.axis(), D = H.dir, y = S.cam.dir ?? S.cam.yaw; if (a.m > .3 && S.guide) S.guide = null; if (S.guide && (S.H.near < 7 || this.camp.run || h.s === 'down')) { S.guide = null; if (S.H.near < 7) ui.note('เจอศัตรู หยุดเดินเอง', 2); }
-    if (S.guide && this.goTo && ui.goal?.x !== undefined && ui.goal.kind === 'event' && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > 14 && this.follow) this.walk(ui.goal.x, ui.goal.y);
+    if (S.guide && this.goTo && ui.goal?.x !== undefined && ui.goal.kind === 'event' && hypot(ui.goal.x - this.goTo[0], ui.goal.y - this.goTo[1]) > 14 && this.follow) this.walk(ui.goal.x, ui.goal.y, true);
     if (S.guide && this.goTo && hypot(this.goTo[0] - S.P.x, this.goTo[1] - S.P.y) < 2.3) { S.guide = null; } if (S.guide) { const P = S.P, d = S.guide.step(P.x, P.y, dt, max(1.2, hypot(h.vx, h.vz))); if (!d) { if (S.guide.fail) ui.note('ไปต่อเองไม่ได้ เดินต่อด้วยตัวเองนะ', 3); S.guide = null; D.m = 0; H.run = false; } else { D.x = d[0]; D.z = -d[1]; D.m = 1; const far = hypot(this.goTo[0] - P.x, this.goTo[1] - P.y) > 24; this.dash = far && (this.dash ? h.sta > 12 : h.sta > h.staMax * .7); H.run = this.dash; } return; }
     D.x = sin(y) * a.y - cos(y) * a.x; D.z = cos(y) * a.y + sin(y) * a.x; D.m = a.m; H.run = a.run && a.m > .3;
   }
