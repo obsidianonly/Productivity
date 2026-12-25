@@ -5,7 +5,8 @@ import { Buf, undelta, hex } from '../../../game/js/buf.js';
 import { Wiang } from '../wiang.js';
 import { Street } from '../signs.js';
 import { land } from '../land.js';
-import { sites } from './marks.js';
+import { sites, MARKS } from './marks.js';
+import { heritage } from './old.js';
 import { Plates } from './plates.js';
 
 const { floor, ceil, min, max, hypot, round, abs } = Math, WHITE = [204, 204, 204, 0];
@@ -39,7 +40,7 @@ export function drape(B) {
 
 export class Muang extends Wiang {
   prepare() {
-    super.prepare(); for (let i = -6; i < 19; i++) for (let j = -13; j < 19; j++) this.tile(i, j);
+    super.prepare(); for (const b of this.info) if (b && !MARKS[b.k]) heritage(b, this.L); for (let i = -6; i < 19; i++) for (let j = -13; j < 19; j++) this.tile(i, j);
     for (const [k, t] of this.tiles) { const x = X0 + t.i * TILE, y = Y0 + t.j * TILE; if (!t.b.length && land.span(x + .1, y + .1, x + TILE - .1, y + TILE - .1)[1] < land.sea - 1.7) this.tiles.delete(k); }                          // ช่องที่อยู่ใต้ทะเลลึกทั้งช่อง
   }
   build(t) {
@@ -55,6 +56,8 @@ export class Muang extends Wiang {
   }
   /** ระดับพื้นชั้นล่างของอาคารบนทางลาด: กึ่งกลางระหว่างดินต่ำสุดกับสูงสุดใต้ผนัง */
   base(b) { let lo = 1e9, hi = -1e9; const r = b.rings[0], m = r.length; for (let a = 0; a < m; a += 2) { const x = r[a], y = r[a + 1], p = r[(a + 2) % m], q = r[(a + 3) % m], n = max(1, ceil(hypot(p - x, q - y) / 4)); for (let k = 0; k < n; k++) { const h = land.at(x + (p - x) * k / n, y + (q - y) * k / n); lo = min(lo, h); hi = max(hi, h); } } b.lo = lo; b.slope = hi - lo > .05; return b.slope ? (lo + hi) / 2 : hi; }
+  /** ตึกเก่ามุงกระเบื้องจีน */
+  pitched(B, b, ...a) { if (!b.old || b.rc > 2) return super.pitched(B, b, ...a); const L = this.L; this.L = (l, ...q) => l === 'r_lanna' || l === 'r_tile' ? L('r_china') : L(l, ...q); super.pitched(B, b, ...a); this.L = L; }
   building(B, b) {
     const n = B.n; super.building(B, b); const h = b.up ??= this.base(b); if (h) for (let i = n; i < B.n; i++) B.p[i * 3 + 1] += h; if (!b.slope) return;
     const l = this.L('f_conc'), z0 = b.lo - .4, z1 = h - .1, r = b.rings[0], m = r.length; for (let a = 0; a < m; a += 2) { const x = r[a], y = r[a + 1], p = r[(a + 2) % m], q = r[(a + 3) % m], d = hypot(p - x, q - y); if (d > .02) B.quad([x, z0, -y], [p, z0, -q], [p, z1, -q], [x, z1, -y], [0, 0, d / 2, (z1 - z0) / 2], l, hex(0xc9c2b4)); }
