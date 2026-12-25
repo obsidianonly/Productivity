@@ -1,4 +1,6 @@
 // ชาวบ้าน: รับคำสั่งเดินจากระบบเมืองเดิม แล้วแสดงด้วยตัวละครใหม่ มุงดู หนี หมอบ เชียร์ และกลายเป็นคู่กรณีได้
+import { paint } from '../../game/js/vehicles.js';
+import { SK } from './where.js';
 import * as T from '../../game/lib/three.min.js';
 import { Life, face } from '../../game/js/life.js';
 import { Actor, wrap } from './anim.js';
@@ -40,8 +42,11 @@ export class Folk {
 
 /** ระบบเมืองเดิม + รถหยุดให้ทุกคนที่กำลังสู้กัน + คนมุงและคนหนี */
 const SIZE = { songthaew: [2.5, .92], sedan: [2.2, .86], pickup: [2.5, .90], bike: [1.0, .34], tuktuk: [1.45, .66] };       // ครึ่งความยาวและครึ่งความกว้างของรถ
+/** สีรถสองแถวของสงขลา (เชียงใหม่ใช้รถแดงตามเดิม) */
+export const SONG = SK ? paint(0x1c6f8c) : null;
 export class Town extends Life {
   constructor(o) { super(o); this.folk = o.people; this.men = () => []; }
+  spawnCar(P, C) { const n = this.cars.length; super.spawnCar(P, C); const c = this.cars[n]; if (SONG && c?.kind === 'songthaew') c.rgb = SONG; }
   /** รถและคนในรถขึ้นลงตามเนินดิน */
   pose(c) { super.pose(c); if (land.on) c.h = land.at(c.x, c.y); }
   seat(c) { super.seat(c); if (land.on) for (const r of c.folk) { r.p.y += c.h; r.p.g = c.h; } }

@@ -5,7 +5,7 @@ export const land = {
     const { x0, y0, step, k, bx, by, sea, frame, a } = f; Object.assign(this, { on: true, x0, y0, step, sea, frame, nx: bx * k + 1, ny: by * k + 1 });
     const z = this.z = new Float32Array(this.nx * this.ny), n = k + 1; this.k = k; this.bx = bx; this.by = by; this.same = new Uint8Array(bx * by);
     for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) { const q = j * bx + i, b = a.index[q], v = a.flat[q] / 50; this.same[q] = b < 0 ? 1 : 0; for (let v2 = 0; v2 < n; v2++) for (let u = 0; u < n; u++) z[(j * k + v2) * this.nx + i * k + u] = b < 0 ? v : a.z[(b * n + v2) * n + u] / 50; }
-    this.x1 = x0 + (this.nx - 1) * step; this.y1 = y0 + (this.ny - 1) * step; return this;
+    this.wide = [[f.far, a.far], [f.isle, a.isle]]; this.x1 = x0 + (this.nx - 1) * step; this.y1 = y0 + (this.ny - 1) * step; return this;
   },
   node(i, j) { return this.z[Math.min(this.ny - 1, Math.max(0, j)) * this.nx + Math.min(this.nx - 1, Math.max(0, i))]; },
   /** ความสูงที่ (x, y) เมตร */

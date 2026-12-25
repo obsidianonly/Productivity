@@ -1,5 +1,5 @@
 // บทเรียนแรกที่ค่าย: เดินไปหาครู ออกอาวุธ กัน หลบ แล้วทำหนุมานถวายแหวนให้ได้หนึ่งครั้ง (ข้ามได้ทุกเมื่อ)
-import { CAMP } from './zones.js';
+import { CAMP, WORDS } from './zones.js';
 import { SKILL } from './moves.js';
 const { hypot } = Math, K = t => `<kbd>${t}</kbd>`;
 export class Tutor {
@@ -23,6 +23,6 @@ export class Tutor {
     if (d < 3 && q && h.s === 'free') { this.goal = null; this.save.s.met.camp = true; q.f.act('wai', 'show', { blend: .25 }); h.act('wai', 'show', { blend: .25 }); h.onEnd = f => f.settle(.3); q.f.onEnd = f => f.settle(.3); this.ui.say(q.f, 'มาแล้วเหรอ มาอุ่นเครื่องกันก่อน', 2.4); this.i = 0; this.wait = 2.3; }
   }
   end(skip) {
-    if (!this.on) return; this.on = false; this.goal = null; this.ui.tutor(null); this.ui.quiet = false; if (this.camp.run) { this.camp.run.les = null; this.camp.stop(false); } const s = this.save.s; this.story.stop = false; this.story.wait = 5; this.story.force = 'tourist'; if (!s.seen.tutor) { s.seen.tutor = true; if (!skip) this.grow.gain(60); this.save.put(); } const q = this.kru(); if (q) this.ui.say(q.f, skip ? 'ถ้าอยากฝึก มาหาครูได้ทุกเมื่อ' : 'ใช้ได้ ไปดูแลเวียงกัน มีคนเดือดร้อนแถวประตูท่าแพ', 4.5); this.onEnd?.(skip);
+    if (!this.on) return; this.on = false; this.goal = null; this.ui.tutor(null); this.ui.quiet = false; if (this.camp.run) { this.camp.run.les = null; this.camp.stop(false); } const s = this.save.s; this.story.stop = false; this.story.wait = 5; this.story.force = 'tourist'; if (!s.seen.tutor) { s.seen.tutor = true; if (!skip) this.grow.gain(60); this.save.put(); } const q = this.kru(); if (q) this.ui.say(q.f, skip ? 'ถ้าอยากฝึก มาหาครูได้ทุกเมื่อ' : WORDS.send, 4.5); this.onEnd?.(skip);
   }
 }

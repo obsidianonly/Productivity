@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ONLY = re.compile(r'game/data/(area|buildings|carts|ground|hills|net|places|props|temples|trees|wats)\.json|game/tex/(shade|sky)\.jpg|game/tex/leaf\.webp|muay/data/(shops\.json|reach\.bin)')
+ONLY = re.compile(r'muay/data/cast-boss\d\.bin|game/data/(area|buildings|carts|ground|hills|net|places|props|temples|trees|wats)\.json|game/tex/(shade|sky)\.jpg|game/tex/leaf\.webp|muay/data/(shops\.json|reach\.bin)')
 old = re.findall(r'path: "([^"]+)", bytes', (ROOT / 'game/js/files.js').read_text())
 L = ['game/' + p for p in old if p != 'data/signs.json'] + [str(p.relative_to(ROOT)) for d, e in (('data', '*.bin'), ('data', '*.json'), ('tex', '*.webp')) for p in sorted((ROOT / 'muay' / d).glob(e))]
 rows = [(p, 'cm' if ONLY.fullmatch(p) else '', '') for p in L]

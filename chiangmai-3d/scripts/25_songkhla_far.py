@@ -35,6 +35,11 @@ X, Y = np.meshgrid(gx + np.arange(nx) * step, gy + np.arange(ny) * step)
 x0, y0, x1, y1 = C.FRAME
 out = (X < x0 - 1) | (X > x1 + 1) | (Y < y0 - 1) | (Y > y1 + 1)
 z[out & shapely.contains_xy(lake, X, Y)] = -4.6
+# ผืนทะเลสาบในแผนที่ถูกตัดกลางน้ำ: ทุกจุดทางตะวันตกของรอยตัดในแถวเดียวกันก็เป็นน้ำ (ฝั่งสิงหนครอยู่ไกลกว่านั้น ใช้ความสูงหยาบ far)
+wet = shapely.contains_xy(lake, X, Y)
+west = wet.any(1)[:, None] & (np.arange(nx) < np.argmax(wet, 1)[:, None])
+z[west] = -4.6
+print("เติมน้ำฝั่งตะวันตก %.2f ตร.กม." % (west.sum() * step * step / 1e6), "ไกลสุดถึง x", float(X[west].max()))
 
 # แนวลิฟต์ขึ้นเขาตังกวน: แผนที่วาดรางลิฟต์เป็นอาคารยาว 126 ม. ขั้นก่อนหน้าจึงปรับเขาเป็นลานราบใต้ราง ตรงนี้คืนเป็นไหล่เขาลาด
 # (สถานีล่างอยู่ระดับถนน สถานีบนเสมอลานเจดีย์ ตรงกับความยาวรางจริงราว 155 ม.) เติมผิวเขาจากพื้นรอบ ๆ แบบเรียบที่สุดเท่าที่ทำได้
@@ -152,5 +157,19 @@ for g in ground:
             n += 1
     if not g["pond"]:
         del g["pond"]
+    # ผืนทะเลสาบในแผนที่ถูกตัดกลางน้ำ ฝั่งตะวันตกของรอยตัดจึงกลายเป็นแผ่นดินลอย: ช่องที่มีแต่น้ำกับดินและดินอยู่ทางตะวันตก = น้ำทั้งช่อง
+    if {k for k, v in g.items() if v and k not in "ij"} == {"water", "land"}:
+        x = [shapely.unary_union([shapely.make_valid(shapely.Polygon(np.cumsum(np.array(p[0], float).reshape(-1, 2), 0))) for p in g[k]]).centroid.x for k in ("water", "land")]
+        if x[1] < x[0] - 1500:
+            print("  เติมน้ำช่อง", g["i"], g["j"])
+            g["water"] = [[[0, 0, 12800, 0, 0, 12800, -12800, 0]]]
+            g["land"] = []                              # ต้องมีรายการว่าง: ถ้าไม่มีเลย เกมจะปูดินเต็มช่อง
+have = {(g["i"], g["j"]) for g in ground}
+for i in range((x0 + 896) // 128, 4):           # ช่องกลางทะเลสาบที่ไม่มีข้อมูลเลย เกมจะปูดินเต็มช่อง จึงบอกว่าเป็นน้ำ
+    for j in range((y0 + 896) // 128, (y1 + 896) // 128):
+        a, b = (-896 + i * 128 - gx) // step, (-896 + j * 128 - gy) // step
+        if (i, j) not in have and (wet | west)[b:b + 33, a:a + 33].mean() > .97:
+            ground.append({"i": i, "j": j, "water": [[[0, 0, 12800, 0, 0, 12800, -12800, 0]]], "land": []})
+            print("  เพิ่มช่องน้ำ", i, j)
 f.write_text(json.dumps(ground, ensure_ascii=False, separators=(",", ":")), "utf-8")
 print("ผิวน้ำของสระและบึง", n, "ชิ้น")

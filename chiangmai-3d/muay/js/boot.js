@@ -5,6 +5,9 @@ import { unpack, untext } from './load.js';
 
 const FILES = ALL.filter(f => !f.city || f.city === CITY);                           // เมืองที่กำลังเล่นเท่านั้น
 const $ = id => document.getElementById(id), show = (text, k) => { $('load').textContent = text; $('start').querySelector('i').style.width = k * 100 + '%'; };
+{ // ชื่อเมืองบนหน้าแรก (หน้าเว็บเขียนของเชียงใหม่ไว้ก่อน)
+  const c = CITIES[CITY]; if (c.title) { [...$('name').children].forEach((s, i) => { s.textContent = c.title[i]; }); $('intro').textContent = c.intro; $('view').setAttribute('aria-label', c.view); $('bigMap').setAttribute('aria-label', `แผนที่${c.full} ลากเพื่อเลื่อน แตะหมุดเพื่อเลือก`); }
+}
 function oops(title, text) {
   if ($('oops')) return; const box = document.createElement('div'); box.id = 'oops'; box.setAttribute('role', 'alert'); const h = document.createElement('h2'), p = document.createElement('p'), b = document.createElement('button');
   h.textContent = title; p.textContent = text; b.textContent = 'ลองใหม่'; b.className = 'btn main'; b.onclick = () => location.reload(); box.append(h, p, b); document.body.append(box); $('load').textContent = title;

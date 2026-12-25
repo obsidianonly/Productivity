@@ -1,17 +1,24 @@
 // แผนที่เวียงของเกมมวย: เขตอิทธิพลแก๊ง หัวหน้าแก๊ง ค่าย ครูห้าสาย และเหตุที่กำลังเกิด
 import { CityMap } from '../../game/js/map.js';
 import { ZONES, CAMP, STATION, KRUS } from './zones.js';
-const R0 = 1010;
+import { SK } from './where.js';
+import { SeaMap } from './sk/map.js';
+import { undelta } from '../../game/js/buf.js';
+const Base = SK ? SeaMap : CityMap, BOX = SK ? [-1290, -2190, 1170, 1170] : [-1010, -1010, 1010, 1010];
 /** ตัดรูปหลายเหลี่ยมด้วยเส้น ax+by<=c */
 const cut = (P, a, b, c) => { const o = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], u = a * p[0] + b * p[1] - c, v = a * q[0] + b * q[1] - c; if (u <= 0) o.push(p); if (u < 0 !== v < 0 && u !== v) { const t = u / (u - v); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
-export class FightMap extends CityMap {
+export class FightMap extends Base {
+  /** กรอบที่เลื่อนแผนที่ไปดูได้ */
+  get box() { return super.box || [-950, -950, 950, 950]; }
   constructor(o, save, story) {
     const at = (key, cat, name, a, more) => ({ key, cat, name, lx: a[0], ly: a[1], ...more }), P = [...ZONES.map(z => at(z.id, 'zone', z.th, z.at, { z })), at('camp', 'camp', CAMP.th, CAMP.at), ...KRUS.map(k => at('kru-' + k.id, 'kru', k.th, k.at, { k })), at('station', 'police', STATION.th, STATION.at)];
     super({ ...o, quest: { P, has: () => false } }); this.save = save; this.story = story;
-    this.cells = ZONES.map(z => { let p = [[-R0, -R0], [R0, -R0], [R0, R0], [-R0, R0]]; for (const q of ZONES) if (q !== z) { const w = k => k.at[0] ** 2 + k.at[1] ** 2 - (k.last ? 9000 : 0); p = cut(p, 2 * (q.at[0] - z.at[0]), 2 * (q.at[1] - z.at[1]), w(q) - w(z)); } return { z, p }; });
+    this.cells = ZONES.map(z => { const [a, b, c, d] = BOX; let p = [[a, b], [c, b], [c, d], [a, d]]; for (const q of ZONES) if (q !== z) { const w = k => k.at[0] ** 2 + k.at[1] ** 2 - (k.last ? 9000 : 0); p = cut(p, 2 * (q.at[0] - z.at[0]), 2 * (q.at[1] - z.at[1]), w(q) - w(z)); } return { z, p }; }); this.land = SK ? undelta(o.area[0].hull) : null;                  // สงขลา: ระบายเขตเฉพาะบนแผ่นดิน
   }
   route(g, X, Y, pts, wide) {
+    const L = wide > 3 && this.land; if (L) { g.save(); g.beginPath(); for (let i = 0; i < L.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(L[i]), Y(L[i + 1])); g.closePath(); g.clip(); }
     if (wide > 3) for (const { z, p } of this.cells) { const st = this.save.s.zone[z.id], done = st?.done, k = (st?.p ?? 100) / 100; g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))); g.closePath(); g.fillStyle = done ? 'rgba(28,63,148,.17)' : `rgba(207,24,32,${.06 + .17 * k})`; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke(); }
+    if (L) g.restore();
     super.route(g, X, Y, pts, wide);
   }
   pin(g, x, y, p, r, state) {

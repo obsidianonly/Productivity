@@ -3,7 +3,7 @@ import { SK } from './where.js';
 import * as cm from './zones-cm.js';
 import * as sk from './sk/zones.js';
 const Z = SK ? sk : cm;
-export const { ZONES, CAMP, STATION, KRUS } = Z;
+export const { ZONES, CAMP, STATION, KRUS, WORDS, CALM } = Z;
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 /** ทุกย่านของทุกเมือง (เซฟเดียวกัน) */
 export const EVERY = [...cm.ZONES, ...sk.ZONES];

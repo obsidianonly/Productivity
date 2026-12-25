@@ -147,10 +147,10 @@ def outcrop():
         return np.maximum(d + .055 * noise(p, 2.4, 7) + .07 * np.maximum(0, .16 - lay) / .16 + .03 * noise(p, 6, 8), p[..., 2] - 3.06 + .05 * noise(p, 3, 9))
 
     def col(p):
-        n = noise(p, 1.1, 11) * .5 + noise(p, 4.5, 12) * .5
-        c = mix(rgb(0x8d8a83), rgb(0xc3bfb4), .5 + .8 * n)
-        c = mix(c, rgb(0x4a4744), 1.15 * (noise(p, 2.1, 13) - .15))
-        return mix(c, rgb(0x5d5a52), (.45 - p[..., 2]) * 1.6)
+        n = noise(p, .8, 11) * .65 + noise(p, 2.2, 12) * .35
+        c = mix(rgb(0x968b7a), rgb(0xbdb19c), .5 + .7 * n)
+        c = mix(c, rgb(0x6c6358), .75 * (noise(p * V(1, 1, .45), 1.1, 13) - .05))
+        return mix(c, rgb(0x5f594d), (.40 - p[..., 2]) * 1.4)
 
     return f, (-3.9, -3.2, -.25, 3.9, 3.2, 3.3), .072, col, 6500
 
@@ -295,6 +295,9 @@ def field(f, P, n=60000):
     return np.concatenate([f(P[i:i + n]) for i in range(0, len(P), n)])
 
 
+SOFT = {"outcrop": 2.6}      # หินใหญ่: คิดทิศของผิวจากช่วงกว้างขึ้น แสงเงาจึงเป็นก้อน ไม่แตกเป็นเศษ
+
+
 def carve(name):
     f, b, s, col, tris = MODELS[name]()
     lo, hi = V(*b[:3]), V(*b[3:])
@@ -304,7 +307,7 @@ def carve(name):
     p, t, _, _ = marching_cubes(d, 0, spacing=(s,) * 3)
     p = p.astype("f4") + lo - s
     p, t = shrink(p, t, tris)
-    e = s * .6
+    e = s * SOFT.get(name, .6)
     g = np.stack([field(f, p + V(*(e if k == i else 0 for k in range(3)))) - field(f, p - V(*(e if k == i else 0 for k in range(3)))) for i in range(3)], -1)
     n = g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9)
     size = float((hi - lo).max())

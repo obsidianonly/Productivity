@@ -2,9 +2,9 @@
 // วิธีใช้: node scripts/27_songkhla_reach.mjs
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), M = ROOT + 'muay/', rd = n => JSON.parse(fs.readFileSync(`${M}sk/data/${n}.json`)); globalThis.document ||= { createElement: () => ({ getContext: () => ({}) }) };
-const { City } = await import(ROOT + 'game/js/city.js'), { unpack } = await import(M + 'js/load.js'), { land } = await import(M + 'js/land.js'), { Shore } = await import(M + 'js/sk/shore.js'), { solids } = await import(M + 'js/solids.js'), { SOLIDS } = await import(M + 'js/sk/marks.js'), { CAMP } = await import(M + 'js/sk/zones.js');
+const { City } = await import(ROOT + 'game/js/city.js'), { unpack } = await import(M + 'js/load.js'), { land } = await import(M + 'js/land.js'), { Shore } = await import(M + 'js/sk/shore.js'), { solids } = await import(M + 'js/solids.js'), { SOLIDS, prune } = await import(M + 'js/sk/marks.js'), { CAMP } = await import(M + 'js/sk/zones.js');
 land.load(await unpack(new Blob([fs.readFileSync(M + 'sk/data/land.bin')])));
-const D = Object.fromEntries(['buildings', 'ground', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts'].map(n => [n, rd(n)])), city = new City({ ...D, signs: [] }, JSON.parse(fs.readFileSync(ROOT + 'game/tex/tiles.json')).names, null);
+const D = Object.fromEntries(['buildings', 'ground', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts'].map(n => [n, rd(n)])); prune(D); const city = new City({ ...D, signs: [] }, JSON.parse(fs.readFileSync(ROOT + 'game/tex/tiles.json')).names, null);
 export const W = new Shore({ info: city.info, ...D, solids: solids({ SOLIDS, CAMP, carts: D.carts, props: D.props }) });
 const X0 = -1300, Y0 = -2190, N = 2460, H = 3352, seen = new Uint8Array(N * H), q = new Int32Array(N * H), id = (i, j) => j * N + i; let a = 0, b = 0;
 { const k = id(250 - X0, 690 - Y0); seen[k] = 1; q[b++] = k; }

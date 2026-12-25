@@ -56,6 +56,7 @@
   <h1 id="name"><span>มวยเวียง</span><span>เชียงใหม่</span></h1>
   <div id="card">
     <p id="intro">เดินในคูเมืองเชียงใหม่ตามแผนที่จริง ช่วยชาวบ้าน ปราบแก๊งทีละย่าน ฝึกแม่ไม้มวยไทยให้ครบ 43 ท่า</p>
+    <div class="line"><b>เมือง</b><div id="city" class="seg" role="group" aria-label="เลือกเมือง"></div></div>
     <div class="line"><b>นักมวย</b><div id="who" class="seg" role="group" aria-label="เลือกนักมวย"></div></div>
     <div class="line"><b>ชุด</b><div id="fits" class="fits" role="group" aria-label="เลือกชุด"></div></div>
     <div class="line"><b>ความยาก</b><div id="hard" class="seg" role="group" aria-label="เลือกความยาก"></div></div>
@@ -78,7 +79,7 @@
   </div>
   <div id="pMap" class="page" role="tabpanel" hidden>
     <div id="mapPane"><canvas id="bigMap" aria-label="แผนที่ในคูเมือง ลากเพื่อเลื่อน แตะหมุดเพื่อเลือก"></canvas><div id="zoom"><button id="zoomIn" class="round" aria-label="ขยายแผนที่">+</button><button id="zoomOut" class="round" aria-label="ย่อแผนที่">−</button><button id="toMe" class="round" aria-label="กลับมาตรงที่ยืนอยู่"></button></div><a class="mapcredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
-    <aside><article id="spot" aria-live="polite"></article><ul id="zones"></ul></aside>
+    <aside><div id="town" class="seg" role="group" aria-label="เลือกเมือง"></div><article id="spot" aria-live="polite"></article><ul id="zones"></ul></aside>
   </div>
   <div id="pSet" class="page text" role="tabpanel" hidden></div>
   <div id="pHelp" class="page text" role="tabpanel" hidden></div>

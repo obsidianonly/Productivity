@@ -16,7 +16,7 @@ in vec3 vP; out vec4 o;
 void main() {
   vec2 q = vP.xz, r = abs((vec2(q.x, -q.y) - uGrid.xy) / uGrid.zw - .5); float t = uTime, g = max(r.x, r.y) < .498 ? landY(q) : -9.;
   float lake = smoothstep(-820., -1120., q.x + .35 * max(0., -q.y - 700.)), swash = (.085 * sin(t * .55 + q.x * .021) + .05 * sin(t * .83 + q.x * .043 + q.y * .031)) * (1. - lake);
-  float hole = step(uSea + .34, g), depth = mix(uSea + swash - g, 4., hole); lake = max(lake, hole);                   // มองทะลุช่องเปิดของพื้น = ทะเลสาบหรือคลอง
+  float hole = max(step(uSea + .34, g), step(q.x, uFrame.x + 10.)), depth = mix(uSea + swash - g, 4., hole); lake = max(lake, hole);                   // มองทะลุช่องเปิดของพื้น = ทะเลสาบหรือคลอง
   if (depth <= .0) discard;
   vec3 v = uCam - vP; float d = length(v); v /= d;
   vec3 a = texture(uNoise, q * .021 + t * vec2(.010, .007)).rgb + texture(uNoise, q.yx * .061 - t * vec2(.016, .011)).rgb - 1., b = texture(uNoise, q * .0045 + t * vec2(.0016, .0024)).rgb - .5;
