@@ -16,9 +16,12 @@ const SWAP = [
   ['float far = step(894., max(abs(vP.x), abs(vP.z)));', 'float far = 1. - inFrame(vP.xz);'],
   // โคนผนังมืด + ทรายเปียกใกล้น้ำ
   ['float ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y));', `float ground = landY(vP.xz), ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y - ground)); albedo *= mix(vec3(1.), vec3(.50, .47, .44), up * smoothstep(-1.02, -1.42, ground + .10 * sin(uTime * .55 + vP.x * .021) + (macro - .5) * .16));
-  if (up > .5 && ground > .8 && (layer == YARD || layer == F_DIRT)) {          // พื้นป่าบนเขา: ใบไม้แห้งใกล้ตัว ไกลออกไปเห็นเป็นเรือนยอดไม้
+  if (ground > .8 && n.y > .1 && (layer == YARD || layer == F_DIRT)) {          // พื้นป่าบนเขา: ใบไม้แห้งใกล้ตัว ไกลออกไปเห็นเป็นเรือนยอดไม้
     float leaf = texture(uNoise, vP.xz * .043).g, tuft = texture(uNoise, vP.xz * .13).b, k = max(smoothstep(4., 9., ground), smoothstep(.99, .95, n.y) * smoothstep(.8, 2., ground)), away = smoothstep(90., 420., distance(vP, uCam));
-    albedo = mix(albedo, mix(albedo * vec3(.52, .50, .42), vec3(.075, .105, .038), smoothstep(.35, .7, leaf)), k * .85);
+    float grain = texture(uNoise, vP.xz * .61).r, mott = texture(uNoise, vP.zx * .021).b;
+    vec3 litter = albedo * mix(vec3(.17, .135, .085), vec3(.40, .31, .20), smoothstep(.25, .8, grain * .6 + tuft * .4)), herb = mix(vec3(.022, .040, .012), vec3(.056, .088, .025), grain);
+    albedo = mix(albedo, mix(litter, herb, smoothstep(.42, .60, leaf * .6 + mott * .4)), k * .95);
+    albedo = mix(albedo, mix(vec3(.045, .036, .026), vec3(.150, .125, .098), smoothstep(.3, .75, texture(uNoise, vec2(vP.x + vP.z, vP.y * 2.2) * .16).r)), smoothstep(.80, .62, n.y) * .8);                    // หน้าดินชัน: หินผุปนดิน
     albedo = mix(albedo, mix(vec3(.052, .092, .034), vec3(.115, .155, .055), leaf) * (.62 + .76 * tuft), k * away);
   }`],
   ['float o = .3 + .7 * skyOpen(vec3(p.x, max(p.y, 5.), p.z));', 'float o = .3 + .7 * skyOpen(vec3(p.x, max(p.y, landY(p.xz) + 5.), p.z));'],

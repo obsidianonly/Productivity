@@ -45,6 +45,10 @@ Characters, hair and clothes: MakeHuman (CC0) by Data Collection AB, Joel Palmiu
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed)
 ```
 
+ข้อมูลเมืองใน `muay/data` และ `muay/sk` ดัดแปลงจาก OpenStreetMap, Google Open Buildings และ Overture Maps จึงใช้สัญญาอนุญาต **ODbL 1.0** เช่นเดียวกับ `game/data` เครดิตของเมืองสงขลาอยู่ในเมนู "ที่มา" ของเกมแล้ว ห้ามเอาออก
+
+นางเงือกทองที่หาดสมิหลาเป็นผลงานของอาจารย์จิตร บัวบุศย์ (พ.ศ. 2509) ในเกมเป็นแบบที่ปั้นใหม่ให้มีเค้าเดิม ถ้าจะใช้รูปนี้เป็นสินค้าหรือตราสินค้า ให้ตรวจเรื่องลิขสิทธิ์ของประติมากรรมก่อน
+
 ท่าเดิน วิ่ง เซ ล้ม ลุก ใน `muay/data/clips.bin` มาจากคลังของ CMU ใช้ในเกมหรืองานขายได้ แต่ **ห้ามขายข้อมูลท่าต่อโดยตรง** แม้แปลงเป็นไฟล์แบบอื่นแล้ว
 
 ## 5. ที่มาของข้อมูลแต่ละชุด
@@ -56,6 +60,8 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | [Google Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1) (ปี 2023) | ความสูงอาคารที่ OSM ไม่ได้ระบุจำนวนชั้น | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | สรุปเป็นค่าเดียวต่ออาคาร |
 | [Google Open Buildings v3](https://sites.research.google/open-buildings/) (เฉพาะในเกม) | เติมผังอาคารที่ OpenStreetMap ยังไม่มี | เลือกได้ระหว่าง [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) กับ [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) งานนี้เลือก ODbL เพราะรวมกับข้อมูล OpenStreetMap | เลื่อนให้ตรงแนว ตัดหลังที่ซ้ำหรือทับถนน |
 | [Overture Maps Places](https://docs.overturemaps.org/guides/places/) รุ่น 2026-12-16.0 (เฉพาะเกมมวย) | ชื่อร้านและที่พัก รวมกับ OpenStreetMap | [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/) | "Overture Maps Foundation, overturemaps.org" |
+| [Overture Maps Buildings](https://docs.overturemaps.org/guides/buildings/) รุ่น 2026-12-16.0 (เฉพาะเมืองสงขลา) | ผังอาคาร รวมจาก OpenStreetMap, Google Open Buildings และ Microsoft ML Buildings | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | "© OpenStreetMap contributors, Overture Maps Foundation" ตัดเฉพาะเขต เติมความสูงและหลังคา |
+| [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) ข้อมูล SRTM ของ NASA/USGS (เฉพาะเมืองสงขลา) | รูปเกาะหนูและเกาะแมว | สาธารณสมบัติ ควรอ้างอิง | ลดความละเอียด |
 | [Meta & World Resources Institute, High Resolution Canopy Height Maps](https://registry.opendata.aws/dataforgood-fb-forests/) (Tolan et al. 2023, ภาพต้นทาง © 2016 Maxar) | ตำแหน่งและความสูงต้นไม้ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | หายอดไม้จากแผนที่ความสูง |
 | Sentinel-2 L2A ภาพวันที่ 11 ธ.ค. 2026 (Contains modified Copernicus Sentinel data 2026) | สีพื้นดิน สีหลังคา ความเขียว | [ใช้ฟรี ต้องอ้างอิง](https://ads.atmosphere.copernicus.eu/licences/ec-sentinel) | ปรับสีและลบเงาบนภูเขา |
 | [MakeHuman](http://www.makehumancommunity.org/) ผ่านแพ็กเกจ npm `ara3d-data` 1.4.0 (เฉพาะเกมมวย) | ร่างคน ผิว ผม เสื้อผ้า | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) ไม่บังคับเครดิต | ปรับรูปร่าง ทำโครงข้อต่อใหม่ ลดความละเอียด เปลี่ยนสี เพิ่มกางเกงมวย มงคล ประเจียด ผ้าพันมือ |
