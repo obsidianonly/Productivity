@@ -42,3 +42,8 @@ CANOPY_URL = ("https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/"
 S2_SCENE = "S2A_47QMA_20261211_0_L2A"
 S2_URL = ("https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/"
           "47/Q/MA/2026/12/" + S2_SCENE + "/{band}.tif")
+
+# เมืองที่กำลังทำ: ไม่ตั้งค่า = เชียงใหม่ตามด้านบน, CM3D_CITY=songkhla = ใช้ค่าจาก config_songkhla.py ทับ
+CITY = os.environ.get("CM3D_CITY", "chiangmai")
+if CITY == "songkhla":
+    from config_songkhla import *  # noqa: F401,F403

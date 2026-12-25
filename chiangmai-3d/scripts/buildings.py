@@ -103,7 +103,7 @@ def measure(polys):
                     out_shape=(h, w), transform=tr, dtype="int32")
     H, P = np.zeros((h, w), "f4"), np.zeros((h, w), "f4")
     from rasterio.warp import Resampling, reproject
-    for k in ("N", "S"):
+    for k in C.HEIGHT_TILES:
         with rasterio.open(C.DATA / "gob" / f"h_{k}.tif") as s:
             for b, dst in ((1, H), (2, P)):
                 t = np.full((h, w), -99, "f4")

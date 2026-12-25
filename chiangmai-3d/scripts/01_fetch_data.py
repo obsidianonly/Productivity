@@ -206,9 +206,62 @@ def outline(_):
     return path
 
 
+def overture(kind):
+    """Overture Maps (ใช้กับเมืองสงขลา): อ่านเฉพาะช่วงไฟล์ที่ทับกรอบเมือง"""
+    import urllib.parse
+    import xml.etree.ElementTree as ET
+    path = C.DATA / "overture" / (kind.split("/")[1] + ".parquet")
+    if path.exists():
+        return path
+    base = "https://overturemaps-us-west-2.s3.amazonaws.com/"
+    theme, typ = kind.split("/")
+    w, s, e, n = C.OVERTURE_BOX
+    keys, more = [], ""
+    while more is not None:
+        x = ET.fromstring(get(f"{base}?list-type=2&prefix=release/{C.OVERTURE}/theme={theme}/type={typ}/{more}")[0])
+        ns = {"a": x.tag[1:].split("}")[0]}
+        keys += [k.findtext("a:Key", "", ns) for k in x.findall("a:Contents", ns)]
+        t = x.findtext("a:NextContinuationToken", "", ns)
+        more = "&continuation-token=" + urllib.parse.quote(t, safe="") if t else None
+
+    def one(key):
+        f = RemoteFile(base + urllib.parse.quote(key))
+        pf = pq.ParquetFile(f)
+        md = pf.metadata
+        names = [md.schema.column(i).path for i in range(md.num_columns)]
+        box, hits = [names.index("bbox." + k) for k in ("xmin", "ymin", "xmax", "ymax")], []
+        for g in range(md.num_row_groups):
+            rg = md.row_group(g)
+            x0, y0, x1, y1 = (rg.column(i).statistics for i in box)
+            if x0.min < e and x1.max > w and y0.min < n and y1.max > s:
+                hits.append(g)
+                cols = [rg.column(i) for i in range(rg.num_columns)]
+                a = min(c.dictionary_page_offset or c.data_page_offset for c in cols)
+                f.load(a, a + sum(c.total_compressed_size for c in cols))
+        if not hits:
+            return None
+        t = pf.read_row_groups(hits)
+        b = {k: pc.struct_field(t["bbox"], k) for k in ("xmin", "ymin", "xmax", "ymax")}
+        t = t.filter(pc.and_(pc.and_(pc.greater(b["xmax"], w), pc.less(b["xmin"], e)), pc.and_(pc.greater(b["ymax"], s), pc.less(b["ymin"], n))))
+        if isinstance(t["geometry"].type, pa.ExtensionType):
+            t = t.set_column(t.schema.get_field_index("geometry"), "geometry", pa.chunked_array([c.storage for c in t["geometry"].chunks]))
+        return t.replace_schema_metadata(None)
+
+    with ThreadPoolExecutor(8) as ex:
+        out = [t for t in ex.map(one, keys) if t is not None and len(t)]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    pq.write_table(pa.concat_tables(out, promote_options="permissive"), part)
+    part.replace(path)
+    return path
+
+
 JOBS = dict(osm=(osm, [(x,) for x in C.OSM_LAYERS]), dem=(dem, C.DEM_TILES), height=(height, [(k,) for k in C.HEIGHT_TILES]),
             canopy=(canopy, [("",)]), satellite=(satellite, [(b,) for b in ("B02", "B03", "B04", "B08")]),
             outline=(outline, [("",)]))
+if C.CITY == "songkhla":
+    del JOBS["outline"]
+    JOBS["overture"] = (overture, [(k,) for k in ("buildings/building", "base/land", "base/land_use", "base/water", "base/infrastructure", "places/place")])
 
 
 def run(name, fn, args):

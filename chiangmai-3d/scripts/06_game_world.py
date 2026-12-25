@@ -52,15 +52,18 @@ def big(g):
 
 # ------------------------------------------------------------------ พื้นที่เล่น
 WATER_ROWS = load_osm("waterways")
-MOAT = shapely.union_all([p for r in WATER_ROWS if r["water"] == "moat" for p in polygons(fix(r["g"]))])
-HULL = MOAT.convex_hull
 ROADS_ALL = load_osm("roads")
-PLAZA = {r["id"]: fix(r["g"]) for r in ROADS_ALL if r["highway"] == "pedestrian" and r["g"].geom_type != "LineString" and r["g"].intersects(HULL)}
-THAPHAE = "way/26766049"
-PLAY = shapely.union_all([HULL.buffer(2, join_style="mitre"), PLAZA[THAPHAE].buffer(0.5)])      # เดินได้ในคูเมือง + ลานท่าแพ
-ZONE = HULL.buffer(RING)
-
-ROLE = json.loads((C.HERE / "scripts" / "game_temples.json").read_text(encoding="utf-8"))     # หน้าที่ของอาคารในวัด
+if C.CITY == "chiangmai":
+    MOAT = shapely.union_all([p for r in WATER_ROWS if r["water"] == "moat" for p in polygons(fix(r["g"]))])
+    HULL = MOAT.convex_hull
+    PLAZA = {r["id"]: fix(r["g"]) for r in ROADS_ALL if r["highway"] == "pedestrian" and r["g"].geom_type != "LineString" and r["g"].intersects(HULL)}
+    THAPHAE = "way/26766049"
+    PLAY = shapely.union_all([HULL.buffer(2, join_style="mitre"), PLAZA[THAPHAE].buffer(0.5)])      # เดินได้ในคูเมือง + ลานท่าแพ
+    ZONE = HULL.buffer(RING)
+    ROLE = json.loads((C.HERE / "scripts" / "game_temples.json").read_text(encoding="utf-8"))     # หน้าที่ของอาคารในวัด
+else:                                                   # เมืองอื่นกำหนดเองในสคริปต์ของเมืองนั้น (เช่น 23_songkhla_world.py)
+    MOAT = HULL = PLAY = ZONE = shapely.Polygon()
+    PLAZA, ROLE = {}, {"viharn": {}, "chedi": {}, "จุด": []}
 
 
 # ------------------------------------------------------------------ อาคาร: OSM + เติมจาก Google
