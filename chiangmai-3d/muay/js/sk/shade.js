@@ -15,12 +15,23 @@ const SWAP = [
   ['float inside = step(abs(p.x), 892.) * step(abs(p.z), 892.);\n  return mix(1., mix(texture(uAO, cityUV(p)).r, 1., clamp(p.y / 13., 0., 1.)), inside);', 'float inside = inFrame(p.xz);\n  return mix(1., mix(texture(uAO, cityUV(p)).r, 1., clamp((p.y - landY(p.xz)) / 13., 0., 1.)), inside);'],
   ['float far = step(894., max(abs(vP.x), abs(vP.z)));', 'float far = 1. - inFrame(vP.xz);'],
   // โคนผนังมืด + ทรายเปียกใกล้น้ำ
-  ['float ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y));', 'float gy = landY(vP.xz), ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y - gy)); albedo *= mix(vec3(1.), vec3(.50, .47, .44), up * smoothstep(-1.02, -1.42, gy + .10 * sin(uTime * .55 + vP.x * .021) + (macro - .5) * .16));'],
+  ['float ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y));', `float ground = landY(vP.xz), ao = up > .5 ? 1. : mix(.62, 1., smoothstep(-.1, 1.5, vP.y - ground)); albedo *= mix(vec3(1.), vec3(.50, .47, .44), up * smoothstep(-1.02, -1.42, ground + .10 * sin(uTime * .55 + vP.x * .021) + (macro - .5) * .16));
+  if (up > .5 && ground > .8 && (layer == YARD || layer == F_DIRT)) {          // พื้นป่าบนเขา: ใบไม้แห้งใกล้ตัว ไกลออกไปเห็นเป็นเรือนยอดไม้
+    float leaf = texture(uNoise, vP.xz * .043).g, tuft = texture(uNoise, vP.xz * .13).b, k = max(smoothstep(4., 9., ground), smoothstep(.99, .95, n.y) * smoothstep(.8, 2., ground)), away = smoothstep(90., 420., distance(vP, uCam));
+    albedo = mix(albedo, mix(albedo * vec3(.52, .50, .42), vec3(.075, .105, .038), smoothstep(.35, .7, leaf)), k * .85);
+    albedo = mix(albedo, mix(vec3(.052, .092, .034), vec3(.115, .155, .055), leaf) * (.62 + .76 * tuft), k * away);
+  }`],
   ['float o = .3 + .7 * skyOpen(vec3(p.x, max(p.y, 5.), p.z));', 'float o = .3 + .7 * skyOpen(vec3(p.x, max(p.y, landY(p.xz) + 5.), p.z));'],
 ];
+SWAP.push(['t = textureGrad(uTex, vec3(f, layer), gx, gy);\n  }', `t = textureGrad(uTex, vec3(f, layer), gx, gy);
+    if (layer == F_GRASS || layer == F_DIRT) { mat2 m = mat2(.31, .22, -.22, .31); vec4 w = textureGrad(uTex, vec3(fract(m * vT), layer), m * gx, m * gy); t.rgb = mix(t.rgb, w.rgb, .5) * (.86 + .28 * big); }                // ผสมลายสองขนาด สนามกว้างจึงไม่เห็นลายซ้ำ
+  }`]);
+const F = new Float32Array(1), I = new Uint32Array(F.buffer);
+/** เลขทศนิยม 16 บิต: การ์ดจอมือถือทุกรุ่นไล่ระดับให้เนียนได้ */
+const half = v => { F[0] = v; const q = I[0], e = (q >> 23 & 255) - 112; return e <= 0 ? 0 : q >> 16 & 0x8000 | e << 10 | q >> 13 & 1023; };
 /** เรียกครั้งเดียวก่อนสร้างวัสดุ */
 export function openShade() {
-  const { nx, ny, step, x0, y0, frame, z } = land, h = new Uint16Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = T.DataUtils.toHalfFloat(z[i]);
+  const { nx, ny, step, x0, y0, frame, z } = land, h = new Uint16Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = half(z[i]);
   const t = new T.DataTexture(h, nx, ny, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; uLand.value = t;
   uFrame.value.set(frame[0], -frame[3], frame[2] - frame[0], frame[3] - frame[1]); uGrid.value.set(x0 - step / 2, y0 - step / 2, nx * step, ny * step);
   T.RawShaderMaterial.prototype.onBeforeCompile = function (p) {

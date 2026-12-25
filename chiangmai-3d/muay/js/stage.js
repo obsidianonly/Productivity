@@ -30,6 +30,15 @@ import { Cam } from './camera.js';
 import { FX } from './fx.js';
 import { Gear } from './gear.js';
 import { CAMP, ZONES, FOE_MOVES } from './zones.js';
+import { SK } from './where.js';
+import { land } from './land.js';
+import { solids } from './solids.js';
+import { openShade } from './sk/shade.js';
+import { Muang, Walk } from './sk/muang.js';
+import { Shore } from './sk/shore.js';
+import { HillShadow } from './sk/near.js';
+import { Trees as Pines } from './sk/trees.js';
+import { makeSea, makeLand, uBase } from './sk/sea.js';
 
 const { sin, cos, hypot, min, max, PI, floor, abs } = Math, DECK = [CAMP.at[0] + CAMP.ring[0], -CAMP.at[1] + CAMP.ring[1]];
 export const LEVEL = {
@@ -38,8 +47,11 @@ export const LEVEL = {
   low: { px: 1, tex: 256, aniso: 2, skin: 512, body: 0, shadow: null, trees: [18, 24], range: { base: 800, temple: 280, far: 140, near: 52 }, park: 90, haze: .0017, board: 420, people: 9, near: 3, mid: 11, folk: 15, fx: .5, life: { walk: 10, car: 6, hall: 1, reach: 66, far: 150 } },
 };
 
+// กรอบของแผนที่เงา: ซ้าย บน (แกนของฉาก) และจำนวนช่องละ 4 ม.
+const BOX = SK ? { x: -1280, z: -1152, w: 608, h: 832 } : { x: -896, z: -896, w: 448, h: 448 };
 /** ความสูงของเงาแดดแบบย่อ ช่องละ 4 ม. (หน่วย: 0-255 = 0-51 ม.) */
-function lowMap(im) { const c = document.createElement('canvas'); c.width = c.height = 448; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 448, 448); const d = x.getImageData(0, 0, 448, 448).data, o = new Uint8Array(448 * 448); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; c.width = 1; return o; }
+function lowMap(im) { const { w, h } = BOX, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; c.width = 1; return o; }
+if (SK) for (const o of [KINGS, SHRINE]) o.x = o.y = 1e5;                        // อนุสาวรีย์และศาลของเชียงใหม่ไม่อยู่ในเมืองนี้
 
 // กล้องเกมต่อสู้อยู่ใกล้ตัว: ตัดใบไม้ทั้งกรวยระหว่างกล้องกับนักมวย (ของเดิมในเกมเดินเจาะแค่ช่องแคบ)
 const CONE = `if (d < 12.) { vec3 b = uHead - uCam, q = vP - uCam; float L = max(length(b), .2), s = dot(q, b) / L; if (s < L + .6 && length(q - b / L * s) < mix(.62, 1., dz) * (.85 + .62 * max(s, 0.))) discard; }`;
@@ -50,11 +62,10 @@ export class Stage {
     const q = LEVEL[level] || LEVEL.high; Object.assign(this, { D, canvas, level }); this.scale = 1; this.time = 0; this.slow = [];
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
     const d = n => D[`game/data/${n}.json`], t = n => D[`game/tex/${n}`], base = t('tiles.json'), fronts = D['muay/data/fronts.json'], info = { ...base, names: [...base.names, ...Array(64 - base.names.length).fill('-'), ...fronts] }, sheet = k => [...[0, 1, 2, 3].map(i => t(`${k}${i}.webp`)), D[`muay/tex/fronts${k === 'mask' ? '-mask' : ''}.webp`]];
-    this.lite = lowMap(t('shade.jpg')); this.bright = 1; U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
+    if (SK) { land.load(D['muay/data/land.bin']); openShade(); } this.lite = lowMap(t('shade.jpg')); this.bright = 1; U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
     this.data = Object.fromEntries(['buildings', 'ground', 'signs', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts', 'places'].map(n => [n, d(n)])); const now = D['muay/data/shops.json']; this.data.signs = now.signs; for (const [k, st] of now.look.concat(Object.entries(STYLE))) this.data.buildings[k][0] = st; this.data.trees = this.data.trees.map(t => CLEAR.some(c => t[0] > c[0] * 10 && t[0] < c[1] * 10 && t[1] > c[2] * 10 && t[1] < c[3] * 10) ? [t[0], t[1], 7, 9, 2] : t);          // ร้านและแบบตึกชุดใหม่
-    this.city = new Wiang(this.data, info.names, this.tex); this.props = new Street(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples); peek(this.city.mat, ` && (vL.x == ${this.city.L('plain')[0]}. || vL.x == ${this.city.L('r_metal')[0]}.)`);
-    const box = (x, y, w, l, h) => [[x - w, y - l, x + w, y - l], [x + w, y - l, x + w, y + l], [x + w, y + l, x - w, y + l], [x - w, y + l, x - w, y - l]].map(s => [...s, .06, h]);
-    this.world = new World({ info: this.city.info, ...this.data, solids: [...SOLIDS.flatMap(a => box(...a)), ...box(KINGS.x, KINGS.y, 3.8, 5.2, .5), ...box(KINGS.x, KINGS.y, 1.2, 2.9, 3.4), ...box(SHRINE.x, SHRINE.y, 1.7, 1.7, 3.4), ...box(CAMP.at[0] - 3.9, CAMP.at[1] + 1.7, .16, .16, 1.7), ...box(CAMP.at[0] - 4.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] - 2.9, CAMP.at[1] + 1.7, .06, .06, 2.6), ...box(CAMP.at[0] + 3.9, CAMP.at[1] + 2.3, .10, .10, 1.7), ...box(CAMP.at[0] + CAMP.ring[0], CAMP.at[1] - CAMP.ring[1], CAMP.deck[0], CAMP.deck[0], CAMP.deck[1]), ...box(CAMP.at[0] + CAMP.ring[0] + 2, CAMP.at[1] - CAMP.ring[1] - 3.42, .5, .45, .6), ...[-2.95, 2.55].flatMap(k => box(CAMP.at[0] + CAMP.ring[0] + k, CAMP.at[1] - CAMP.ring[1] + 3.75, .07, .07, 3.9)), ...this.data.carts.map(([x, y, a]) => [x - cos(a) * .55, y - sin(a) * .55, x + cos(a) * .55, y + sin(a) * .55, .42, 1.2])] });
+    this.city = new (SK ? Muang : Wiang)(this.data, info.names, this.tex); this.props = new (SK ? Walk : Street)(this.city, this.data); this.halls = new Temples(this.city, this.props, this.data.temples); peek(this.city.mat, ` && (vL.x == ${this.city.L('plain')[0]}. || vL.x == ${this.city.L('r_metal')[0]}.)`);
+    this.world = new (SK ? Shore : World)({ info: this.city.info, ...this.data, solids: solids({ SOLIDS, CAMP, KINGS, SHRINE, carts: this.data.carts, props: this.data.props }) });
     this.wats = this.data.wats.map(w => { const p = undelta(w.ring); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { p, a, b, c, e }; });
     this.roads = new Roads(this.data.net); this.people = new People(d('people'));
     // ตัวละครใหม่
@@ -62,14 +73,14 @@ export class Stage {
     this.foot = new Contact(180); this.folk = new Folk({ lib: this.lib, models: this.cast.models, people: this.people, max: q.folk + 14 });
     const W = this.world; this.ground = { move: (x, z, dx, dz, r) => { const a = W.move(x, -z, dx, -dz, r); if (this.life) { const b = this.life.push(a[0], a[1], r); if (b[0] !== a[0] || b[1] !== a[1]) { const c = W.move(a[0], a[1], b[0] - a[0], b[1] - a[1], r); return [c[0], -c[1]]; } } return [a[0], -a[1]]; }, height: (x, z) => W.height(x, -z) + (abs(x - DECK[0]) < CAMP.deck[0] && abs(z - DECK[1]) < CAMP.deck[0] ? CAMP.deck[1] : 0), blocked: (x, z, r) => W.blocked(x, -z, r) };
     this.F = new Fight({ lib: this.lib, world: this.ground }); this.brain = new Brain(this.F); this.fx = new FX(); this.fx.level = q.fx; this.gear = new Gear();
-    this.trees = new Trees(this.data.trees, t('leaf.webp'), R); this.trees.mat.fragmentShader = this.trees.mat.fragmentShader.replace(/if \(d < 12\.\) \{[^\n]*discard; \}/, CONE); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); peek(this.cars.mat); this.birds = new Birds(W, level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
+    this.trees = new (SK ? Pines : Trees)(this.data.trees, t('leaf.webp'), R); this.trees.mat.fragmentShader = this.trees.mat.fragmentShader.replace(/if \(d < 12\.\) \{[^\n]*discard; \}/, CONE); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); peek(this.cars.mat); this.birds = new Birds(W, SK ? 0 : level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
     this.stream = new Stream(this.city, this.props, this.city.group); this.cam3 = new T.PerspectiveCamera(58, 1, .12, 3200); this.cam = new Cam(W, this.cam3);
-    const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, { hills, disc } = makeHills(d('hills'));
-    this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow, this.foot.mesh); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(hills, disc, makeSky()); this.sProp = S(this.gear.shade); this.sGear = S(this.gear.group);
+    const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, far = SK ? [] : Object.values(makeHills(d('hills')));
+    this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow, this.foot.mesh); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(...far, makeSky()); this.sSea = SK ? [S(makeSea()), S(makeLand(D['muay/data/land.bin']))] : []; this.sProp = S(this.gear.shade); this.sGear = S(this.gear.group);
     this.near = null; this.shadowAt = 0; this.C = { x: 0, y: 0, fx: 1, fy: 0, yaw: 0 }; this.P = { x: 0, y: 0, v: 0, h: 0, az: 0, yaw: 0 }; this.quality(level, true); this.drawn = [];
   }
   /** สายตาปรับแสง: ยืนในเงาตึก ภาพสว่างขึ้น */
-  eyes(rdt, now) { const h = this.F.hero, L = this.lite; let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = floor((h.x + i * 4.5 + 896) / 4), b = floor((h.z + j * 4.5 + 896) / 4); s += a < 0 || b < 0 || a > 447 || b > 447 ? 1 : 1 - max(0, min(1, L[b * 448 + a] * .2 - .5)); } const want = 1 + .62 * (1 - s / 25); this.bright += (want - this.bright) * (now ? 1 : 1 - Math.exp(-rdt * 1.3)); U.uExpo.value = .72 * this.bright; }
+  eyes(rdt, now) { const h = this.F.hero, L = this.lite; let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = floor((h.x + i * 4.5 - BOX.x) / 4), b = floor((h.z + j * 4.5 - BOX.z) / 4); s += a < 0 || b < 0 || a >= BOX.w || b >= BOX.h ? 1 : 1 - max(0, min(1, L[b * BOX.w + a] * .2 - .5)); } const want = 1 + .62 * (1 - s / 25); this.bright += (want - this.bright) * (now ? 1 : 1 - Math.exp(-rdt * 1.3)); U.uExpo.value = .72 * this.bright; }
   /** ตัวเอก */
   enter(o) { const F = this.F; if (F.hero) F.remove(F.hero); const h = F.add({ team: 'hero', name: 'ตัวเอก', stance: 'guard', ...o }); this.H = new Hero(F, h, o.skills); this.sync(); h.a.fit?.ahead(this.D['muay/data/clips.bin'], FOE_MOVES.filter(n => this.lib.c[n]?.bodies > 1)); return h; }
   sync() { const h = this.F.hero, P = this.P; P.x = h.x; P.y = -h.z; P.v = hypot(h.vx, h.vz); P.h = h.a.g; P.az = PI - h.yaw; P.yaw = this.C.yaw; }
@@ -79,14 +90,14 @@ export class Stage {
   }
   quality(level, first = false) {
     const q = this.q = LEVEL[level]; this.level = level; U.uHaze.value = q.haze; Object.assign(this.stream.range, q.range); this.trees.fade.value.set(...q.trees); this.trees.far.value = q.board; this.cars.far = q.park; this.life.count = q.life; this.scale = 1; this.fx.level = q.fx; this.folk.max = q.folk + 14;
-    if (this.near) { this.near.dispose(); this.near = null; } if (q.shadow) this.near = new NearShadow(this.R, ...q.shadow); this.trees.last = this.cars.last = [1e9, 1e9]; this.dirty = true; if (!first) { this.stream.update(this.P.x, this.P.y, 60); this.resize(); }
+    if (this.near) { this.near.dispose(); this.near = null; } if (q.shadow) this.near = new (SK ? HillShadow : NearShadow)(this.R, ...q.shadow); uBase.value = q.range.base; this.trees.last = this.cars.last = [1e9, 1e9]; this.dirty = true; if (!first) { this.stream.update(this.P.x, this.P.y, 60); this.resize(); }
   }
   resize() { const c = this.canvas, w = c.clientWidth || 1, h = c.clientHeight || 1; this.w = w; this.h = h; this.R.setPixelRatio(min(devicePixelRatio || 1, this.q.px) * this.scale); this.R.setSize(w, h, false); const a = this.cam3.aspect = w / h; this.cam.lens = min(74, max(54, 2 * Math.atan(Math.tan(22 * PI / 180) / a) * 180 / PI)); }
   /** อยู่ในเขตวัดไหม (งดใช้กำลัง) */
   holy(x, z) { const y = -z; for (const w of this.wats) { if (x < w.a || x > w.c || y < w.b || y > w.e) continue; const p = w.p; let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return true; } return false; }
   /** จุดว่างใกล้ (x,z) ให้คนยืนได้ */
   /** เดินมาถึงจุดนี้ได้จริงไหม (ไม่ใช่ลานที่มีรั้วล้อม) */
-  reach(x, z) { const { n, a: { bits } } = this.D['muay/data/reach.bin'], i = floor(x + 900), j = floor(900 - z); if (i < 0 || j < 0 || i >= n || j >= n) return false; const k = j * n + i; return !!(bits[k >> 3] >> (k & 7) & 1); }
+  reach(x, z) { const { n, m = n, x0 = -900, y0 = -900, a: { bits } } = this.D['muay/data/reach.bin'], i = floor(x - x0), j = floor(-y0 - z); if (i < 0 || j < 0 || i >= n || j >= m) return false; const k = j * n + i; return !!(bits[k >> 3] >> (k & 7) & 1); }
   free(x, z, r = .4, far = 14, road = true) { const W = this.world, ok = (a, b) => this.reach(a, b) && W.inPlay(a, -b) && !W.blocked(a, -b, r) && W.kind(a, -b) !== 4 && (road || W.kind(a, -b) !== 1); if (ok(x, z)) return [x, z]; for (let d = .6; d < far; d += .7) for (let k = 0, n = Math.ceil(d * 5); k < n; k++) { const t = k / n * 2 * PI + d, a = x + sin(t) * d, b = z + cos(t) * d; if (ok(a, b) && !W.crosses(a, -b, a + .01, -b)) return [a, b]; } return null; }
   warp(x, z, yaw) { const h = this.F.hero, a = h.a; this.guide = null; h.settle(0); h.vx = h.vz = 0; a.warpTo(x, z, yaw); a.g = a.floor = this.ground.height(x, z); this.cam.put(yaw); this.sync(); this.life.clear(); this.stream.update(x, -z, 1e9); this.dirty = true; this.trees.last = this.cars.last = [1e9, 1e9]; this.fx.clear(); this.eyes(0, true); }
   /** ทางเดินไปยังจุดหมาย */
@@ -110,7 +121,7 @@ export class Stage {
     const { R, near, C, P, cast } = this, cam = this.cam3; R.info.reset();
     if (near) { const r = near.r * .44, cx = P.x + C.fx * r, cz = -(P.y + C.fy * r); this.shadowAt -= 1; if (this.shadowAt <= 0 || this.dirty) { const b = this.trees.board; b.visible = false; if (near.update(cx, cz, [[this.sCity, near.solid], [this.sTree, this.trees.depthMaterial(near)], [this.sPark, this.cars.depthMaterial(near)], [this.sProp, near.solid]], this.dirty)) { this.shadowAt = 6; this.dirty = false; } b.visible = true; } }
     const h = this.focus || this.F.hero; if (cast.light && cast.row) cast.cast(R, h.x + C.fx * .8, h.a.g + .9, h.z - C.fy * .8, this.near ? 4.6 : 3.6);
-    R.autoClear = false; R.clear(); R.render(this.sCity, cam); R.render(this.sShade, cam); R.render(cast.floor, cam); R.render(this.sLive, cam); R.render(cast.scene, cam); R.render(this.sGear, cam); R.render(this.sPark, cam); R.render(this.sTree, cam); R.render(this.sFar, cam); R.render(this.fx.scene, cam);
+    R.autoClear = false; R.clear(); R.render(this.sCity, cam); R.render(this.sShade, cam); R.render(cast.floor, cam); R.render(this.sLive, cam); R.render(cast.scene, cam); R.render(this.sGear, cam); R.render(this.sPark, cam); R.render(this.sTree, cam); R.render(this.sFar, cam); for (const s of this.sSea) R.render(s, cam); R.render(this.fx.scene, cam);
   }
   /** ปรับความละเอียดเองเมื่อเครื่องวาดไม่ทัน */
   adapt(ms) { const S = this.slow; S.push(ms); if (S.length < 80) return false; const m = [...S].sort((a, b) => a - b)[56]; S.length = 0; if (m > 24 && this.scale > .72) { this.scale *= .85; this.resize(); return true; } if (m > 27 && this.level !== 'low') { this.quality(this.level === 'high' ? 'mid' : 'low'); return true; } if (m > 30 && this.scale > .5) { this.scale *= .85; this.resize(); return true; } return false; }

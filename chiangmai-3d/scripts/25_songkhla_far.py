@@ -115,3 +115,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "land.bin").write_bytes(gzip.compress(raw, 9, mtime=0))
 (OUT / "height.bin").unlink(missing_ok=True)
 print("land.bin %.0f KB (คลาย %.0f KB)" % ((OUT / "land.bin").stat().st_size / 1000, len(raw) / 1000), "แผ่นดินรอบเมือง %.0f%%" % (100 * (arr["far"] > -90).mean()))
+
+# สระและบึงในเมือง (น้ำที่ไม่ต่อกับทะเลสาบ) ผิวน้ำสูงกว่าทะเล: จดลำดับรูปไว้ใน pond ของแต่ละช่อง
+f = OUT / "ground.json"
+ground, n = json.loads(f.read_text("utf-8")), 0
+for g in ground:
+    ox, oy, g["pond"] = -896 + g["i"] * 128, -896 + g["j"] * 128, []
+    for k, p in enumerate(g.get("water") or []):
+        r = np.cumsum(np.array(p[0], float).reshape(-1, 2), 0) / 100 + (ox, oy)
+        if shapely.distance(shapely.make_valid(shapely.Polygon(r)), lake) > 2:
+            g["pond"].append(k)
+            n += 1
+    if not g["pond"]:
+        del g["pond"]
+f.write_text(json.dumps(ground, ensure_ascii=False, separators=(",", ":")), "utf-8")
+print("ผิวน้ำของสระและบึง", n, "ชิ้น")

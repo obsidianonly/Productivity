@@ -19,13 +19,13 @@ while todo:                                                     # ไล่ต�
 
 def put(p, data): q = O / p; q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(data); return len(data)
 rows = []
-for p in re.findall(r"path: '([^']+)'", (R / 'muay/js/files.js').read_text()):
+for p, more in re.findall(r"path: '([^']+)', bytes: \d+(.*?) \},", (R / 'muay/js/files.js').read_text()):
     b = (R / p).read_bytes()
     if p.endswith('.bin'):
         raw = gzip.decompress(b); n = struct.unpack('<I', raw[4:8])[0]; assert raw[:4] == b'MUY1', p
         b = json.dumps({'head': json.loads(raw[8:8 + n]), 'data': base64.b64encode(raw[8 + n:]).decode()}, ensure_ascii=False, separators=(',', ':')).encode(); p += '.json'
-    rows.append((p, put(p, b)))
+    rows.append((p, put(p, b), more))
 for p in need - {'muay/js/files.js'}: put(p, (R / p).read_bytes())
 put('index.html', html.encode()); put('game/lib/three.LICENSE.txt', (R / 'game/lib/three.LICENSE.txt').read_bytes())
-put('muay/js/files.js', '\n'.join(['// สร้างโดย scripts/20_muay_web.py', 'export const FILES = [', *[f"  {{ path: '{p}', bytes: {n} }}," for p, n in rows], '];', '']).encode())
+put('muay/js/files.js', '\n'.join(['// สร้างโดย scripts/20_muay_web.py', 'export const FILES = [', *[f"  {{ path: '{p}', bytes: {n}{m} }}," for p, n, m in rows], '];', '']).encode())
 L = [p for p in O.rglob('*') if p.is_file()]; print(len(L), 'ไฟล์', round(sum(p.stat().st_size for p in L) / 1e6, 1), 'MB')

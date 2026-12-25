@@ -2,6 +2,7 @@
 import * as T from '../../game/lib/three.min.js';
 import { Life, face } from '../../game/js/life.js';
 import { Actor, wrap } from './anim.js';
+import { land } from './land.js';
 
 const { sin, cos, min, max, hypot, atan2, random, abs, floor } = Math, pick = a => a[floor(random() * a.length)], rand = (a, b) => a + random() * (b - a);
 const C = new T.Color(), rgb = h => { C.set(h); return [C.r, C.g, C.b]; };
@@ -41,6 +42,9 @@ export class Folk {
 const SIZE = { songthaew: [2.5, .92], sedan: [2.2, .86], pickup: [2.5, .90], bike: [1.0, .34], tuktuk: [1.45, .66] };       // ครึ่งความยาวและครึ่งความกว้างของรถ
 export class Town extends Life {
   constructor(o) { super(o); this.folk = o.people; this.men = () => []; }
+  /** รถและคนในรถขึ้นลงตามเนินดิน */
+  pose(c) { super.pose(c); if (land.on) c.h = land.at(c.x, c.y); }
+  seat(c) { super.seat(c); if (land.on) for (const r of c.folk) { r.p.y += c.h; r.p.g = c.h; } }
   /** รถหนึ่งคัน: หยุดให้คน หยุดก่อนถึงวงสู้ ถอยออกถ้าวงสู้มาถึงตัว และไม่ไหลทับรถคันหน้า */
   drive(c, dt, P) {
     const f = [cos(c.th || 0), sin(c.th || 0)], [hl, hw] = SIZE[c.kind], Z = this.scene, men = this.men(); let best = P, bd = 1e9, room = 99, lead = null, gap = 99;
