@@ -101,7 +101,7 @@ export class Fight {
   constructor({ lib, world }) { Object.assign(this, { lib, world }); this.list = []; this.scale = 1; this.slowT = 0; this.slowK = 1; this.hero = null; this.pairs = []; this.fns = []; this.R = new Map(); this.time = 0; this.hard = 1; this.peace = null; this.later = []; this.beat = new Beats(this); }
   on(f) { this.fns.push(f); } emit(k, ...a) { for (const f of this.fns) f(k, ...a); }
   add(o) { const f = new Fighter(this, o); this.list.push(f); if (o.team === 'hero') this.hero = f; return f; }
-  remove(f) { f.out = true; const i = this.list.indexOf(f); if (i >= 0) this.list.splice(i, 1); for (const p of this.pairs) if (p.A === f || p.V === f) { const o = p.A === f ? p.V : p.A; if (!o.out && o.s === 'pair' && o.a.clip === p.c) { if (o.hp <= 0) { o.set('ko'); o.a.done = true; } else o.settle(.3); } } this.pairs = this.pairs.filter(p => p.A !== f && p.V !== f); }
+  remove(f) { f.out = true; const i = this.list.indexOf(f); if (i >= 0) this.list.splice(i, 1); for (const p of this.pairs) if (p.A === f || p.V === f) { p.over = p.freed = true; const o = p.A === f ? p.V : p.A; if (!o.out && o.s === 'pair' && o.a.clip === p.c) { if (o.hp <= 0) { o.set('ko'); o.a.done = true; } else o.settle(.3); } } this.pairs = this.pairs.filter(p => p.A !== f && p.V !== f); }
   /** ช้าลงเหลือ k เท่า นาน t วินาทีจริง */
   slow(k, t) { if (t > this.slowT || k < this.slowK) { this.slowK = k; this.slowT = t; } }
   /** ระยะเอื้อมของอาวุธ: จุดปะทะอยู่ห่างจากจุดเริ่มเท่าไร (คนสูง 1.72) */

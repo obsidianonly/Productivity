@@ -72,6 +72,6 @@ const AREA = [[591, -449], [718, -410], [752, -503], [608, -552], [583, -458]].f
 export const gone = [181, 4871, 6081];                                     // ตัวอาคารเดิมจากแผนที่ และหลังเล็กในสนามที่ไม่มีในภาพจริง
 export const keep = {
   prop: (x, y, kind) => !inside(x, y, AREA) || kind === 'pole' && local(F, x, y)[1] > 50,
-  tree: (x, y) => { if (!inside(x, y, AREA) && Math.hypot(x - R0.o(0, 0)[0], y - R0.o(0, 0)[1]) > 9) return true; const [u, w] = local(F, x, y), [a, b] = local(R0, x, y); return !(w > -34 && w < 41 || w > 46 || Math.abs(a) < 9 && b > -8) && Math.abs(u) < 66; },
+  tree: (x, y) => { const [s, v] = local(F, x, y); if (v > 40 && v < 64 && Math.abs(s) < 60 || Math.hypot(x - R0.o(0, 0)[0], y - R0.o(0, 0)[1]) < 21) return false; /* ริมถนนหน้าศาลโล่งตามภาพถ่าย */ if (!inside(x, y, AREA) && Math.hypot(x - R0.o(0, 0)[0], y - R0.o(0, 0)[1]) > 9) return true; const [u, w] = local(F, x, y), [a, b] = local(R0, x, y); return !(w > -34 && w < 41 || w > 46 || Math.abs(a) < 9 && b > -8) && Math.abs(u) < 66; },
   palms: [[587, -466, 82], [597, -470, 90], [601, -468, 78], [606, -464, 88], [612, -466, 80]].map(([x, y, h]) => [x * 10, y * 10, h, 28, 3]),
 };
