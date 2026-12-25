@@ -25,6 +25,7 @@ from geo import load_osm, to_local
 REL, BUCKET = "2026-12-16.0", "https://overturemaps-us-west-2.s3.amazonaws.com/"
 BOX = (98.972, 18.774, 99.002, 18.802)
 GAME, OUT = C.HERE / "game" / "data", C.HERE / "muay" / "data" / "shops.json"
+EDGE, PLACES, OLD = (-900, -860, 900, 860), "places.parquet", "signs.json"         # กรอบพื้นที่ (เมืองอื่นตั้งค่าทับได้ ดู 24_songkhla_shops.py)
 SHOP, HOUSE, WOOD, HOTEL, APART, SCHOOL, SHED, OPEN, FAR, KUTI, HALL = range(11)
 
 
@@ -292,7 +293,7 @@ def read_osm():
     out = []
     for r in load_osm("points_of_interest"):
         c = r["g"].centroid
-        if abs(c.x) > 900 or abs(c.y) > 860:
+        if not (EDGE[0] <= c.x <= EDGE[2] and EDGE[1] <= c.y <= EDGE[3]):
             continue
         kinds = [r["shop"], r["amenity"], r["tourism"]]
         if any(k in SKIP for k in kinds) or not any(kinds):
@@ -306,7 +307,7 @@ def read_osm():
         if not (r["name"] or r["name_en"]):
             continue
         c = r["g"].representative_point()
-        if abs(c.x) > 900 or abs(c.y) > 860 or r["building"] in ("temple", "school", "public", "civic", "government", "no"):
+        if not (EDGE[0] <= c.x <= EDGE[2] and EDGE[1] <= c.y <= EDGE[3]) or r["building"] in ("temple", "school", "public", "civic", "government", "no"):
             continue
         name = tidy(r["name"] or r["name_en"])
         if any(like(key(name), key(out[int(j)]["name"])) > .8 for j in have.query(c, predicate="dwithin", distance=40)):
@@ -319,13 +320,13 @@ def read_osm():
 
 def read_overture(bays):
     import pyarrow.parquet as pq
-    rows, out, drop = pq.read_table(C.DATA / "overture" / "places.parquet").to_pylist(), [], collections.Counter()
+    rows, out, drop = pq.read_table(C.DATA / "overture" / PLACES).to_pylist(), [], collections.Counter()
     for r in rows:
         r["p"] = to_local(shapely.from_wkb(r["geometry"]))
     pile = collections.Counter((round(r["p"].x), round(r["p"].y)) for r in rows)
     for r in rows:
         p = r["p"]
-        if abs(p.x) > 900 or abs(p.y) > 860:
+        if not (EDGE[0] <= p.x <= EDGE[2] and EDGE[1] <= p.y <= EDGE[3]):
             continue
         n = r["names"] or {}
         common = dict(n.get("common") or [])
@@ -422,7 +423,7 @@ def main():
         elif st == HOUSE and n < len(ks) and len(ks) >= 2:
             look.append([k, SHOP])
     print("เปลี่ยนแบบอาคาร", collections.Counter((B.rows[k][0], s) for k, s in look))
-    old = {tuple(r[1:4]): r[0] for r in json.loads((GAME / "signs.json").read_text())}
+    old = {tuple(r[1:4]): r[0] for r in json.loads((GAME / OLD).read_text())}
     print("ป้ายเดิม", len(old), "ชื่อเดิมที่ยังอยู่", len({r[0] for r in out} & set(old.values())))
     OUT.write_text(json.dumps(dict(signs=out, look=look), ensure_ascii=False, separators=(",", ":")))
     print(OUT.name, OUT.stat().st_size)

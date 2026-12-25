@@ -411,7 +411,8 @@ def export(D):
     W.dump("area.json", [dict(hull=W.delta(np.asarray(shapely.simplify(HULL, 0.5).exterior.coords)[:-1]), play=W.delta(np.asarray(shapely.simplify(play, 0.3).exterior.coords)[:-1]),
                               holes=[W.delta(np.asarray(shapely.simplify(shapely.LinearRing(r), 0.4).coords)[:-1]) for r in play.interiors if shapely.Polygon(r).area > 20])])
     q = np.round(D["z"] * 50).astype("<i2")              # หน่วย 2 ซม.
-    (OUT / "height.bin").write_bytes(np.array([GX0, GY0, STEP, NX, NY, int(SEA * 100)], "<i4").tobytes() + q.tobytes())
+    np.savez_compressed(C.BUILD / "height.npz", z=q, at=[GX0, GY0, STEP, NX, NY], sea=SEA)      # 25_songkhla_far.py ห่อเป็น height.bin
+    C.BUILD.joinpath("shore.wkb").write_bytes(shapely.to_wkb(shapely.GeometryCollection([OCEAN, LAKE])))
     blds, key = D["blds"], {}
     for k, xy in MARK.items():
         c = shapely.Point(xy)
