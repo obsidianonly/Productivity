@@ -35,6 +35,30 @@ X, Y = np.meshgrid(gx + np.arange(nx) * step, gy + np.arange(ny) * step)
 x0, y0, x1, y1 = C.FRAME
 out = (X < x0 - 1) | (X > x1 + 1) | (Y < y0 - 1) | (Y > y1 + 1)
 z[out & shapely.contains_xy(lake, X, Y)] = -4.6
+
+# แนวลิฟต์ขึ้นเขาตังกวน: แผนที่วาดรางลิฟต์เป็นอาคารยาว 126 ม. ขั้นก่อนหน้าจึงปรับเขาเป็นลานราบใต้ราง ตรงนี้คืนเป็นไหล่เขาลาด
+# (สถานีล่างอยู่ระดับถนน สถานีบนเสมอลานเจดีย์ ตรงกับความยาวรางจริงราว 155 ม.) เติมผิวเขาจากพื้นรอบ ๆ แบบเรียบที่สุดเท่าที่ทำได้
+def ring(k):
+    r = json.loads((OUT / "buildings.json").read_text())[k][7][0]
+    return shapely.Polygon(np.cumsum(np.array(r).reshape(-1, 2), 0) / 100)
+
+
+rail, top, low, shed = ring(1), ring(316), ring(129), ring(6696)
+assert 100 < shapely.length(rail.minimum_rotated_rectangle) / 2 < 200, "ลำดับอาคารเปลี่ยน ต้องตรวจเลขอาคารของรางลิฟต์"
+P = shapely.points(X, Y)
+hole = shapely.distance(P, shapely.union_all([rail, top, low, shed])) < 15
+fix = np.zeros(z.shape, bool)
+for g, h, k in ((top, 80.2, 4), (low, 9.4, 4), (shed, 9.4, 3)):
+    m = shapely.distance(P, g) < k
+    z[m] = h
+    fix |= m
+free = hole & ~fix
+j0, j1, i0, i1 = np.nonzero(free.any(1))[0][0] - 2, np.nonzero(free.any(1))[0][-1] + 3, np.nonzero(free.any(0))[0][0] - 2, np.nonzero(free.any(0))[0][-1] + 3
+a, m = z[j0:j1, i0:i1].copy(), free[j0:j1, i0:i1]
+for _ in range(6000):
+    b = (np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 4
+    a[m] = b[m]
+z[j0:j1, i0:i1] = a
 q = np.round(z * 50).astype("<i2")
 
 K = 32                                                    # บล็อก 32 ช่อง (128 ม.) มีขอบร่วมกัน = 33 จุด

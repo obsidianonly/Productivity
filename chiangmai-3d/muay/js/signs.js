@@ -43,7 +43,7 @@ void main() { vec3 n = normalize(vN), a = pow(texture(uTex, vT).rgb, vec3(2.2));
 let mat = null;
 
 /** แผ่นรวมตัวหนังสือของป้ายทุกใบในช่องเมืองหนึ่งช่อง */
-class Board {
+export class Board {
   constructor(n) { this.k = 0; this.map = new Map(); this.p = []; this.u = []; this.nn = []; this.gl = []; this.i = []; if (n) { this.cols = max(1, min(5, ceil(sqrt(n * CH / CW)))); this.rows = ceil(n / this.cols); const c = this.c = document.createElement('canvas'); c.width = this.cols * CW; c.height = this.rows * CH; this.g = c.getContext('2d'); } }
   slot(text, cat, seed) {
     const id = cat + '|' + text; let r = this.map.get(id); if (r) return r;

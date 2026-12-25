@@ -5,6 +5,8 @@ import { Buf, undelta, hex } from '../../../game/js/buf.js';
 import { Wiang } from '../wiang.js';
 import { Street } from '../signs.js';
 import { land } from '../land.js';
+import { sites } from './marks.js';
+import { Plates } from './plates.js';
 
 const { floor, ceil, min, max, hypot, round, abs } = Math, WHITE = [204, 204, 204, 0];
 /** ตัดรูป (จุด = [แกนตัด, ...ค่าอื่น]) ด้วย f(จุด) >= 0 */
@@ -41,7 +43,7 @@ export class Muang extends Wiang {
     for (const [k, t] of this.tiles) { const x = X0 + t.i * TILE, y = Y0 + t.j * TILE; if (!t.b.length && land.span(x + .1, y + .1, x + TILE - .1, y + TILE - .1)[1] < land.sea - 1.7) this.tiles.delete(k); }                          // ช่องที่อยู่ใต้ทะเลลึกทั้งช่อง
   }
   build(t) {
-    const G = new Buf(6000); this.ground(t, G, this.L); const B = drape(G); for (const b of t.b) this.building(B, b); t.buf = null; if (!B.m) return 0;
+    const G = new Buf(6000); this.ground(t, G, this.L); const B = drape(G); for (const b of t.b) this.building(B, b); for (const fn of t.big || []) fn(B); t.buf = null; if (!B.m) return 0;
     const m = t.mesh = new T.Mesh(B.geometry(), this.mat); m.matrixAutoUpdate = false; this.group.add(m); return B.m / 3;
   }
   /** ผิวพื้นของเมืองชายทะเล วาดต่ำกว่าถนนเล็กน้อย */
@@ -66,8 +68,12 @@ export class Walk extends Street {
   constructor(city, data) {
     super(city, { ...data, props: [...['city', 'wall', 'gate', 'fence', 'pole', 'wire', 'plate'].filter(k => !data.props.some(r => r[0] === k)).map(k => [k, 0, k === 'gate' || k === 'pole' ? 1e7 : [[1e9, 1e9, 1, 1]], 1e7, 0]), ...data.props] });   // ชนิดที่เมืองนี้ไม่มี: ใส่แถวว่างนอกแผนที่แทน
     for (const t of this.byTile.values()) { t.far = t.far.map(f => this.lay(f)); t.near = t.near.map(f => this.lay(f)); t.temple = t.temple.map(f => f.base === undefined ? this.lay(f) : this.stand(f, f.base)); }
+    for (const o of sites(this)) {                          // สถานที่สำคัญ: ตัวใหญ่ก่อไปกับเมือง (เห็นไกล) รายละเอียดขึ้นเมื่อเข้าใกล้ ป้ายเป็นแผ่นแยก
+      const k = city.key(o.x, o.y), c = city.tiles.get(k); if (o.big && c) (c.big ||= []).push(o.big); if (o.mid) this.add(o.x, o.y, o.mid, 'temple'); if (o.near) this.add(o.x, o.y, o.near, false); if (o.plates) (this.add(o.x, o.y, () => {}, 'temple').plates ||= []).push(...o.plates);
+    }
     const add = this.add; this.add = (x, y, fn, lod = 'far') => add(x, y, lod === 'temple' ? this.stand(fn, fn.base ?? land.at(x, y)) : this.lay(fn), lod);
   }
+  mesh(k, lod) { const m = super.mesh(k, lod), p = lod === 'temple' && this.byTile.get(k)?.plates; if (!p) return m; const g = new T.Group(); g.matrixAutoUpdate = false; if (m) g.add(m); g.add(new Plates(p).mesh()); return g; }
   /** ทุกจุดขึ้นลงตามดินใต้จุดนั้น */
   lay(fn) { return (B, S) => { const n = B.n, m = S ? S.p.length : 0; fn(B, S); for (let i = n; i < B.n; i++) B.p[i * 3 + 1] += land.at(B.p[i * 3], -B.p[i * 3 + 2]); if (S) for (let i = m; i < S.p.length; i += 3) S.p[i + 1] += land.at(S.p[i], -S.p[i + 2]); }; }
   /** ทั้งชิ้นยกขึ้นเท่ากัน (อาคาร วิหาร เจดีย์) */

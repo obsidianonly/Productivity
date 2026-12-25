@@ -8,10 +8,23 @@ const { max, min, hypot, ceil, round, cos, sin, abs, PI } = Math, sub = (a, b) =
 let art = null;
 export const sculpt = { load(f) { art = f; } };
 
+/** กรอบอ้างอิงที่ (x, y) หันหน้าไปทิศ deg (องศา ทวนเข็มจากตะวันออก) ฐานสูง z */
+export function at(x, y, deg, z = 0) {
+  const a = deg * PI / 180, F = Frame(x, y, -sin(a), cos(a)), P = F.P; F.z = z; F.o = (u, v) => { const q = P(u, v, 0); return [q[0], -q[2]]; }; if (!z) return F;
+  F.P = (u, v, h) => P(u, v, h + z); F.box = (B, u, v, h, w, t, d, l, c, k = 2, f = 63) => { const q = P(u, v, 0); B.box(q[0], h + z, q[2], w, t, d, F.ux, -F.uy, l, c, k, f); };
+  F.wall = (B, a, b, z0, z1, l, c, nb, fl = 1) => B.quad(F.P(a[0], a[1], z0), F.P(b[0], b[1], z0), F.P(b[0], b[1], z1), F.P(a[0], a[1], z1), [0, 0, nb, fl - .0005], l, c); return F;
+}
+export const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+/** พิกัดเมือง -> (u, v) ของกรอบ */
+export const local = (F, x, y) => { const a = F.o(0, 0), dx = x - a[0], dy = y - a[1]; return [dx * F.ux + dy * F.uy, dx * F.uy - dy * F.ux]; };
+/** สิ่งกีดขวาง: แนวผนังตามจุด (u, v) ของกรอบ F และกล่องสี่เหลี่ยม */
+export const line = (F, pts, h, r = .08, shut = false) => (shut ? [...pts, pts[0]] : pts).slice(1).map((b, i) => [...F.o(...pts[i]), ...F.o(...b), r, h]);
+export const slab = (F, u0, v0, u1, v1, h) => line(F, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h, .06, true);
+
 export class Kit {
   constructor(S) { this.S = S; this.L = S.L; this.T = Object.create(Temples.prototype); this.T.L = S.L; this.T.p = S; this.P = S.L('plain'); }
   /** กรอบอ้างอิง: u ตามแนวหน้า, v ออกด้านหน้า; deg = ทิศ (องศา ทวนเข็มจากตะวันออก) ที่ด้านหน้าหันไป */
-  at(x, y, deg, z = 0) { const a = deg * PI / 180, F = Frame(x, y, -sin(a), cos(a)), P = F.P; F.z = z; if (z) { F.P = (u, v, h) => P(u, v, h + z); F.box = (B, u, v, h, w, t, d, l, c, k = 2, f = 63) => { const q = P(u, v, 0); B.box(q[0], h + z, q[2], w, t, d, F.ux, -F.uy, l, c, k, f); }; F.wall = (B, a, b, z0, z1, l, c, nb, fl = 1) => B.quad(F.P(a[0], a[1], z0), F.P(b[0], b[1], z0), F.P(b[0], b[1], z1), F.P(a[0], a[1], z1), [0, 0, nb, fl - .0005], l, c); } return F; }
+  at(x, y, deg, z = 0) { return at(x, y, deg, z); }
   /** กรอบย่อย: จุดเริ่ม (u, v) หมุน q ครั้งละ 90 องศา */
   sub(F, u, v, q = 0, z = 0) { const p = F.P(u, v, 0), d = q * PI / 2, c = round(cos(d)), s = round(sin(d)), ux = F.ux * c + F.uy * s, uy = F.uy * c - F.ux * s, a = Math.atan2(-ux, uy) * 180 / PI; return this.at(p[0], -p[2], a, (F.z || 0) + z); }
   /** สี่เหลี่ยมที่หันออกตามทิศ h เสมอ */
@@ -30,7 +43,7 @@ export class Kit {
   turn(F, u, v, ang) { const p = F.P(u, v, 0), c = cos(ang), s = sin(ang), ux = F.ux * c + F.uy * s, uy = F.uy * c - F.ux * s; return this.at(p[0], -p[2], Math.atan2(-ux, uy) * 180 / PI, F.z || 0); }
   /** บันได: ชั้นบนสุดชิด v0 ลงไปทาง +v */
   steps(B, F, u, v0, w, z, n, run = .34, l = this.L('f_stone'), c = STONE) { for (let i = 0; i < n; i++) F.box(B, u, v0 + run * (i + .5), 0, w, z * (n - i) / (n + 1), run, l, c, 2, 31); }
-  tube(B, pts, rad, n, l, c) { this.T.tube(B, pts, rad, n, l, c); }
+  tube(B, pts, rad, n, l, c) { this.T.tube(B, pts, Array.isArray(rad) ? rad : pts.map(() => rad), n, l, c); }
   blade(B, F, u, v, z, eu, ev, pts, th, l, c) { const o = F.P(u, v, z), q = F.P(u + eu, v + ev, z), d = hypot(q[0] - o[0], q[2] - o[2]); this.T.blade(B, o, [(q[0] - o[0]) / d, 0, (q[2] - o[2]) / d], pts, th, l, c); }
 
   /** หลังคาไทยหน้าจั่ว สันตามแกน u ของกรอบ F: ซ้อน tiers ตับ (ตับนอกต่ำกว่า) ปั้นลมขาว ช่อฟ้า หางหงส์
@@ -51,7 +64,7 @@ export class Kit {
       for (const e of ends) {                                        // ปั้นลม หน้าบัน ช่อฟ้า
         const a = e * out, out1 = [[0, zt + .16], [bm, zm + .16], [hw, zb + .14]], hx = sub(F.P(e, 0, 0), F.P(0, 0, 0)), W = .44;
         for (const s of [1, -1]) for (let i = 0; i < 2; i++) { const [b0, z0] = out1[i], [b1, z1] = out1[i + 1], t = .13; for (const f of [1, -1]) { const u = a + e * f * t / 2; this.face(B, F.P(u, s * b0, z0 - W), F.P(u, s * b1, z1 - W), F.P(u, s * b1, z1), F.P(u, s * b0, z0), [0, 0, 1, .2], P, trim, [hx[0] * f, 0, hx[2] * f]); } this.face(B, F.P(a - t / 2, s * b0, z0), F.P(a + t / 2, s * b0, z0), F.P(a + t / 2, s * b1, z1), F.P(a - t / 2, s * b1, z1), [0, 0, .1, 1], P, trim, [0, 1, 0]); this.face(B, F.P(a - t / 2, s * b0, z0 - W), F.P(a + t / 2, s * b0, z0 - W), F.P(a + t / 2, s * b1, z1 - W), F.P(a - t / 2, s * b1, z1 - W), [0, 0, .1, 1], P, trim, [0, -1, 0]); }
-        const g = a - e * .62, gz = z + dz - .3, gl = o.gl || P, gc = o.gc || WHITE; this.face(B, F.P(g, -hw + .5, gz), F.P(g, hw - .5, gz), F.P(g, bm, zm - .2), F.P(g, -bm, zm - .2), [0, 0, half / 2, (zm - gz) / 3], gl, gc, hx); this.face(B, F.P(g, -bm, zm - .2), F.P(g, bm, zm - .2), F.P(g, .02, zt - .12), F.P(g, -.02, zt - .12), [0, 0, half / 2, (zt - zm) / 3], gl, gc, hx);
+        const g = a - e * .62, gz = z + dz - .3, gl = o.gl || P, gc = o.gc || WHITE; if (o.fill === 0) continue; this.face(B, F.P(g, -hw + .5, gz), F.P(g, hw - .5, gz), F.P(g, bm, zm - .2), F.P(g, -bm, zm - .2), [0, 0, half / 2, (zm - gz) / 3], gl, gc, hx); this.face(B, F.P(g, -bm, zm - .2), F.P(g, bm, zm - .2), F.P(g, .02, zt - .12), F.P(g, -.02, zt - .12), [0, 0, half / 2, (zt - zm) / 3], gl, gc, hx);
         if (orn) { const m = .72 + half * .045; this.blade(B, F, a, 0, zt + .1, e, 0, CHOFA.map(p => p.map(v => v * m)), .13, ol, orn); for (const s of [1, -1]) this.blade(B, F, a, s * hw, zb + .05, 0, s, HANG.map(p => p.map(v => v * m)), .12, ol, orn); }
         if (o.gable && k === tiers) o.gable(B, F, a - e * .55, e, half, z + dz, zt);
       }
@@ -63,6 +76,15 @@ export class Kit {
     for (let i = 0; i < m.n; i++) { const u = p[i * 3] * s, v = p[i * 3 + 1] * s, nu = n[i * 3] / 127, nv = n[i * 3 + 1] / 127; B.v(x + rx * u + fx * v, z + p[i * 3 + 2] * s, -(y + ry * u + fy * v), rx * nu + fx * nv, n[i * 3 + 2] / 127, -(ry * nu + fy * nv), .5, .5, l, [min(255, c[i * 3] * tint), min(255, c[i * 3 + 1] * tint), min(255, c[i * 3 + 2] * tint), 0], bias); }
     for (let i = 0; i < t.length; i += 3) B.tri(i0 + t[i], i0 + t[i + 1], i0 + t[i + 2]);
   }
+  /** ธงชาติบนเสา: เสาที่ (u, v) ธงโบกไปทาง +u */
+  flag(B, F, u, v, z, h, w = 1.35, pole = .035) { this.turnup(B, F, u, v, z, [[pole, 0], [pole * .7, h]], 6, this.P, hex(0xe8e6e0)); const H = w * 2 / 3, C = [[0, 1, 0xb5202c], [1, 1, 0xf4f1ea], [2, 2, 0x2a2f66], [4, 1, 0xf4f1ea], [5, 1, 0xb5202c]], n = 4; for (let i = 0; i < n; i++) { const g = k => [k * w / n, sin(k * 1.9 + u * 3) * .09 * k / n * 2]; const [a, p] = g(i), [b, q] = g(i + 1); for (const [k, t, c] of C) { const z0 = z + h - .08 - H + k * H / 6, z1 = z0 + t * H / 6, A = F.P(u + a, v + p, z0), D = F.P(u + b, v + q, z0), E = F.P(u + b, v + q, z1), G = F.P(u + a, v + p, z1); B.quad(A, D, E, G, [0, 0, .1, .1], this.P, hex(c)); B.quad(D, A, G, E, [0, 0, .1, .1], this.P, hex(c)); } } }
+  /** พุ่มไม้ตัดแต่ง: กลม กรวย หรือแนวรั้ว */
+  bush(B, F, u, v, z, r, h, c = 0x5f8a3a, cone = false) { const g = this.L('f_grass'), k = hex(c, (u * 7 + v * 13) & 63); this.turnup(B, F, u, v, z, cone ? [[.10, 0], [.09, .5], [r, .55], [r * .86, h * .45], [r * .42, h * .82], [0, h]] : [[r * .5, 0], [r * .95, h * .25], [r, h * .55], [r * .7, h * .88], [0, h]], 9, g, k); }
+  /** ไม้ดอก (เฟื่องฟ้า ยี่โถ): พุ่มเขียวมีช่อดอกเกาะเต็ม */
+  bloom(B, F, u, v, z, r, h, c) { this.bush(B, F, u, v, z, r * .92, h * .9, 0x5b7f3a); const s = (u * 12.9 + v * 7.1) % 97; for (let i = 0; i < 26; i++) { const a = i * 3.5803 + s, e = .12 + .86 * ((i * .7549 + s * .1) % 1), q = r * (.55 + .50 * cos((e - .45) * 2.2)), t = r * (.20 + .13 * ((i * .37) % 1)), k = .80 + .32 * ((i * .73) % 1); this.turnup(B, F, u + cos(a) * q * .9, v + sin(a) * q * .9, z + h * e - t, [[0, 0], [t * .9, t * .6], [t * .8, t * 1.3], [0, t * 1.9]], 6, this.P, hex(c).map((x, j) => j < 3 ? min(255, x * k) : x)); } }
+  hedge(B, F, u0, v0, u1, v1, z, h = .7, w = .8, c = 0x4f7a34) { const q = this.turn(F, u0, v0, Math.atan2(v1 - v0, u1 - u0)), d = hypot(u1 - u0, v1 - v0); q.box(B, d / 2, 0, z - (F.z ? 0 : 0), d, h, w, this.L('f_grass'), hex(c), 1.4, 31); }
+  /** โคมสนาม: เสาดำ ลูกโคมขาว */
+  globe(B, F, u, v, z, h = 2.4, r = .19) { this.turnup(B, F, u, v, z, [[.10, 0], [.05, .3], [.045, h]], 6, this.P, hex(0x23262a)); this.turnup(B, F, u, v, z + h, ORB(r), 10, this.P, hex(0xfbf8ee)); }
   /** ตัวหนังสือบนป้าย (ใช้ระบบป้ายเดียวกับป้ายสถานที่) */
   sign(B, S, F, text, cat, v, w, z, off = .06) { const q = F.P(0, v, 0); this.S.name(B, S, text, cat, q[0], -q[2], F.ux, F.uy, w, z + (F.z || 0), off); }
 }
