@@ -10,7 +10,7 @@ const KIND = [ // รูปทรงแต่ละชนิด: ช่องใ
   { cell: 0, n: 30, s: .78, y0: .20, flat: .95, bark: [.19, .15, .11] },       // เล็ก/ไม้พุ่ม
   { cell: 2, n: 15, s: 1.0, y0: .86, flat: 1, bark: [.30, .27, .22] },         // มะพร้าว หมาก
   { cell: 3, n: 24, s: .66, y0: .34, flat: .70, bark: [.36, .33, .28] },       // ลีลาวดี
-  { cell: 4, n: 68, s: .62, y0: .27, flat: .9, bark: [.235, .20, .17] },       // สนทะเล
+  { cell: 4, n: 132, s: .62, y0: .24, flat: .9, bark: [.235, .20, .17] },       // สนทะเล
 ];
 const VAR = 2;
 
@@ -45,11 +45,12 @@ function model(kind, seed) {
     const bend = [(next() - .5) * .30, (next() - .5) * .30], at = h => [bend[0] * h * h, h, bend[1] * h * h];
     let a = [0, -.02, 0]; for (let i = 1; i <= 4; i++) { const h = .94 * i / 4, b = at(h); tube(a, b, .070 * (1.12 - (i - 1) / 4), .070 * (1.12 - i / 4), 6); a = b; }
     for (let i = 0; i < K.n; i++) {
-      const t = (i + .5) / K.n, plume = .5 + .5 * Math.sin(t * 17 + seed * 2.1 + (i % 3) * 2.1), an = i * 2.39996 + next() * 1.1, w = Math.pow(Math.sin(Math.PI * (.13 + .80 * t)), .8) * (.45 + .38 * plume + .30 * next()), d = w * (.18 + .62 * next());
-      const h = Math.min(1.0, K.y0 + (1 - K.y0) * t + (next() - .5) * .10), c = at(h), dx = Math.cos(an), dz = Math.sin(an);
-      if (i % 4 === 0) tube(at(h - .10), [c[0] + dx * d, h + .02, c[2] + dz * d], .017, .005, 4);
-      const yaw = an + 1.5708 + (next() - .5) * 2.2, X = [Math.cos(yaw), 0, Math.sin(yaw)], s = .20 + .20 * next() + w * .12, hh = .060 + .055 * next(), tilt = (next() - .5) * .9, f = next() < .5 ? 0 : .5, sh = .50 + .34 * t + .22 * d / (w + .01) * next() + .06 * next(), N = norm([dx * (.4 + d), .55, dz * (.4 + d)]), q4 = [];
-      for (const [p2, q2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q4.push(vert([c[0] + dx * d + X[0] * p2 * s + dx * (q2 < 0 ? .10 : -.03), h + q2 * hh + p2 * tilt * hh * .7, c[2] + dz * d + X[2] * p2 * s + dz * (q2 < 0 ? .10 : -.03)], N, [f + (p2 + 1) / 4, .06 + (q2 + 1) * .2], [sh, sh, sh * .96, 0]));
+      // กิ่งชี้เฉียงขึ้นรอบลำต้น พู่ใบเป็นกระจุกฟู ๆ ไม่เท่ากัน ยอดเรียว
+      const t = (i + .5) / K.n, limb = Math.floor(i / 6), an = limb * 2.39996 + next() * .55, side = .5 + .5 * Math.sin(limb * 1.7 + seed), w = Math.pow(Math.sin(Math.PI * (.16 + .82 * t)), .75) * (.55 + .45 * side), out = (.30 + .70 * ((i % 6) + next() * .6) / 6), d = w * out;
+      const dx = Math.cos(an), dz = Math.sin(an), h = Math.min(.95, K.y0 + (.97 - K.y0) * (limb * 6 + 1) / K.n + out * .095 * (1 - .4 * t) + (next() - .5) * .05), c = at(h), up = .05 + .55 * next(), tw = (next() - .5) * 2.8;
+      if (i % 6 === 0) tube(at(h - .06), [c[0] + dx * w * .9, h + .085, c[2] + dz * w * .9], .016, .004, 4);
+      const X = [dx * Math.cos(tw) - dz * Math.sin(tw), up, dz * Math.cos(tw) + dx * Math.sin(tw)], s = .15 + .13 * next() + .07 * w, hh = .048 + .040 * next(), f = next() < .5 ? 0 : .5, sh = .46 + .26 * t + .30 * out * (.6 + .4 * next()), N = norm([dx * (.35 + d), .7, dz * (.35 + d)]), q4 = [], lean = .16 * (next() - .35);
+      for (const [p2, q2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q4.push(vert([c[0] + dx * d + X[0] * p2 * s + dx * lean * q2, h + X[1] * p2 * s * .55 + q2 * hh, c[2] + dz * d + X[2] * p2 * s + dz * lean * q2], N, [f + (p2 + 1) / 4, .06 + (q2 + 1) * .2], [sh, sh, sh * .96, 0]));
       idx.push(q4[0], q4[1], q4[2], q4[0], q4[2], q4[3]);
     }
     for (let i = 1; i < u.length; i += 2) if (u[i - 1] >= 0) u[i] = u[i] * 2 / 3 + V0;
