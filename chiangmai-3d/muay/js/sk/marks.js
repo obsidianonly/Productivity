@@ -9,12 +9,13 @@ import * as sala from './sala.js';
 import * as climb from './climb.js';
 import * as foot from './foot.js';
 import * as park from './park.js';
-const ALL = [court, stadium, hill, beach, old, sala, climb, foot, park];
+import * as town from './town.js';
+const ALL = [court, stadium, hill, beach, old, sala, climb, foot, park, town];
 
 export const STYLE = {}, NAMES = [], ENTRY = new Set(), WATS = {}, CLEAR = [], MARKS = Object.assign({}, ...ALL.map(m => m.marks || {}));
 export const extras = () => [];
 /** ของปั้นทุกแห่ง: { x, y, big(B) ก่อพร้อมเมือง, mid(B) เห็นในระยะกลาง, far(B) เห็นในระยะ 300 ม., near(B, S), plates[] ป้ายใหญ่ } */
-export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K), ...climb.climb(K), ...foot.foot(K), ...park.park(K)]; };
+export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K), ...climb.climb(K), ...foot.foot(K), ...park.park(K), ...town.town(K)]; };
 export const SOLIDS = ALL.flatMap(m => m.solid || []);
 /** พื้นยกระดับที่เดินขึ้นได้: { x0, y0, x1, y1, at(x, y) -> ระดับจริง หรือ null } */
 export const DECKS = ALL.flatMap(m => m.decks || []);

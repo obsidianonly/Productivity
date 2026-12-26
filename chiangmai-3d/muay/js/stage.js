@@ -38,6 +38,7 @@ import { Muang, Walk } from './sk/muang.js';
 import { Wat } from './sk/wat.js';
 import { Shore } from './sk/shore.js';
 import { HillShadow } from './sk/near.js';
+import { Flow } from './sk/flow.js';
 import { Trees as Pines } from './sk/trees.js';
 import { makeSea, makeLand, uBase } from './sk/sea.js';
 import { sculpt } from './sk/kit.js';
@@ -77,7 +78,7 @@ export class Stage {
     const W = this.world; this.ground = { move: (x, z, dx, dz, r) => { const a = W.move(x, -z, dx, -dz, r); if (this.life) { const b = this.life.push(a[0], a[1], r); if (b[0] !== a[0] || b[1] !== a[1]) { const c = W.move(a[0], a[1], b[0] - a[0], b[1] - a[1], r); return [c[0], -c[1]]; } } return [a[0], -a[1]]; }, height: (x, z) => W.height(x, -z) + (abs(x - DECK[0]) < CAMP.deck[0] && abs(z - DECK[1]) < CAMP.deck[0] ? CAMP.deck[1] : 0), blocked: (x, z, r) => W.blocked(x, -z, r), reach: (x, z) => this.reach(x, z) };
     this.F = new Fight({ lib: this.lib, world: this.ground }); this.brain = new Brain(this.F); this.fx = new FX(); this.fx.level = q.fx; this.gear = new Gear();
     this.trees = new (SK ? Pines : Trees)(this.data.trees, t('leaf.webp'), R); this.trees.mat.fragmentShader = this.trees.mat.fragmentShader.replace(/if \(d < 12\.\) \{[^\n]*discard; \}/, CONE); this.cars = new Vehicles(d('vehicles'), this.data.props, (x, y) => W.height(x, y)); if (SONG) for (const o of this.cars.still) if (o.kind === 'songthaew') o.rgb = SONG; peek(this.cars.mat); this.birds = new Birds(W, SK ? 0 : level === 'low' ? .4 : 1); this.life = new Town({ world: W, roads: this.roads, people: this.folk, temples: this.data.temples, carts: this.data.carts, count: q.life }); this.life.men = () => this.F.list;
-    this.apes = SK && this.apeLib ? new Apes(this) : null; this.stream = new Stream(this.city, this.props, this.city.group); this.cam3 = new T.PerspectiveCamera(58, 1, .12, 3200); this.cam = new Cam(W, this.cam3);
+    this.apes = SK && this.apeLib ? new Apes(this) : null; this.stream = new (SK ? Flow : Stream)(this.city, this.props, this.city.group); this.cam3 = new T.PerspectiveCamera(58, 1, .12, 3200); this.cam = new Cam(W, this.cam3);
     const S = (...a) => { const s = new T.Scene(); s.matrixWorldAutoUpdate = false; for (const o of a) s.add(o); return s; }, far = SK ? [] : Object.values(makeHills(d('hills')));
     this.sCity = S(this.city.group); this.sShade = S(this.people.shadow, this.cars.shadow, this.birds.shadow, this.foot.mesh); this.sLive = S(this.people.group, this.cars.moving, this.birds.group); this.sPark = S(this.cars.parked); this.sTree = S(this.trees.group); this.sFar = S(...far, makeSky()); this.sSea = SK ? [S(makeSea()), S(makeLand(D['muay/data/land.bin']))] : []; this.sProp = S(this.gear.shade); this.sGear = S(this.gear.group);
     this.near = null; this.shadowAt = 0; this.C = { x: 0, y: 0, fx: 1, fy: 0, yaw: 0 }; this.P = { x: 0, y: 0, v: 0, h: 0, az: 0, yaw: 0 }; this.quality(level, true); this.drawn = [];

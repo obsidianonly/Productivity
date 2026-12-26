@@ -7,6 +7,8 @@ import { Street } from '../signs.js';
 import { land } from '../land.js';
 import { sites, MARKS } from './marks.js';
 import { heritage } from './old.js';
+import { LOT } from './town.js';
+import { putFine } from './flow.js';
 import { Plates } from './plates.js';
 
 const { floor, ceil, min, max, hypot, round, abs } = Math, WHITE = [204, 204, 204, 0];
@@ -40,7 +42,7 @@ export function drape(B) {
 
 export class Muang extends Wiang {
   prepare() {
-    super.prepare(); for (const b of this.info) if (b && !MARKS[b.k]) heritage(b, this.L); for (let i = -6; i < 19; i++) for (let j = -13; j < 19; j++) this.tile(i, j);
+    super.prepare(); for (const b of this.info) if (b && !MARKS[b.k] && !LOT.has(b.k)) heritage(b, this.L); for (let i = -6; i < 19; i++) for (let j = -13; j < 19; j++) this.tile(i, j);
     for (const [k, t] of this.tiles) { const x = X0 + t.i * TILE, y = Y0 + t.j * TILE; if (!t.b.length && land.span(x + .1, y + .1, x + TILE - .1, y + TILE - .1)[1] < land.sea - 1.7) this.tiles.delete(k); }                          // ช่องที่อยู่ใต้ทะเลลึกทั้งช่อง
   }
   build(t) {
@@ -60,6 +62,7 @@ export class Muang extends Wiang {
   /** ตึกเก่ามุงกระเบื้องจีน */
   pitched(B, b, ...a) { if (!b.old || b.rc > 2) return super.pitched(B, b, ...a); const L = this.L; this.L = (l, ...q) => l === 'r_lanna' || l === 'r_tile' ? L('r_china') : L(l, ...q); super.pitched(B, b, ...a); this.L = L; }
   building(B, b) {
+    if (LOT.has(b.k)) return;                                 // ตึกแถวเมืองเก่าปั้นเองใน town.js
     const n = B.n; super.building(B, b); const h = b.up ??= this.base(b); if (h) for (let i = n; i < B.n; i++) B.p[i * 3 + 1] += h; if (!b.slope) return;
     const l = this.L('f_conc'), z0 = b.lo - .4, z1 = h - .1, r = b.rings[0], m = r.length; for (let a = 0; a < m; a += 2) { const x = r[a], y = r[a + 1], p = r[(a + 2) % m], q = r[(a + 3) % m], d = hypot(p - x, q - y); if (d > .02) B.quad([x, z0, -y], [p, z0, -q], [p, z1, -q], [x, z1, -y], [0, 0, d / 2, (z1 - z0) / 2], l, hex(0xc9c2b4)); }
   }
@@ -72,8 +75,8 @@ export class Walk extends Street {
   constructor(city, data) {
     super(city, { ...data, props: [...['city', 'wall', 'gate', 'fence', 'pole', 'wire', 'plate'].filter(k => !data.props.some(r => r[0] === k)).map(k => [k, 0, k === 'gate' || k === 'pole' ? 1e7 : [[1e9, 1e9, 1, 1]], 1e7, 0]), ...data.props] });   // ชนิดที่เมืองนี้ไม่มี: ใส่แถวว่างนอกแผนที่แทน
     for (const t of this.byTile.values()) { t.far = t.far.map(f => this.lay(f)); t.near = t.near.map(f => this.lay(f)); t.temple = t.temple.map(f => f.base === undefined ? this.lay(f) : this.stand(f, f.base)); }
-    for (const o of sites(this)) {                          // สถานที่สำคัญ: ตัวใหญ่ก่อไปกับเมือง (เห็นไกล) รายละเอียดขึ้นเมื่อเข้าใกล้ ป้ายเป็นแผ่นแยก
-      const k = city.key(o.x, o.y), c = city.tiles.get(k); if (o.big && c) (c.big ||= []).push(o.big); if (o.mid) this.add(o.x, o.y, o.mid, 'temple'); if (o.far) this.add(o.x, o.y, o.far); if (o.near) this.add(o.x, o.y, o.near, false); if (o.plates) (this.add(o.x, o.y, () => {}, 'temple').plates ||= []).push(...o.plates);
+    this.fine = new Map(); for (const o of sites(this)) {                          // สถานที่สำคัญ: ตัวใหญ่ก่อไปกับเมือง (เห็นไกล) รายละเอียดขึ้นเมื่อเข้าใกล้ ป้ายเป็นแผ่นแยก
+      const k = city.key(o.x, o.y), c = city.tiles.get(k); if (o.big && c) (c.big ||= []).push(o.big); if (o.mid) this.add(o.x, o.y, o.mid, 'temple'); if (o.far) this.add(o.x, o.y, o.far); if (o.near) this.add(o.x, o.y, o.near, false); if (o.fine) putFine(this.fine, o.x, o.y, o.fine); if (o.plates) (this.add(o.x, o.y, () => {}, 'temple').plates ||= []).push(...o.plates);
     }
     const add = this.add; this.add = (x, y, fn, lod = 'far') => add(x, y, lod === 'temple' ? this.stand(fn, fn.base ?? land.at(x, y)) : this.lay(fn), lod);
   }
@@ -85,6 +88,6 @@ export class Walk extends Street {
   /** ป้ายและกันสาดที่ติดผนังอาคารบนทางลาด: อยู่ระดับเดียวกับอาคาร */
   onto(b, B, S, draw) { if (!b.slope) return draw(); const h = b.up ?? (b.up = this.city.base(b)), n = B.n, m = S ? S.p.length : 0; draw(); for (let i = n; i < B.n; i++) B.p[i * 3 + 1] += h - land.at(B.p[i * 3], -B.p[i * 3 + 2]); if (S) for (let i = m; i < S.p.length; i += 3) S.p[i + 1] += h - land.at(S.p[i], -S.p[i + 2]); }
   shop(B, S, s, k, b, ...o) { b.up ??= this.city.base(b); this.onto(b, B, S, () => super.shop(B, S, s, k, b, ...o)); }
-  awnings(B, b, ...o) { b.up ??= this.city.base(b); this.onto(b, B, null, () => super.awnings(B, b, ...o)); }
+  awnings(B, b, ...o) { if (LOT.has(b.k)) return; b.up ??= this.city.base(b); this.onto(b, B, null, () => super.awnings(B, b, ...o)); }
   thaphaeDoors() {} kingsBase() {} shrine() {}
 }
