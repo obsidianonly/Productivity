@@ -27,7 +27,7 @@ export function hill(K) {
     for (const s of [1, -1]) K.turnup(B, g, s * 1.25, 0, 3.64, [[.26, 0], [.22, .3], [.06, .9]], 8, P, STONEW);
   };
   const lighthouse = B => {
-    const g = K.at(...LIGHT, 200, TOP); g.box(B, 0, 0, 0, 4.6, .4, 4.6, P, STONEW, 2, 31); K.turnup(B, g, 0, 0, .4, [[2.0, 0], [2.0, .3], [1.75, .4], [1.35, 6.6], [1.62, 6.8], [2.05, 7.0], [2.05, 7.18]], 20, P, WHITE); for (const z of [1.2, 4.4]) K.turnup(B, g, 0, 0, z, [[1.72 - z * .058, 0], [1.72 - z * .058, .16]], 20, P, BRICK);
+    const g = K.at(...LIGHT, 200, TOP); g.box(B, 0, 0, 0, 4.6, .4, 4.6, P, STONEW, 2, 31); K.turnup(B, g, 0, 0, .4, [[2.0, 0], [2.0, .3], [1.75, .4], [1.35, 6.6], [1.62, 6.8], [2.05, 7.0], [2.05, 7.18], [.9, 7.19]], 20, P, WHITE); for (const z of [1.2, 4.4]) K.turnup(B, g, 0, 0, z, [[1.72 - z * .058, 0], [1.72 - z * .058, .16]], 20, P, BRICK);
     g.box(B, 0, 1.66, .4, .95, 2.0, .3, P, hex(0x5a3a26)); for (const z of [3.4, 5.4]) g.box(B, 0, 1.75 - z * .062, z, .5, .8, .2, P, hex(0x2c3a40)); K.turnup(B, g, 0, 0, 7.58, [[1.0, 0], [1.0, .5]], 12, P, WHITE); K.turnup(B, g, 0, 0, 8.08, [[.92, 0], [.92, 1.25]], 12, L('u_glass'), hex(0xdfe9ea)); K.turnup(B, g, 0, 0, 8.4, [[.32, 0], [.36, .3], [.32, .6]], 10, P, hex(0xfff3c4));
     K.turnup(B, g, 0, 0, 9.33, [[.05, 0], [1.25, 0], [1.22, .1], [.95, .5], [.42, .85], [.16, .95], [.2, 1.12], [0, 1.3]], 16, P, hex(0xb23b2c)); for (let i = 0; i < 16; i++) { const a = i * PI / 8; K.turnup(B, g, 1.92 * cos(a), 1.92 * sin(a), 7.58, [[.025, 0], [.025, .85]], 4, P, WHITE); } K.turnup(B, g, 0, 0, 8.40, [[1.95, 0], [1.95, .05]], 20, P, WHITE);
   };
@@ -42,7 +42,8 @@ export function hill(K) {
   const rail = B => {
     const g = 1.95, c = STONEW; for (const [a, b] of [[[-U, V], [-g, V]], [[g, V], [U, V]], [[-U, -V], [-g, -V]], [[g, -V], [U, -V]], [[-U, -V], [-U, -g]], [[-U, g], [-U, V]], [[U, -V], [U, -g]], [[U, g], [U, V]]]) K.rail(B, G, [a, b], .06, .95, c, .36, .15);
     const t = L('f_brick'), y = .035; for (const [u0, v0, u1, v1] of [[-U, -V, U, V]]) K.face(B, G.P(u0, v0, y), G.P(u1, v0, y), G.P(u1, v1, y), G.P(u0, v1, y), [0, 0, (u1 - u0) / 1.6, (v1 - v0) / 1.6], t, hex(0xc07058), [0, 1, 0]);
-    G.box(B, 0, 0, 0, U * 2 + .7, .06, .35, P, c); for (const s of [1, -1]) { G.box(B, 0, s * V, 0, U * 2 + .5, .07, .5, P, c); G.box(B, s * U, 0, 0, .5, .07, V * 2, P, c); }
+    G.box(B, 0, 0, -.7, U * 2 + .3, .7, V * 2 + .3, L('k_cem'), hex(0xcfc7b4), 2, 15);                         // ฐานลานด้านที่ดินต่ำกว่า
+    G.box(B, 0, 0, 0, U * 2 + .7, .06, .35, P, c); for (const s of [1, -1]) { G.box(B, 0, s * V, 0, U * 2 + .5, .07, .5, P, c, 2, 63); G.box(B, s * U, 0, 0, .5, .07, V * 2, P, c, 2, 63); }
     const br = hex(0x8c6a34), bell = (u, v, z, r) => K.turnup(B, G, u, v, z, [[r, 0], [r * .94, r * .15], [r * .72, r * .9], [r * .62, r * 1.5], [r * .3, r * 1.85], [.03, r * 1.95], [.03, r * 2.4]], 14, P, br);
     for (const s of [1, -1]) { for (let i = 0; i < 5; i++) bell(s * 5.9, -11.5 + i * 1.15, .95, .28); for (const w of [-12.2, -6.3]) G.box(B, s * 5.9, w, .06, .2, 1.75, .2, P, hex(0x6b3a28), 2, 31); G.box(B, s * 5.9, -9.25, 1.62, .16, .14, 6.2, P, hex(0x6b3a28)); }
     { const q = K.sub(G, 0, 11.2); for (const s of [1, -1]) K.column(B, q, s * 1.25, 0, .06, 2.7, .2, c, 10); q.box(B, 0, 0, 2.76, 3.3, .3, .7, P, c); K.thai(B, q, { len: 3.4, half: .7, z: 3.06, tan: 1.1, over: .3, tiers: 0, col: hex(0xa24a38), orn: GOLDC }); bell(0, 11.2, 1.35, .52); }            // ซุ้มระฆังใหญ่
