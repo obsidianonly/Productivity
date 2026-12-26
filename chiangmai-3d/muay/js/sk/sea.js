@@ -11,14 +11,13 @@ const own = { uLand, uFrame, uGrid, uSea, uBase };
 // ---------------------------------------------------------------- ผิวน้ำ
 const SV = /* glsl */`uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uCam; uniform float uSea; in vec3 position; out vec3 vP;
 void main() { vP = vec3(position.x + uCam.x, uSea + .12, position.z + uCam.z); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); ${FARZ} }`;
-const SF = /* glsl */`uniform float uSea;
+const SF = /* glsl */`uniform float uSea, uBase;
 in vec3 vP; out vec4 o;
 void main() {
   vec2 q = vP.xz, r = abs((vec2(q.x, -q.y) - uGrid.xy) / uGrid.zw - .5); float t = uTime, g = max(r.x, r.y) < .498 ? landY(q) : -9.;
   float lake = smoothstep(-820., -1120., q.x + .35 * max(0., -q.y - 700.)), swash = (.085 * sin(t * .55 + q.x * .021) + .05 * sin(t * .83 + q.x * .043 + q.y * .031)) * (1. - lake);
   float hole = max(step(uSea + .34, g), step(q.x, uFrame.x + 10.)), depth = mix(uSea + swash - g, 4., hole); lake = max(lake, hole);                   // มองทะลุช่องเปิดของพื้น = ทะเลสาบหรือคลอง
-  if (depth <= .0) discard;
-  vec3 v = uCam - vP; float d = length(v); v /= d;
+  vec3 v = uCam - vP; float d = length(v); v /= d; bool dry = depth <= .0, town = inFrame(q) > .5 && d < uBase - 120.; if (dry && town) discard;                                                     // พ้นพื้นเมืองที่วาดอยู่: หาดที่แผ่นดินไกลหยาบเกินจะมี ระบายเป็นทราย (และใต้น้ำตื้น) ไม่ปล่อยเป็นช่องดำ
   vec3 a = texture(uNoise, q * .021 + t * vec2(.010, .007)).rgb + texture(uNoise, q.yx * .061 - t * vec2(.016, .011)).rgb - 1., b = texture(uNoise, q * .0045 + t * vec2(.0016, .0024)).rgb - .5;
   float k = mix(.30, .14, lake) / (1. + d * .006);
   vec3 n = normalize(vec3(a.r * k * 1.7 + b.r * k, 1., a.g * k * 1.7 + b.g * k)), w = reflect(-v, n);
@@ -31,8 +30,10 @@ void main() {
   float crest = smoothstep(.62, 1., sin(ph)) * smoothstep(1.35, .30, depth) * smoothstep(.02, .10, depth) * smoothstep(.30, .56, u + z * .25), rim = smoothstep(.085, .02, depth) * smoothstep(.22, .55, u + .15);
   float foam = clamp(crest + rim * .85, 0., 1.) * (1. - lake) * mix(.35, 1., near);
   c = mix(c, vec3(.90, .93, .94) * (uSunC * .50 * sun + uSkyC * .75), foam * .86);
+  float al = dry ? 0. : max(foam, mix(smoothstep(0., .85, depth) * .90 + .06, 1., max(deep, lake)));
+  if (!town) { c = mix(vec3(.46, .41, .33) * (.85 + .3 * a.r) * (uSunC * .62 * sun + uSkyC * .75), c, al); al = 1.; }
   float far = 1. - exp(-d * uHaze * .28); c = mix(c, mix(uHazeC * vec3(.80, .90, 1.0), uGlowC, pow(max(dot(-v, uSun), 0.), 5.) * .6), far);
-  o = vec4(tone(c), max(foam, mix(smoothstep(0., .85, depth) * .90 + .06, 1., max(deep, lake))));
+  o = vec4(tone(c), al);
 }`;
 export function makeSea() {
   uSea.value = land.sea; const R = [0], S = 72, p = [], idx = []; for (let r = 6; r < 40000; r *= 1.32) R.push(r); R.push(42000);
@@ -65,8 +66,16 @@ function sheet(B, [x0, y0, x1, y1, s], a, isle) {
   const v = (i, j) => { const k = j * nx + i; if (id[k] < 0) { id[k] = B.p.length / 3; B.p.push(x0 + i * s, h(i, j), -(y0 + j * s)); const dx = (h(i - 1, j) - h(i + 1, j)) / (2 * s), dy = (h(i, j - 1) - h(i, j + 1)) / (2 * s), m = 1 / Math.hypot(dx, 1, dy); B.n.push(dx * m, m, -dy * m); B.k.push(isle); } return id[k]; };
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) if (Math.max(h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)) > -2) { const p = v(i, j), q = v(i + 1, j), r = v(i + 1, j + 1), t = v(i, j + 1); B.i.push(p, q, r, p, r, t); }
 }
+/** แบ่งเป็นแผ่นละ 3.6 กม. วาดเฉพาะแผ่นที่อยู่ในมุมกล้อง (แผ่นดินอยู่ไกลเกินระยะตัดของกล้อง จึงคัดเองโดยไม่ดูระนาบไกล) */
 export function makeLand(f) {
   const B = { p: [], n: [], k: [], i: [] }; sheet(B, f.far, f.a.far, 0); sheet(B, f.isle, f.a.isle, 1);
-  const g = new T.BufferGeometry(), at = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(a), k)); at('position', B.p, 3); at('normal', B.n, 3); at('aK', B.k, 1); g.setIndex(new T.BufferAttribute(new Uint32Array(B.i), 1));
-  const mat = material({ vert: LV, frag: LF, own }); mat.userData.plain = true; const m = new T.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 3; return m;
+  const at = (a, k) => new T.BufferAttribute(new Float32Array(a), k), A = { position: at(B.p, 3), normal: at(B.n, 3), aK: at(B.k, 1) }, C = new Map(), G = new T.Group(), mat = material({ vert: LV, frag: LF, own }); mat.userData.plain = true;
+  for (let t = 0; t < B.i.length; t += 3) { const q = B.i[t] * 3, k = Math.floor(B.p[q] / 3600) + ',' + Math.floor(B.p[q + 2] / 3600); if (!C.has(k)) C.set(k, []); C.get(k).push(B.i[t], B.i[t + 1], B.i[t + 2]); }
+  const v = new T.Vector3(), box = new T.Box3(), M = new T.Matrix4(), X = new T.Frustum();
+  for (const L of C.values()) {
+    const g = new T.BufferGeometry(); for (const n in A) g.setAttribute(n, A[n]); g.setIndex(new T.BufferAttribute(new Uint32Array(L), 1)); box.makeEmpty(); for (const i of L) box.expandByPoint(v.fromArray(B.p, i * 3)); g.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    const m = new T.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 3; G.add(m);
+  }
+  G.cull = cam => { X.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const m of G.children) { const s = m.geometry.boundingSphere; m.visible = X.planes.every((p, i) => i === 4 || p.distanceToPoint(s.center) >= -s.radius); } };
+  G.matrixAutoUpdate = false; return G;
 }

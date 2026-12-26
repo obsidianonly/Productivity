@@ -16,7 +16,7 @@ import { Demo } from './demo.js';
 import { feel } from './feel.js';
 import { LEVEL as LEAD } from './beat.js';
 import { SKILLS, SKILL, baseOf } from './moves.js';
-import { EVERY, CAMP, STATION, WORDS, zoneAt } from './zones.js';
+import { EVERY, CAMP, STATION, WORDS, EATS, zoneAt } from './zones.js';
 import { CITIES } from './where.js';
 import { OUTFITS, heroTint } from './looks.js';
 import { HEROES, fitOf } from './heroes.js';
@@ -113,7 +113,7 @@ export class Play {
   look4() {
     const { S, camp, police, story } = this, s = this.s, h = S.F.hero; if (this.mode !== 'play' || camp.run || h.s !== 'free' || !h.alive || this.tutor.on) return null; if (police.stars) { const c = police.cops.find(c => !c.off && c.alive && c.dist(h) < 4.5); return c ? { th: 'ยอมมอบตัว', sub: `ค่าปรับ ${FINE[police.stars]} บาท`, act: () => this.caught() } : null; } if (S.H.near < 9 || story.boss && story.boss.s !== 'beaten') return null; const q = camp.near(); if (q) return { th: `คุยกับ${q.k.th}`, act: () => camp.talk(q) };
     if (this.holy) return this.holy.pray && this.t - this.prayed > 90 ? { th: this.holy.pray[0], sub: this.holy.pray[1], act: () => { this.prayed = this.t; this.wai(); s.tired = max(0, s.tired - 12); h.hp = min(h.hpMax, h.hp + h.hpMax * .25); this.ui.note('ใจสงบ หายเหนื่อยขึ้น', 3); } } : null;
-    for (const c of S.life.carts) if (hypot(c.x - h.x, c.y + h.z) < 2.5) { const free = s.fame >= 60; if (h.hp > h.hpMax * .98 && s.tired < 8) return null; return { th: 'กินข้าว', sub: free ? 'แม่ค้าเลี้ยง ไม่คิดเงิน' : s.money < 30 ? '30 บาท เงินไม่พอ' : '30 บาท พลังเต็ม หายเหนื่อย', act: () => { if (!free && s.money < 30) return; if (!free) s.money -= 30; s.tired = max(0, s.tired - 40); this.ui.fade(() => { h.hp = h.hpMax; h.sta = h.staMax; }, 420); this.ui.note('อิ่มแล้ว พลังชีวิตเต็ม', 3); this.save.put(); } }; } return null;
+    for (const c of [...S.life.carts, ...EATS]) if (hypot(c.x - h.x, c.y + h.z) < 2.5) { const free = s.fame >= 60; if (h.hp > h.hpMax * .98 && s.tired < 8) return null; return { th: 'กินข้าว', sub: free ? 'แม่ค้าเลี้ยง ไม่คิดเงิน' : s.money < 30 ? '30 บาท เงินไม่พอ' : '30 บาท พลังเต็ม หายเหนื่อย', act: () => { if (!free && s.money < 30) return; if (!free) s.money -= 30; s.tired = max(0, s.tired - 40); this.ui.fade(() => { h.hp = h.hpMax; h.sta = h.staMax; }, 420); this.ui.note('อิ่มแล้ว พลังชีวิตเต็ม', 3); this.save.put(); } }; } return null;
   }
 
   // ---------------------------------------------------------------- แพ้ และโดนจับ

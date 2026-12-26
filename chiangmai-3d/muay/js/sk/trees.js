@@ -3,6 +3,7 @@ import * as T from '../../../game/lib/three.min.js';
 import { material, U } from '../../../game/js/light.js';
 import { rnd } from '../../../game/js/buf.js'
 import { uLand, uFrame, uGrid, LANDY } from './shade.js';
+import { land as ground } from '../land.js';
 
 const KIND = [ // รูปทรงแต่ละชนิด: ช่องใบ, จำนวนพุ่ม, ขนาดพุ่ม, ฐานเรือนยอด, แบน, สีลำต้น
   { cell: 1, n: 62, s: .60, y0: .42, flat: .62, bark: [.20, .165, .13] },      // ใหญ่ (ฉำฉา ยางนา)
@@ -183,7 +184,9 @@ export class Trees {
     this.atlas(renderer, leaf);
     const g = new T.InstancedBufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, 1, 0, 1, 1, -1, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('iP', new T.InstancedBufferAttribute(this.a, 4)); g.setAttribute('iS', new T.InstancedBufferAttribute(this.s, 4)); g.instanceCount = this.n; g.boundingSphere = new T.Sphere(new T.Vector3(), 2000);
+    const P = new T.InstancedBufferAttribute(new Float32Array(this.n * 4), 4), Q = new T.InstancedBufferAttribute(new Float32Array(this.n * 4), 4); P.setUsage(T.DynamicDrawUsage); Q.setUsage(T.DynamicDrawUsage);
+    g.setAttribute('iP', P); g.setAttribute('iS', Q); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 2000); this.far1 = { g, P, Q, x: 1e9, y: 1e9, f: 0 };
+    this.reach = Float32Array.from({ length: this.n }, (_, i) => { const t = Math.min(1, Math.max(0, (ground.at(this.a[i * 4], -this.a[i * 4 + 1]) - 8) / 8)); return 1 + 1.5 * t * t * (3 - 2 * t); });       // ต้นบนเขามองเห็นได้ไกลกว่า (ตรงกับ uFar ใน FV)
     this.board = new T.Mesh(g, material({ vert: FV, frag: FF, own: { uAtlas: { value: this.rt.texture }, uFade: this.fade, uFar: this.far, ...land }, side: T.DoubleSide }));
     this.board.frustumCulled = false; this.board.matrixAutoUpdate = false; this.group.add(this.board);
     this.last = [1e9, 1e9];
@@ -202,8 +205,15 @@ export class Trees {
   }
   /** วัสดุสำหรับถ่ายเงา: ใช้รูปใบเดียวกับที่เห็น */
   depthMaterial(shadow) { return this.dm ||= shadow.make(NV, 'uniform sampler2D uLeaf; in vec2 vT; in vec4 vC; out vec4 o; void main() { if (vC.a < .5 && texture(uLeaf, vT).a < .42) discard; o = vec4(1.); }', { uniforms: { uLeaf: this.mat.uniforms.uLeaf, uTime: this.mat.uniforms.uTime, uLand, uFrame, uGrid } }); }
+  /** ภาพต้นไม้ไกล: ส่งให้การ์ดจอเฉพาะต้นที่อยู่ในระยะมองเห็น เลือกใหม่ทุก 40 ม. */
+  pick(x, y) {
+    const { a, s, reach, n: N } = this, B = this.far1, F = this.far.value; if (F === B.f && Math.hypot(x - B.x, y - B.y) < 40) return; B.x = x; B.y = y; B.f = F; let n = 0; const p = B.P.array, q = B.Q.array;
+    for (let i = 0, k = 0; i < N; i++, k += 4) { const dx = a[k] - x, dy = -a[k + 1] - y, R = reach[i] * F + 55; if (dx * dx + dy * dy > R * R) continue; for (let j = 0; j < 4; j++) { p[n + j] = a[k + j]; q[n + j] = s[k + j]; } n += 4; }
+    B.g.instanceCount = n / 4; for (const A of [B.P, B.Q]) { A.clearUpdateRanges(); A.addUpdateRange(0, n); A.needsUpdate = true; }
+  }
   /** เลือกต้นที่อยู่ใกล้กล้องมาวาดเป็นกิ่งใบจริง */
   update(x, y, force = false) {
+    this.pick(x, y);
     if (!force && Math.hypot(x - this.last[0], y - this.last[1]) < 5) return;
     this.last = [x, y];
     const R = this.fade.value.y + 8, list = this.near.map(() => []), k = Math.ceil(R / 32), ci = Math.floor(x / 32), cj = Math.floor(y / 32);

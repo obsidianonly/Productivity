@@ -6,6 +6,8 @@ const Z = SK ? sk : cm;
 export const { ZONES, CAMP, STATION, KRUS, WORDS, CALM } = Z;
 /** สถานที่น่าเดินที่กดไปได้จากหน้าแผนที่ (go = จุดยืนและทิศที่หันหน้า) */
 export const SIGHTS = Z.SIGHTS || [];
+/** แผงอาหารที่ปั้นไว้ในเมือง นอกเหนือจากรถเข็น [x, y] */
+export const EATS = (Z.EATS || []).map(([x, y]) => ({ x, y }));
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 /** ทุกย่านของทุกเมือง (เซฟเดียวกัน) */
 export const EVERY = [...cm.ZONES, ...sk.ZONES];
