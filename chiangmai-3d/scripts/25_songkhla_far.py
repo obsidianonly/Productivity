@@ -53,10 +53,13 @@ assert 100 < shapely.length(rail.minimum_rotated_rectangle) / 2 < 200, "ลำ�
 P = shapely.points(X, Y)
 hole = shapely.distance(P, shapely.union_all([rail, top, low, shed])) < 15
 fix = np.zeros(z.shape, bool)
-for g, h, k in ((top, 80.2, 4), (low, 9.4, 4), (shed, 9.4, 3)):
+for g, h, k in ((top, 80.2, 4), (low, 8.0, 4), (shed, 8.0, 3)):
     m = shapely.distance(P, g) < k
     z[m] = h
     fix |= m
+yard = shapely.distance(P, shapely.box(-262, 244, -237, 284)) < 1.5        # ลานหน้าสถานีล่าง ลาดลงหาถนน
+z[yard] = np.where(X < -251, 8.0, 8.0 - (X + 251) * 1.25 / 14)[yard]
+fix |= yard
 free = hole & ~fix
 j0, j1, i0, i1 = np.nonzero(free.any(1))[0][0] - 2, np.nonzero(free.any(1))[0][-1] + 3, np.nonzero(free.any(0))[0][0] - 2, np.nonzero(free.any(0))[0][-1] + 3
 a, m = z[j0:j1, i0:i1].copy(), free[j0:j1, i0:i1]
@@ -168,7 +171,8 @@ have = {(g["i"], g["j"]) for g in ground}
 for i in range((x0 + 896) // 128, 4):           # ช่องกลางทะเลสาบที่ไม่มีข้อมูลเลย เกมจะปูดินเต็มช่อง จึงบอกว่าเป็นน้ำ
     for j in range((y0 + 896) // 128, (y1 + 896) // 128):
         a, b = (-896 + i * 128 - gx) // step, (-896 + j * 128 - gy) // step
-        if (i, j) not in have and (wet | west)[b:b + 33, a:a + 33].mean() > .97:
+        q = z[b:b + 33, a:a + 33]
+        if (i, j) not in have and ((wet | west)[b:b + 33, a:a + 33].mean() > .97 or q.size and q.max() < sea):
             ground.append({"i": i, "j": j, "water": [[[0, 0, 12800, 0, 0, 12800, -12800, 0]]], "land": []})
             print("  เพิ่มช่องน้ำ", i, j)
 f.write_text(json.dumps(ground, ensure_ascii=False, separators=(",", ":")), "utf-8")

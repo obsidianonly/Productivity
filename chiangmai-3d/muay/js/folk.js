@@ -45,7 +45,7 @@ const SIZE = { songthaew: [2.5, .92], sedan: [2.2, .86], pickup: [2.5, .90], bik
 /** สีรถสองแถวของสงขลา (เชียงใหม่ใช้รถแดงตามเดิม) */
 export const SONG = SK ? paint(0x1c6f8c) : null;
 export class Town extends Life {
-  constructor(o) { super(o); this.folk = o.people; this.men = () => []; }
+  constructor(o) { super(o); this.folk = o.people; this.men = () => []; o.carts.forEach((c, i) => { if (c[3]) this.carts[i].car.x = 1e6; }); }      // c[3] = มีแผงที่ปั้นเองแล้ว ไม่วาดรถเข็น
   spawnCar(P, C) { const n = this.cars.length; super.spawnCar(P, C); const c = this.cars[n]; if (SONG && c?.kind === 'songthaew') c.rgb = SONG; }
   /** รถและคนในรถขึ้นลงตามเนินดิน */
   pose(c) { super.pose(c); if (land.on) c.h = land.at(c.x, c.y); }

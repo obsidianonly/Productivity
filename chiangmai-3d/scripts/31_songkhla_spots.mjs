@@ -3,7 +3,7 @@
 // วิธีใช้: node scripts/31_songkhla_spots.mjs [open "x,y,รัศมีค้น" ...]   ไม่ใส่อะไร = วางรถเข็น
 import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), M = ROOT + 'muay/', rd = n => JSON.parse(fs.readFileSync(`${M}sk/data/${n}.json`)); globalThis.document ||= { createElement: () => ({ getContext: () => ({}) }) };
-const { undelta } = await import(ROOT + 'game/js/buf.js'), { City } = await import(ROOT + 'game/js/city.js'), { unpack } = await import(M + 'js/load.js'), { land } = await import(M + 'js/land.js'), { Shore } = await import(M + 'js/sk/shore.js'), { solids } = await import(M + 'js/solids.js'), { SOLIDS, prune } = await import(M + 'js/sk/marks.js'), { CAMP } = await import(M + 'js/sk/zones.js');
+const { undelta } = await import(ROOT + 'game/js/buf.js'), { City } = await import(ROOT + 'game/js/city.js'), { unpack } = await import(M + 'js/load.js'), { land } = await import(M + 'js/land.js'), { Shore } = await import(M + 'js/sk/shore.js'), { solids } = await import(M + 'js/solids.js'), { vendors } = await import(M + 'js/sk/foot.js'), { SOLIDS, prune } = await import(M + 'js/sk/marks.js'), { CAMP } = await import(M + 'js/sk/zones.js');
 land.load(await unpack(new Blob([fs.readFileSync(M + 'sk/data/land.bin')])));
 const D = Object.fromEntries(['buildings', 'ground', 'wats', 'props', 'net', 'temples', 'trees', 'area'].map(n => [n, rd(n)])); D.carts = []; prune(D);
 const city = new City({ ...D, signs: [] }, JSON.parse(fs.readFileSync(ROOT + 'game/tex/tiles.json')).names, null), W = new Shore({ info: city.info, ...D, solids: solids({ SOLIDS, CAMP, carts: [], props: D.props }) });
@@ -31,6 +31,7 @@ if (cmd === 'open') for (const q of arg) {
       const s = (k === 3 || k === 2 ? 3 : 0) - d * .05 - Math.abs(road[1] - 2.2); if (s > bs) { bs = s; best = [+x.toFixed(1), +y.toFixed(1), turn(x, y)]; }
     } if (best) out.push(best);
   }
+  out.push(...vendors);                                   // แผงขายของที่จัดไว้เอง (ลานหน้าสถานีลิฟต์ เชิงบันไดนาค)
   fs.writeFileSync(M + 'sk/data/carts.json', '[\n' + out.map(o => JSON.stringify(o)).join(',\n') + '\n]\n'); console.log('รถเข็น', out.length, 'คัน');
   // ถนนหรือทางเดินช่วงที่เดินทะลุไม่ได้ (รั้วหรือตึกขวาง นอกเขต): เกมไม่ใช้นำทาง
   const q = .8, X0 = -1290, Y0 = -2184, nx = 3050, ny = 4170, X = i => X0 + (i + .5) * q, Y = j => Y0 + (j + .5) * q, DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], memo = new Int8Array(nx * ny), ends = new Int32Array(nx * ny).fill(-1), shut = [];

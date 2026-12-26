@@ -160,6 +160,23 @@ def k_step():
     return np.clip(a * (1 - m) + b * m, 0, 1), np.full((N, N), .5)
 
 
+def k_naga():
+    """เกล็ดพญานาคซ้อนเหลื่อมกัน: รอบตัว 8 เกล็ด ตามยาว 16 แถวต่อแผ่น (ย้อมสีได้)"""
+    y, x = np.mgrid[0:N, 0:N] / N * 8
+    v, done = np.full((N, N), .40), np.zeros((N, N), bool)
+    for k in (2, 1, 0, -1, -2):                          # แถวหน้าทับแถวหลัง
+        j = np.floor(y / .5) + k
+        o = (j % 2) * .5
+        dx, dy = x - o - np.round(x - o), y - j * .5
+        r = np.hypot(dx / .54, dy / .74)
+        hit = (r < 1) & ~done
+        shade = .66 + .24 * np.clip(-dy / .74, -.4, 1) + .16 * np.exp(-((r - .80) / .08) ** 2) - .46 * np.clip((r - .90) / .10, 0, 1) - .12 * np.exp(-(dx / .035) ** 2) * (dy < .1)
+        v = np.where(hit, shade, v)
+        done |= hit
+    v = v * (.94 + .12 * cloud(5, 82)) + .04 * (cloud(60, 83, 2) - .5)
+    return np.repeat(np.clip(v, 0, 1)[..., None], 3, 2), np.ones((N, N))
+
+
 def drawn(paint, wide=1, tall=1):
     """วาดลายโปร่งด้วยเส้น 4 เท่าแล้วย่อ: paint(d, s) ได้ d = ตัววาด s = จำนวนจุดต่อช่อง"""
     q = N * 4
@@ -248,7 +265,7 @@ def baked():
 
 
 if __name__ == "__main__":
-    T = baked() | {f.__name__: f() for f in (k_rock, k_cem, k_slate, k_pave, k_tile, k_wood, k_step)}
+    T = baked() | {f.__name__: f() for f in (k_rock, k_cem, k_slate, k_pave, k_tile, k_wood, k_step, k_naga)}
     keep = C.BUILD / "land"
     keep.mkdir(exist_ok=True, parents=True)
     extra = json.loads((keep / "extra.json").read_text()) if (keep / "extra.json").exists() else []

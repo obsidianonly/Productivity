@@ -6,12 +6,14 @@ import * as hill from './hill.js';
 import * as beach from './beach.js';
 import * as old from './old.js';
 import * as sala from './sala.js';
-const ALL = [court, stadium, hill, beach, old, sala];
+import * as climb from './climb.js';
+import * as foot from './foot.js';
+const ALL = [court, stadium, hill, beach, old, sala, climb, foot];
 
 export const STYLE = {}, NAMES = [], ENTRY = new Set(), WATS = {}, CLEAR = [], MARKS = Object.assign({}, ...ALL.map(m => m.marks || {}));
 export const extras = () => [];
 /** ของปั้นทุกแห่ง: { x, y, big(B) ก่อพร้อมเมือง, mid(B) เห็นในระยะกลาง, near(B, S), plates[] ป้ายใหญ่ } */
-export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K)]; };
+export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K), ...climb.climb(K), ...foot.foot(K)]; };
 export const SOLIDS = ALL.flatMap(m => m.solid || []);
 /** พื้นยกระดับที่เดินขึ้นได้: { x0, y0, x1, y1, at(x, y) -> ระดับจริง หรือ null } */
 export const DECKS = ALL.flatMap(m => m.decks || []);
@@ -20,6 +22,6 @@ export function prune(d) {
   const K = ALL.map(m => m.keep).filter(Boolean), ok = (k, ...a) => K.every(m => !m[k] || m[k](...a));
   for (const k of ALL.flatMap(m => m.gone || [])) d.buildings[k] = 0;                      // อาคารที่ปั้นเองแทนทั้งหลัง
   const run = p => { const o = []; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { const a = x, b = y; x += p[i] / 100; y += p[i + 1] / 100; if (i) for (let t = .25; t < 1; t += .25) o.push([a + (x - a) * t, b + (y - b) * t]); o.push([x, y]); } return o; };
-  d.props = d.props.filter(r => r[0] === 'fence' ? !r[2] || run(r[2]).every(q => ok('prop', ...q, 'fence')) : r[0] === 'car' || r[0] === 'bike' ? ok('prop', r[1], r[2], r[0]) : true);
+  d.props = d.props.filter(r => r[0] === 'fence' ? !r[2] || run(r[2]).every(q => ok('prop', ...q, 'fence')) : r[0] === 'car' || r[0] === 'bike' ? ok('prop', r[1], r[2], r[0]) : true).concat(ALL.flatMap(m => m.props || []));
   d.trees = d.trees.filter(t => ok('tree', t[0] / 10, t[1] / 10, t)).concat(K.flatMap(m => m.palms || []));
 }

@@ -2,7 +2,8 @@
 // ไม่มีเลือด แพ้แล้วลุกวิ่งกลับเข้าป่า เขตศาลาพระวิหารแดงและลานพระเจดีย์ไม่สู้กันเหมือนเขตสงบอื่น
 import { ApeActor } from './ape.js';
 import { STEPS } from './keys.js';
-import { SEATS } from './seats.js';
+import { YARD, perches } from './climb.js';
+import { seats } from './foot.js';
 import { tint } from '../folk.js';
 import { wrap } from '../anim.js';
 
@@ -19,11 +20,11 @@ export function onWay(r, s, v = 0) { const W = WAY[r]; s = clamp(s, 0, W.L); let
 export function nearWay(x, y) { let o = { d: 1e9 }; WAY.forEach((W, r) => { for (let k = 1; k < W.p.length; k++) { const a = W.p[k - 1], b = W.p[k], L = W.s[k] - W.s[k - 1], ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, t = clamp((x - a[0]) * ux + (y - a[1]) * uy, 0, L), px = a[0] + ux * t, py = a[1] + uy * t, d = hypot(x - px, y - py); if (d < o.d) o = { r, s: W.s[k - 1] + t, d, v: (x - px) * uy - (y - py) * ux, ux, uy, w: W.w }; } }); return o; }
 /** ฝูงที่ขวางทาง: r, s = จุดบนทาง  n = จำนวน */
 const GANGS = [
-  { id: 'a', r: 0, s: 66, n: 2, th: 'ลิงสองตัวเฝ้าบันไดช่วงแรก' },
-  { id: 'b', r: 0, s: 146, n: 3, th: 'ลิงอีกฝูงลงมาจากต้นไม้' },
-  { id: 'c', r: 0, s: 246, n: 3, more: 1, th: 'ฝูงใหญ่ขวางทางก่อนถึงศาลา' },
-  { id: 'boss', r: 1, s: 15, n: 2, boss: true, th: 'จ่ากังนั่งขวางบันไดนาค' },
-];
+  { id: 'a', n: 2, th: 'ลิงสองตัวยึดลานพักแรก' },
+  { id: 'b', n: 3, th: 'ลิงอีกฝูงลงมาจากต้นไม้ข้างสระบัว' },
+  { id: 'c', n: 3, more: 1, th: 'ฝูงใหญ่ขวางลานพักที่สาม' },
+  { id: 'boss', n: 2, boss: true, th: 'จ่ากังนั่งขวางลานก่อนถึงยอดเขา' },
+].map((g, i) => ({ ...g, r: 1 - YARD[i].k, s: YARD[i].s }));                       // แต่ละฝูงคุมลานพักหนึ่งแห่ง
 const inHill = (x, y) => x > -772 && x < -236 && y > -36 && y < 330;
 const CRY = ['เจี๊ยก!', 'เจี๊ยก ๆ', 'ก๊าก!', 'แจ๊ก ๆ ๆ'], AWAY = ['เจี๊ยก... (ยอมแล้ว)', 'เจี๊ยก ๆ (ไปก่อนนะ)', 'อู๊...'];
 const DROP = ['หมวกที่ลิงฉกมาจากนักท่องเที่ยว', 'แว่นกันแดดที่ลิงขโมยไป', 'ถุงขนมที่ลิงแย่งมา', 'กุญแจรถที่หายบนเขา', 'พวงกุญแจนางเงือกของใครสักคน'];
@@ -31,14 +32,16 @@ const DROP = ['หมวกที่ลิงฉกมาจากนักท�
 /** ที่ประจำของลิงที่นั่งเล่น: h = สูงจากพื้น (นั่งบนราว กำแพง สายไฟ)  acts = ท่าที่ทำ  roam = เดินเล่นในรัศมีนี้ */
 function posts() {
   const L = [], put = (x, y, yaw, acts, o = {}) => L.push({ x, y, yaw, acts, size: 1.16, c: L.length, ...o });
+  const pair = (x, y, yaw) => { put(x, y, yaw, ['groomed']); put(x + sin(yaw + PI) * .40, y - cos(yaw + PI) * .40, yaw, ['groom'], { size: 1.1 }); };
   // ริมบันได: นั่งชิดขอบ หันเข้าทางเดิน
-  for (const [r, s, side, acts, o] of [[0, 14, 1, ['sit', 'scratch']], [0, 31, -1, ['sitEat', 'sit']], [0, 40, 1, ['sit'], { size: .86 }], [0, 92, 1, ['groomed'], { mate: 1 }], [0, 118, -1, ['sit', 'sitEat', 'scratch']], [0, 178, -1, ['sit', 'scratch']], [0, 181, -1, ['sitEat'], { size: .84 }], [0, 214, 1, ['sit', 'beg']], [0, 270, -1, ['groomed'], { mate: 1 }], [0, 341, 1, ['sit', 'sitEat']], [0, 380, 1, ['sit', 'scratch']], [0, 398, -1, ['sit']], [0, 426, 1, ['sitEat', 'sit']], [1, 40, -1, ['sit', 'scratch']]]) {
-    const [x, y, ux, uy] = onWay(r, s, side * (WAY[r].w / 2 - .42)), yaw = atan2(-uy * side, -ux * side) + rand(-.5, .5); put(x, y, yaw, acts, o);
-    if (o?.mate) put(x - ux * .02 + sin(yaw + PI) * .40, y - cos(yaw + PI) * .40, yaw, ['groom'], { size: 1.1 });
+  for (const [r, s, side, acts, o] of [[0, 16, 1, ['sit', 'scratch']], [0, 33, -1, ['sitEat', 'sit']], [0, 44, 1, ['sit'], { size: .86 }], [0, 118, -1, ['sit', 'sitEat', 'scratch']], [0, 176, -1, ['sit', 'scratch']], [0, 178, -1, ['sitEat'], { size: .84 }], [0, 236, 1, ['sit', 'beg']], [0, 268, -1, 0], [0, 356, 1, ['sit', 'sitEat']], [0, 380, 1, ['sit', 'scratch']], [0, 428, 1, ['sitEat', 'sit']], [1, 14, -1, ['sit', 'scratch']], [1, 52, 1, ['sit', 'scratch']]]) {
+    const [x, y, ux, uy] = onWay(r, s, side * (WAY[r].w / 2 - .42)), yaw = atan2(-uy * side, -ux * side) + rand(-.5, .5); if (acts) put(x, y, yaw, acts, o); else pair(x, y, yaw);
   }
+  // บนกำแพงลานพัก ขอบสระ และราวบันไดช่วงเก่า
+  { let n = 3, i = 0; for (const q of perches()) { n = (n * 7 + 5) % 23; if (n > (q.pool ? 15 : q.yard ? 9 : 5)) continue; i++; put(q.x, q.y, q.yaw + ((n * 5 + i) % 9 - 4) * .14, [['sit', 'scratch'], ['sitEat', 'sit'], ['perch', 'sit'], ['sit']][i % 4], { h: .5, z: q.z, size: i % 5 === 4 ? .85 : 1.12 + (i % 3) * .05 }); } }
   for (const g of GANGS) if (!g.boss) for (let i = 0; i < 2; i++) { const [x, y, ux, uy] = onWay(g.r, g.s + i * .9, i ? .85 : -.75); put(x, y, atan2(-ux, uy), i ? ['sit', 'scratch'] : ['sitEat', 'sit'], { gang: g.id, size: 1.22 + i * .05 }); }
   { const g = GANGS[3], [x, y, ux, uy] = onWay(g.r, g.s, 0); put(x, y, atan2(-ux, uy), ['sitEat', 'sit'], { gang: 'boss', big: true, size: 1.46, c: 0 }); for (const v of [-1.25, 1.25]) { const q = onWay(g.r, g.s + 1.3, v); put(q[0], q[1], atan2(-ux, uy), ['sit', 'scratch'], { gang: 'boss', size: 1.2 }); } }
-  for (const q of SEATS) put(q.x, q.y, q.yaw, q.acts, q);
+  for (const q of seats()) q.pair ? pair(q.x, q.y, q.yaw) : put(q.x, q.y, q.yaw, q.acts, q);
   return L;
 }
 
@@ -95,7 +98,7 @@ export class Apes {
   level() { const s = this.save.s, z = this.story.level({ last: false }); return clamp(min(z, s.lv + 1), 1, 34); }
   /** ลิงกระโจนออกมาจากพุ่มไม้ข้างทาง วิ่งไปยืนที่ (x, y) */
   leap(x, y, side, lv) {
-    const n = nearWay(x, y), [bx, by] = onWay(n.r, n.s + rand(1, 5), side * rand(7.5, 10)), p = { x: bx, y: by, yaw: atan2(x - bx, by - y), size: rand(1.12, 1.27), c: floor(random() * 6), acts: ['sit'] }, a = this.ape(p); a.alpha = 0; a.play('run', { blend: 0 }); const f = this.fighter(a, lv); f.enter = { x, z: -y, t: 0 }; f.wild = true; f.settle(0); return f;
+    const n = nearWay(x, y), [bx, by] = onWay(n.r, n.s + rand(1, 5), side * rand(9.5, 12)), p = { x: bx, y: by, yaw: atan2(x - bx, by - y), size: rand(1.12, 1.27), c: floor(random() * 6), acts: ['sit'] }, a = this.ape(p); a.alpha = 0; a.play('run', { blend: 0 }); const f = this.fighter(a, lv); f.enter = { x, z: -y, t: 0 }; f.wild = true; f.settle(0); return f;
   }
   begin(g, forced) {
     const S = this.S, h = this.F.hero, s = this.save.s, lv = this.level(), L = [], n0 = nearWay(h.x, -h.z), at = forced ? [n0.r, n0.s + 7] : [g.r, g.s], hard = s.set.hard; let own = this.posts.filter(p => p.gang === g.id && p.o && hypot(p.o.a.x - h.x, p.o.a.z - h.z) < 24); if (forced) own = [];
@@ -115,15 +118,17 @@ export class Apes {
   /** ทุกเฟรมของตัวที่กำลังวิ่งเข้ามา ล้มอยู่ หรือกำลังหนี */
   tend(f, G, dt) {
     const h = this.F.hero, a = f.a;
-    if (f.enter && f.s === 'free') { const e = f.enter; if (e.wait > 0) { e.wait -= dt; f.want.x = f.want.z = 0; a.alpha = 0; return; } e.t += dt; a.alpha = min(1, (a.alpha ?? 1) + dt * 3); const dx = e.x - f.x, dz = e.z - f.z, d = hypot(dx, dz); if (d < .8 || e.t > 4) { f.enter = null; f.wild = false; a.alpha = 1; f.want.x = f.want.z = 0; f.act('taunt', 'show', { blend: .2, rate: 1.3 }); f.onEnd = q => { q.settle(.2); this.fight(q, G); }; } else { f.want.x = dx / d * 4.3; f.want.z = dz / d * 4.3; f.want.face = null; if (!e.hop && nearWay(f.x, -f.z).d < 3.6) { e.hop = true; a.hop = { t: a.t + .30 * a.rate, h: .62 }; } } }
+    if (f.enter && f.s === 'free') { const e = f.enter; if (e.wait > 0) { e.wait -= dt; f.want.x = f.want.z = 0; a.alpha = 0; return; } e.t += dt; a.alpha = min(1, (a.alpha ?? 1) + dt * 3); const dx = e.x - f.x, dz = e.z - f.z, d = hypot(dx, dz); if (d < .8 || e.t > 4) { f.enter = null; f.wild = false; a.alpha = 1; f.want.x = f.want.z = 0; f.act('taunt', 'show', { blend: .2, rate: 1.3 }); f.onEnd = q => { q.settle(.2); this.fight(q, G); }; } else { f.want.x = dx / d * 4.3; f.want.z = dz / d * 4.3; f.want.face = null; this.leapOver(f, dx / d, dz / d, dt); } }
     else if (f.enter && f.s !== 'show') { f.enter = null; f.wild = false; a.alpha = 1; }
     if (f.alive && !f.ai && !f.enter && f.hp < f.hpMax && f.s === 'free') this.fight(f, G);
     if (f.s === 'ko' && !f.up && (f.lay = (f.lay || 0) + dt) > (f.layT ||= rand(1.7, 2.5)) && !f.boss) { f.up = true; f.rise(); f.onUp = q => { q.settle(.15); if (random() < .5) this.ui.say(q, pick(AWAY), 1.4); this.leave(q); }; } void h;
   }
+  /** ข้างหน้ามีกำแพงหรือขอบสระ: กระโจนข้าม */
+  leapOver(f, dx, dz, dt) { if ((f.hopT = (f.hopT || 0) - dt) > 0 || !this.S.world.blocked(f.x + dx * 1.15, -(f.z + dz * 1.15), .12) && !this.S.world.blocked(f.x + dx * .6, -(f.z + dz * .6), .12)) return; f.hopT = .55; f.a.hop = { t: f.a.t + .30 * f.a.rate, h: .74 }; }
   /** วิ่งหนีกลับเข้าป่า */
-  leave(f) { if (f.out || f.run) return; if (f.ai) f.ai.off = true; const n = nearWay(f.x, -f.z), side = abs(n.v) > .5 ? Math.sign(n.v) : random() < .5 ? 1 : -1, q = onWay(n.r, n.s + rand(-7, 7), side * 15); f.enter = null; f.aware = false; f.run = 4.6; f.mode = 'calm'; f.wild = true; f.a.look = null; f.eye = null; f.gt = 9; f.dest = [q[0], -q[1]]; f.runT = 0; this.gone.push(f); }
+  leave(f) { if (f.out || f.run) return; if (f.ai) f.ai.off = true; const n = nearWay(f.x, -f.z), side = abs(n.v) > .5 ? Math.sign(n.v) : random() < .5 ? 1 : -1, q = onWay(n.r, n.s + rand(-7, 7), side * 17); f.enter = null; f.aware = false; f.run = 4.6; f.mode = 'calm'; f.wild = true; f.a.look = null; f.eye = null; f.gt = 9; f.dest = [q[0], -q[1]]; f.runT = 0; this.gone.push(f); }
   flee(dt) {
-    for (const f of [...this.gone]) { if (f.out) { this.gone.splice(this.gone.indexOf(f), 1); continue; } f.runT += dt; if (f.s !== 'free') { if (f.runT > 8) this.F.remove(f); continue; } const a = f.a, dx = f.dest[0] - f.x, dz = f.dest[1] - f.z, d = hypot(dx, dz) || 1; f.want.x = dx / d * f.run; f.want.z = dz / d * f.run; f.want.face = null; const n = nearWay(f.x, -f.z); if (!f.hopped && n.d > n.w / 2 - 1.1) { f.hopped = true; a.hop = { t: a.t + .32 * a.rate, h: .7 }; } if (n.d > 8 || d < 1.5 || f.runT > 4) { a.alpha = (a.alpha ?? 1) - dt * 2.4; if (a.alpha <= 0) this.F.remove(f); } }
+    for (const f of [...this.gone]) { if (f.out) { this.gone.splice(this.gone.indexOf(f), 1); continue; } f.runT += dt; if (f.s !== 'free') { if (f.runT > 8) this.F.remove(f); continue; } const a = f.a, dx = f.dest[0] - f.x, dz = f.dest[1] - f.z, d = hypot(dx, dz) || 1; f.want.x = dx / d * f.run; f.want.z = dz / d * f.run; f.want.face = null; const n = nearWay(f.x, -f.z); this.leapOver(f, dx / d, dz / d, dt); if (n.d > 11 || d < 1.5 || f.runT > 5) { a.alpha = (a.alpha ?? 1) - dt * 2.4; if (a.alpha <= 0) this.F.remove(f); } }
   }
   run(G, dt) {
     const { F, S, ui } = this, h = F.hero, L = G.list; G.t += dt; for (const f of L) if (!f.run) { if (f.out) { this.reset(); return; } this.tend(f, G, dt); }

@@ -102,6 +102,56 @@ def raster(path, band, how=Resampling.cubic):
     return a[::-1]                                      # แถวแรก = ใต้สุด
 
 
+# ลานพักตามทางขึ้นเขาตังกวน (ปรับพื้นให้เรียบ): เส้น (1 = ยาวจากถนนราชดำเนินใน 0 = ช่วงท้ายขึ้นลานเจดีย์ นับจากล่างขึ้นบน), ระยะบนทาง, หน้า-หลังตามทาง, ซ้าย-ขวา
+REST = [(1, 85.8, -8.0, 6.0, -6.0, 7.6), (1, 146.0, -6.5, 6.5, -7.2, 7.2), (1, 214.5, -10.5, 4.0, -7.0, 7.0), (0, 33.0, -6.0, 6.0, -6.4, 6.4), (1, 342.6, -3.6, 3.4, -2.8, 3.2)]
+OPEN = [(-263, 241, -233, 286), (-403, 199, -388, 225)]  # ลานหน้าสถานีลิฟต์ และริมลานบนยอดที่ทำพื้นยกไว้ เดินได้แม้เนินเดิมชัน
+CLIMB = .54                                             # ความชันสูงสุดของบันไดขึ้นเขา
+
+
+def stairs(rows):
+    """แถวข้อมูลของบันไดขึ้นเขาตังกวนสองเส้น (สั้นก่อนยาว)"""
+    return sorted((r for r in rows if r["h"] == "steps" and r["g"].intersects(shapely.box(-800, -80, -380, 300))), key=lambda r: r["g"].length)[-2:]
+
+
+def climbs(rows):
+    """บันไดขึ้นเขาตังกวนสองเส้น เรียงจุดจากล่างขึ้นบน: 0 = ช่วงท้าย 1 = ช่วงยาว"""
+    st = [r["g"] for r in stairs(rows)]
+    return [shapely.reverse(g) if g.coords[0][0] > g.coords[-1][0] else g for g in st]
+
+
+def settle(z, line, fixed):
+    """เกลี่ยพื้นตามแนวบันได: ไม่ชันเกิน CLIMB หน้าตัดขวางเรียบ ช่วงลานพัก (fixed) คงระดับเดิม"""
+    s = np.arange(0, line.length + .5, 1.0)
+    q = shapely.get_coordinates(shapely.line_interpolate_point(line, s))
+    h, hold = Relief(z)(*q.T).astype(float), shapely.contains(fixed, shapely.points(q))
+    for _ in range(4000):
+        d = np.diff(h) - CLIMB
+        if d.max() < .004:
+            break
+        i = np.nonzero(d > 0)[0]
+        a, b = ~hold[i], ~hold[i + 1]
+        w = np.where(a & b, .5, 1) * .6
+        np.add.at(h, i[a], (d[i] * w)[a])
+        np.add.at(h, i[b] + 1, (-d[i] * w)[b])
+    x0, y0, x1, y1 = line.buffer(12).bounds
+    i0, i1, j0, j1 = int((x0 - GX0) / STEP), int((x1 - GX0) / STEP) + 2, int((y0 - GY0) / STEP), int((y1 - GY0) / STEP) + 2
+    P = shapely.points(NODE[j0:j1, i0:i1])
+    k = np.clip(1 - (shapely.distance(P, line) - 5.0) / 5, 0, 1)
+    z[j0:j1, i0:i1] = z[j0:j1, i0:i1] * (1 - k) + np.interp(shapely.line_locate_point(line, P), s, h) * k
+
+
+def rests(rows):
+    """กรอบลานพัก: จุดบนทาง ทิศขึ้น (องศา) และมุมทั้งสี่"""
+    st, out = climbs(rows), []
+    for k, s, u0, u1, v0, v1 in REST:
+        (x, y), (a, b) = (st[k].interpolate(q).coords[0] for q in (s, s - .6))
+        t = np.hypot(x - a, y - b)
+        ux, uy = (x - a) / t, (y - b) / t
+        P = lambda u, v: (x + ux * u + uy * v, y + uy * u - ux * v)
+        out.append(dict(x=round(x, 2), y=round(y, 2), deg=round(float(np.degrees(np.arctan2(uy, ux))), 2), u=[u0, u1], v=[v0, v1], k=k, s=s, g=shapely.Polygon([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)])))
+    return out
+
+
 def relief(rows, blds):
     """เขาตังกวน เขาน้อย (ความสูงจริง หักต้นไม้) หาดลาดลงทะเล ลานอาคารและทางขึ้นเขาปรับเรียบ"""
     dem = raster(C.DATA / "dem" / "dem_N07E100.tif", 1)
@@ -151,14 +201,26 @@ def relief(rows, blds):
         h = G(*q.T)
         if h.max() - h.min() > 0.5:
             pads.append((b["g"], 5.0))
-    for g_, soft in pads:
+    rest = rests(rows)
+
+    def flat(g_, edge, soft):
         x0, y0, x1, y1 = g_.buffer(soft + 6).bounds
         i0, i1, j0, j1 = int((x0 - GX0) / STEP), int((x1 - GX0) / STEP) + 2, int((y0 - GY0) / STEP), int((y1 - GY0) / STEP) + 2
         sub, d = z[j0:j1, i0:i1], shapely.distance(P[j0:j1, i0:i1], g_)
         inn = d < 0.01
         lvl = np.median(sub[inn]) if inn.sum() > 3 else float(G(*g_.centroid.coords[0]))
-        k = np.clip(1 - (d - 4.5) / soft, 0, 1)
+        k = np.clip(1 - (d - edge) / soft, 0, 1)
         z[j0:j1, i0:i1] = sub * (1 - k) + lvl * k
+
+    for g_, soft in pads:
+        flat(g_, 4.5, soft)
+    for r in rest:
+        flat(r["g"], 2.9, 5.0)
+    for g_ in climbs(rows)[::-1]:
+        settle(z, g_, shapely.union_all([r["g"] for r in rest]))
+    for r in rest:
+        flat(r["g"], 1.6, 3.0)
+    say("ลานพักบนเขา", [(r["s"], round(float(Relief(z)(r["x"], r["y"])), 2)) for r in rest])
     # หาด: ลาดจากขอบในลงถึงขอบน้ำ แล้วลาดต่อใต้น้ำ
     beach = shapely.union_all([SAND, OCEAN])
     ds, dn = shapely.distance(P, OCEAN), shapely.distance(P, AREA.difference(beach).difference(LAKE))
@@ -182,7 +244,7 @@ def steep(z, path):
     tr = from_origin(GX0 - STEP / 2, GY1 + STEP / 2, STEP, STEP)
     cliff = shapely.union_all([shapely.geometry.shape(s) for s, v in shapes(m[::-1].astype("u1"), mask=m[::-1], transform=tr) if v])
     cliff = cliff.buffer(2).buffer(-2).simplify(2.5)
-    free = [r["g"].buffer(r["w"] / 2 + 1.3) for r, _, _ in path] + [r["g"].buffer(5) for r in load_osm("cultural_places") if r["id"] == "way/243245634"]
+    free = [shapely.box(*b) for b in OPEN] + [r["g"].buffer(r["w"] / 2 + 1.3) for r, _, _ in path] + [r["g"].buffer(5) for r in load_osm("cultural_places") if r["id"] == "way/243245634"] + [r["g"].buffer(1.2) for r in rests([p[0] for p in path])]
     return fix(cliff.difference(shapely.union_all(free)).buffer(-1).buffer(1))
 
 
@@ -274,7 +336,8 @@ def stage1():
     rows = W.road_table([b for b in osm if b["tag"] not in ("grandstand", "stadium")])
     body = shapely.union_all([b["g"] for b in B if b["g"].intersects(LAKE)])
     water = shapely.union_all([LAKE.difference(body.buffer(0.2)), *PONDS]).intersection(W.ZONE.buffer(60))
-    S = W.surfaces(rows, osm, water)
+    own = stairs(rows)                                   # บันไดขึ้นเขาปั้นเองในเกม (climb.js) ไม่ต้องมีผิวทางเท้า
+    S = W.surfaces([r for r in rows if not any(r is q for q in own)], osm, water)
     say("ผิวพื้น", {k: round(sum(p.area for t in S.values() for p in t.get(k, []))) for k in ("major", "asph", "conc", "pave", "dirt", "walk", "plaza", "foot", "water")})
     blds = osm + fill(osm, ml, [p.buffer(0.2) for t in S.values() for k, v in t.items() if k != "water" for p in v])
     blds = W.passages(blds, rows)
@@ -419,7 +482,8 @@ def export(D):
         hit = min(((b["g"].distance(c), b["g"].area, i) for i, b in enumerate(blds) if b["g"].distance(c) < 14), default=None)
         key[k] = hit and hit[2]
     coast = [W.delta(np.asarray(shapely.simplify(q, 0.5).coords)) for q in W.merged(OCEAN.boundary.intersection(shapely.box(GX0, GY0, GX1, GY1)))]
-    (OUT / "keys.json").write_text(json.dumps(dict(build=key, coast=coast, steps=[dict(w=round(r["w"], 2), p=[round(float(v), 2) for a in shapely.simplify(r["g"], 0.1).coords for v in a[:2]]) for r, _, _ in D["path"] if r["h"] == "steps"]), separators=(",", ":")))
+    (OUT / "keys.json").write_text(json.dumps(dict(build=key, coast=coast, steps=[dict(w=round(r["w"], 2), p=[round(float(v), 2) for a in shapely.simplify(r["g"], 0.1).coords for v in a[:2]]) for r, _, _ in D["path"] if r["h"] == "steps"],
+                                                    rest=[{k: v for k, v in r.items() if k != "g"} for r in rests([p[0] for p in D["path"]])]), separators=(",", ":")))
     say("อาคารที่ปั้นพิเศษ", key)
 
 

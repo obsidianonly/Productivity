@@ -19,6 +19,6 @@ for p in sorted((ROOT / 'muay/sk').glob('*/*')):
 out = ['// สร้างโดย scripts/17_muay_files.py', 'export const FILES = [', *[f"  {{ path: '{p}', bytes: {(ROOT / p).stat().st_size}" + (f", city: '{c}'" if c else '') + (f", as: '{a}'" if a else '') + ' },' for p, c, a in rows], '];', '']
 (ROOT / 'muay/js/files.js').write_text('\n'.join(out))
 k = json.loads((ROOT / 'muay/sk/data/keys.json').read_text())
-(ROOT / 'muay/js/sk/keys.js').write_text('// สร้างโดย scripts/17_muay_files.py จาก muay/sk/data/keys.json: ลำดับอาคารสำคัญ แนวน้ำ และแนวบันไดขึ้นเขา\nexport const KEYS = ' + json.dumps(k['build'], separators=(',', ':')) + ';\nexport const COAST = ' + json.dumps(k['coast'], separators=(',', ':')) + ';\nexport const STEPS = ' + json.dumps(k['steps'], separators=(',', ':')) + ';\n')
+(ROOT / 'muay/js/sk/keys.js').write_text('// สร้างโดย scripts/17_muay_files.py จาก muay/sk/data/keys.json: ลำดับอาคารสำคัญ แนวน้ำ และแนวบันไดขึ้นเขา\nexport const KEYS = ' + json.dumps(k['build'], separators=(',', ':')) + ';\nexport const COAST = ' + json.dumps(k['coast'], separators=(',', ':')) + ';\nexport const STEPS = ' + json.dumps(k['steps'], separators=(',', ':')) + ';\nexport const REST = ' + json.dumps(k['rest'], separators=(',', ':')) + ';\n')
 for c in ('cm', 'sk'):
     print(c, sum(1 for r in rows if r[1] in ('', c)), 'files', round(sum((ROOT / r[0]).stat().st_size for r in rows if r[1] in ('', c)) / 1e6, 1), 'MB')

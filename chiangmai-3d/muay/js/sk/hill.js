@@ -8,8 +8,6 @@ import { at, line, slab, local, ORB, WHITE, STONE } from './kit.js';
 const { hypot, max, min, round, PI, sin, cos } = Math, C = [-413.5, 196.2], TOP = 82.64, DEG = 97, U = 7.7, V = 15.8;
 export const F = at(...C, DEG), LIGHT = [-417.4, 218.6];
 const LIFT = [[-262.5, 261.5], [-386.5, 228]], STONEW = hex(0xf0ebdf), BRICK = hex(0x93493a), BROWN = hex(0x9a7a62), GOLDC = hex(0xe0a93e, 1), GL = [251, 1, 251, 1];
-/** จุดตามแนว p ทุกระยะ d เมตร: [x, y, ทิศ x, ทิศ y, ระยะ] */
-const walk = (p, d) => { const o = []; let left = 0, s = 0; for (let i = 0; i + 3 < p.length; i += 2) { const [a, b, c, e] = p.slice(i, i + 4), L = hypot(c - a, e - b); if (L < 1e-6) continue; const ux = (c - a) / L, uy = (e - b) / L; for (; left < L; left += d) o.push([a + ux * left, b + uy * left, ux, uy, s + left]); left -= L; s += L; } return o; };
 
 export function hill(K) {
   const L = K.L, P = K.P, G = K.at(...C, DEG, TOP), Z = (x, y) => land.at(x, y);
@@ -34,7 +32,7 @@ export function hill(K) {
     K.turnup(B, g, 0, 0, 9.33, [[.05, 0], [1.25, 0], [1.22, .1], [.95, .5], [.42, .85], [.16, .95], [.2, 1.12], [0, 1.3]], 16, P, hex(0xb23b2c)); for (let i = 0; i < 16; i++) { const a = i * PI / 8; K.turnup(B, g, 1.92 * cos(a), 1.92 * sin(a), 7.58, [[.025, 0], [.025, .85]], 4, P, WHITE); } K.turnup(B, g, 0, 0, 8.40, [[1.95, 0], [1.95, .05]], 20, P, WHITE);
   };
   const lift = B => {                                       // รางลิฟต์เอียงสองเส้นบนเสา วางตามไหล่เขา
-    const [[x0, y0], [x1, y1]] = LIFT, d = hypot(x1 - x0, y1 - y0), N = 28, h = []; for (let i = 0; i <= N; i++) { const t = i / N; h.push(Z(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) + 1.5); } h[0] = 10.9; h[N] = 80.6;
+    const [[x0, y0], [x1, y1]] = LIFT, d = hypot(x1 - x0, y1 - y0), N = 28, h = []; for (let i = 0; i <= N; i++) { const t = i / N; h.push(Z(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) + 1.5); } h[0] = 9.5; h[N] = 80.6;
     for (let k = 0; k < 40; k++) { const o = [...h]; for (let i = 1; i < N; i++) h[i] = max(o[i], (o[i - 1] + o[i + 1]) / 2 - .02); } for (let k = 0; k < 6; k++) for (let i = 1; i < N; i++) h[i] = max(h[i], (h[i - 1] + h[i + 1]) / 2);
     const F = at(x0, y0, Math.atan2(y1 - y0, x1 - x0) * 180 / PI), w = i => i / N * d, red = hex(0xb7402f), con = hex(0xc9c5bb); const seg = (u, wd, dz, t, c) => { for (let i = 0; i < N; i++) { const A = F.P(u - wd / 2, w(i), h[i] + dz), D = F.P(u + wd / 2, w(i), h[i] + dz), E = F.P(u + wd / 2, w(i + 1), h[i + 1] + dz), H = F.P(u - wd / 2, w(i + 1), h[i + 1] + dz), dn = p => [p[0], p[1] - t, p[2]], k = [0, 0, 1, .2]; K.face(B, A, D, E, H, k, P, c, [0, 1, 0]); K.face(B, dn(A), dn(D), dn(E), dn(H), k, P, c, [0, -1, 0]); for (const [p, q, s] of [[A, H, -1], [D, E, 1]]) { const a = F.P(0, 0, 0), b = F.P(s, 0, 0); K.face(B, dn(p), dn(q), q, p, k, P, c, [b[0] - a[0], 0, b[2] - a[2]]); } } };
     for (const u of [-1.05, 1.05]) { seg(u, .42, 0, .62, con); seg(u, .10, .14, .14, hex(0x5b6066)); } for (let i = 1; i < N; i += 2) { const q = F.o(0, w(i)), g = Z(...q); F.box(B, 0, w(i), h[i] - .7, 2.9, .3, .4, P, con); if (h[i] - g > .9) for (const u of [-1.05, 1.05]) F.box(B, u, w(i), g - .5, .42, h[i] - g - .1, .42, P, con, 2, 15); }
@@ -51,17 +49,9 @@ export function hill(K) {
     for (const s of [1, -1]) { K.flag(B, G, s * 9.2, 18.5, .0, 8.5, 1.5, .05); } for (const [u, v] of [[-4.4, 0], [4.4, 0]]) { const q = G; q.box(B, u * 1.42, v, .06, .8, .8, 1.5, P, STONEW, 2, 31); for (const e of [-.5, 0, .5]) K.turnup(B, G, u * 1.42, v + e, .86, [[.05, 0], [.05, .22], [0, .28]], 6, P, hex(0xd9a441)); }
     for (const w of [21, 27]) for (const s of [-1, 1]) K.globe(B, G, s * 6, w, 0, 2.6, .2);
   };
-  /** บันไดคนขึ้นเขา: ลูกขั้นสีน้ำตาล ขอบขาว เสาหัวกลมสองข้าง */
-  const stair = r => { const out = [], half = r.w / 2, P0 = walk(r.p, .44), M = walk(r.p, 5.2), H = P0.map(q => Z(q[0], q[1])); const cut = 60, flat = j => j < 0 || j + 1 >= H.length || Math.abs(H[j + 1] - H[j]) < .012;
-    for (let a = 0; a < P0.length; a += cut) { const part = P0.slice(a, a + cut); out.push({ x: part[0][0], y: part[0][1], mid: B => { part.forEach((q, i) => { const h0 = H[a + i], h1 = H[min(H.length - 1, a + i + 1)], g = at(q[0], q[1], Math.atan2(q[3], q[2]) * 180 / PI), up = h1 >= h0, z = max(h0, h1), r0 = Math.abs(h1 - h0); if (r0 < .012) return; g.box(B, 0, .22, z - r0 - .10, half * 2 - .3, r0 + .16, .44, L('f_stone'), BROWN, 2, 16 + (up ? 4 : 1) + (flat(a + i + (up ? 1 : -1)) ? up ? 1 : 4 : 0)); }); } }); }
-    out.push({ x: r.p[0], y: r.p[1], mid: B => { for (const [i, q] of M.entries()) { const g = at(q[0], q[1], Math.atan2(q[3], q[2]) * 180 / PI), n = M[i + 1]; for (const s of [1, -1]) { const p = g.o(s * half, 0), h = Z(...p); g.box(B, s * half, 0, h - .3, .36, 1.35, .36, P, STONEW, 2, 31); K.turnup(B, g, s * half, 0, h + 1.05, ORB(.17), 9, P, STONEW); if (n && n[4] - q[4] < 6 && (n[2] * q[2] + n[3] * q[3]) > .8) { const e = at(n[0], n[1], Math.atan2(n[3], n[2]) * 180 / PI).o(s * half, 0), k = Z(...e), W = .11, A = [p[0], h + .62, -p[1]], D = [e[0], k + .62, -e[1]], dn = v => [v[0], v[1] - .95, v[2]], nx = -(e[1] - p[1]) / 5.2 * W, ny = (e[0] - p[0]) / 5.2 * W, o = (v, t) => [v[0] + nx * t, v[1], v[2] - ny * t]; for (const t of [1, -1]) K.face(B, o(dn(A), t), o(dn(D), t), o(D, t), o(A, t), [0, 0, 2, .4], P, STONEW, [nx * t, 0, -ny * t]); K.face(B, o(A, 1), o(D, 1), o(D, -1), o(A, -1), [0, 0, 2, .1], P, STONEW, [0, 1, 0]); } } } } });
-    return out; };
-  const foot = B => {                                       // พญานาคเชิงบันไดด้านถนนราชดำเนินใน
-    const [a, b, c, d] = STEPS[2].p, an = Math.atan2(b - d, a - c) * 180 / PI, g = K.at(a, b, an, Z(a, b)), len = 9, q = g.o(0, -len), rise = Z(...q) - Z(a, b), T = Object.create(K.T); for (const s of [-1, 1]) T.naga(B, (u, v, z) => g.P(v, u, z), -len, rise + .55, .4, .35, s * 2.75, 1.5, hex(0x3f8a5c)); for (const s of [-1, 1]) g.box(B, s * 2.75, .3, 0, .9, .5, 2.2, P, STONEW, 2, 31);
-  };
   const st = K.at(-252.6, 262.6, 10.5, Z(-250, 262)), apes = B => { let k = 0; for (const [x, y, d] of [[-191, 149, 40], [-188.5, 151, 200], [-194, 147.5, 120], [-186, 146, 300], [-196, 152, 10], [-190, 143, 80], [-183, 150, 180]]) K.place(B, k++ % 3 ? 'apeA' : 'apeB', x, y, Z(x, y), d, 1.15); };
   const prow = K.at(-489.2, 155.15, 23.9, 61.5);
-  return [{ x: C[0], y: C[1], big, mid: rail }, { x: -330, y: 243, big: lift }, ...STEPS.filter(r => r.p.length > 4).flatMap(stair), { x: STEPS[2].p[0], y: STEPS[2].p[1], mid: foot }, { x: -191, y: 149, near: apes },
+  return [{ x: C[0], y: C[1], big, mid: rail }, { x: -330, y: 243, big: lift }, { x: -191, y: 149, near: apes },
     { x: st.o(0, 0)[0], y: st.o(0, 0)[1], plates: [{ F: st, v: .75, z: 4.6, w: 6.4, h: 1.2, bg: '#1d4f8f', fg: '#ffffff', edge: '#dfe8f5', t: [['สถานีลิฟต์เขาตังกวน', .44, .36, , 700], ['TANG KUAN HILL LIFT STATION', .22, .75]] }] }, { x: -505, y: 147, plates: [{ F: prow, v: .12, z: 3.5, w: 4.4, h: .8, bg: '#7d1f18', fg: '#f3cf6e', edge: '#f3cf6e', t: [['ศาลาพระวิหารแดง', .55, .5, , 700]] }] }];
 }
 export const gone = [1, 39, 189];
