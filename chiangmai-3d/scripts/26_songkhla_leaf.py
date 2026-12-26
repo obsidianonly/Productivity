@@ -1,4 +1,4 @@
-"""ขั้นที่ 26: ใบสนทะเล (วาดเอง) ต่อท้ายแผ่นใบไม้เดิม ให้แนวสนริมหาดสมิหลาเป็นพุ่มเส้นห้อย ไม่ใช่ใบกลม
+"""ขั้นที่ 26: ใบสนทะเล (วาดเอง) ต่อท้ายแผ่นใบไม้เดิม ให้แนวสนริมหาดสมิหลาเป็นพู่เส้นลู่ลมเหมือนต้นจริง
 
 ผลลัพธ์: muay/sk/tex/leaf.webp (2x3 ช่อง: 4 ช่องแรกเหมือน game/tex/leaf.webp)
 """
@@ -13,26 +13,30 @@ HERE, PX, K = C.HERE, 512, 3
 
 
 def sprig(seed):
-    """กิ่งหนึ่งกิ่งโน้มลง มีเส้นใบเรียวห้อยเป็นพู่"""
+    """กิ่งสนทะเลลู่ลม: โคนกิ่งอยู่ขวา กิ่งย่อยทอดไปทางซ้าย ใบเส้นเล็กเกาะเป็นพู่ ๆ ปัดไปทางเดียวกันและโน้มลง มีช่องฟ้าลอด"""
     R = random.Random(seed)
     n = PX * K
     im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    for _ in range(11):                                       # กิ่งย่อยแผ่จากกลางบน
-        x, y, a = n * (.5 + R.uniform(-.10, .10)), n * R.uniform(.10, .30), R.uniform(-1.15, 1.15)
-        L, pts = n * R.uniform(.26, .44), []
-        for i in range(15):
-            t = i / 14
-            pts.append((x + math.sin(a) * L * t, y + L * (.10 * t + .42 * t * t) * (1.1 - abs(a) * .35)))
-        d.line(pts, fill=(104, 90, 70, 255), width=int(K * 3.2))
-        for px, py in pts[1:]:
-            for _ in range(13):                               # ใบเส้นเล็กยาวห้อยลง
-                l, b, w = n * R.uniform(.13, .30), R.uniform(-.55, .55) + a * .35, R.uniform(1.5, 2.6)
-                g = R.uniform(.72, 1.22)
-                col = (int(96 * g), int(122 * g), int(74 * g), 255)
-                q = [(px + math.sin(b) * l * t, py + l * (t * .55 + .45 * t * t)) for t in (0, .33, .66, 1)]
-                d.line(q, fill=col, width=int(K * w))
-    m = K * 14                                                # ขอบว่างกันลายช่องข้าง ๆ เล็ดเข้ามา
+    twigs = []
+    for i in range(4):                                        # กิ่งย่อยเรียงบนลงล่าง
+        y0, x0, x1 = .26 + .17 * i + R.uniform(-.03, .03), .95 - .10 * R.random(), R.uniform(.22, .46)
+        rise, drop = R.uniform(.05, .16), R.uniform(.02, .14)
+        twigs.append([(n * (x0 + (x1 - x0) * t), n * (y0 - rise * math.sin(t * 2.0) + drop * t * t)) for t in (j / 16 for j in range(17))])
+    for w in twigs:
+        d.line(w, fill=(74, 64, 50, 255), width=int(K * 3))
+    for w in twigs:
+        for j in range(3, 17):
+            for _ in range(R.choice((0, 1, 1, 2))):           # พู่ใบ
+                px, py = w[j][0] + n * R.uniform(-.02, .02), w[j][1] + n * R.uniform(-.02, .02)
+                aim, L, tone = R.uniform(.10, .70), n * R.uniform(.10, .20), R.uniform(.70, 1.15)
+                for _ in range(11):
+                    a, l, wd = aim + R.gauss(0, .09), L * R.uniform(.55, 1.1), R.uniform(1.2, 2.2)
+                    sx, sy = px + n * R.uniform(-.012, .012), py + n * R.uniform(-.010, .010)
+                    g = tone * R.uniform(.82, 1.18)
+                    q = [(sx - math.cos(a) * l * t, sy + math.sin(a) * l * t + l * .16 * t * t) for t in (0, .33, .66, 1)]
+                    d.line(q, fill=(int(54 * g), int(68 * g), int(45 * g), 255), width=max(1, int(K * wd)))
+    m = K * 10                                                # ขอบว่างกันลายช่องข้าง ๆ เล็ดเข้ามา
     hole = Image.new("L", (n, n), 0)
     ImageDraw.Draw(hole).rectangle([m, m, n - m, n - m], fill=255)
     im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", (n, n), 0), hole))
@@ -41,14 +45,14 @@ def sprig(seed):
 
 def bleed(im):
     """เติมสีเขียวหลังขอบโปร่ง ไม่ให้ขอบใบดำเมื่อย่อภาพ"""
-    base = Image.new("RGBA", im.size, (98, 122, 78, 255))
+    base = Image.new("RGBA", im.size, (54, 68, 45, 255))
     base.alpha_composite(im)
     base.putalpha(im.getchannel("A"))
     return base
 
 
 old = Image.open(HERE / "game" / "tex" / "leaf.webp").convert("RGBA")
-out = Image.new("RGBA", (PX * 2, PX * 3), (98, 122, 78, 0))
+out = Image.new("RGBA", (PX * 2, PX * 3), (54, 68, 45, 0))
 out.paste(old, (0, 0))
 for i in (0, 1):
     out.paste(bleed(sprig(7 + i)), (PX * i, PX * 2))

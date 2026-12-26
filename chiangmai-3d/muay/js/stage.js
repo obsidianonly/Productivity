@@ -4,7 +4,7 @@ import { U } from '../../game/js/light.js';
 import { tileArray, mapTexture, noiseTexture } from '../../game/js/load.js';
 import { Wiang } from './wiang.js';
 import { Street } from './signs.js';
-import { STYLE, SOLIDS, CLEAR, prune } from './marks.js';
+import { STYLE, SOLIDS, DECKS, CLEAR, prune } from './marks.js';
 import { Temples } from '../../game/js/temples.js';
 import { Trees } from '../../game/js/trees.js';
 import { NearShadow } from '../../game/js/shadow.js';
@@ -63,11 +63,11 @@ export class Stage {
   constructor(D, canvas, level) {
     const q = LEVEL[level] || LEVEL.high; Object.assign(this, { D, canvas, level }); this.scale = 1; this.time = 0; this.slow = [];
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.info.autoReset = false;
-    const d = n => D[`game/data/${n}.json`], t = n => D[`game/tex/${n}`], base = t('tiles.json'), fronts = ['', ...(SK ? ['-sk'] : [])], info = { ...base, names: [...base.names, ...Array(64 - base.names.length).fill('-'), ...fronts.flatMap(f => D[`muay/data/fronts${f}.json`])] }, sheet = k => [...[0, 1, 2, 3].map(i => t(`${k}${i}.webp`)), ...fronts.map(f => D[`muay/tex/fronts${f}${k === 'mask' ? '-mask' : ''}.webp`])];
-    if (SK) { land.load(D['muay/data/land.bin']); sculpt.load(D['muay/data/sculpt.bin']); openShade(); } this.lite = lowMap(t('shade.jpg')); this.bright = 1; U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
+    const d = n => D[`game/data/${n}.json`], t = n => D[`game/tex/${n}`], base = t('tiles.json'), fronts = ['', ...(SK ? ['-sk', '-sk2'] : [])], info = { ...base, names: [...base.names, ...Array(64 - base.names.length).fill('-'), ...fronts.flatMap(f => D[`muay/data/fronts${f}.json`])] }, sheet = k => [...[0, 1, 2, 3].map(i => t(`${k}${i}.webp`)), ...fronts.map(f => D[`muay/tex/fronts${f}${k === 'mask' ? '-mask' : ''}.webp`])];
+    if (SK) { land.load(D['muay/data/land.bin']); sculpt.load(D['muay/data/sculpt.bin']); openShade(info.names); } this.lite = lowMap(t('shade.jpg')); this.bright = 1; U.uNoise.value = noiseTexture(); U.uShade.value = mapTexture(t('shade.jpg')); U.uAO.value = mapTexture(t('sky.jpg')); this.tex = tileArray(info, sheet('tiles'), sheet('mask'), q.tex, min(q.aniso, R.capabilities.getMaxAnisotropy()));
     this.data = Object.fromEntries(['buildings', 'ground', 'signs', 'wats', 'props', 'net', 'temples', 'trees', 'area', 'carts', 'places'].map(n => [n, d(n)])); const now = D['muay/data/shops.json']; this.data.signs = now.signs; for (const [k, st] of now.look.concat(Object.entries(STYLE))) this.data.buildings[k][0] = st; this.data.trees = this.data.trees.map(t => CLEAR.some(c => t[0] > c[0] * 10 && t[0] < c[1] * 10 && t[1] > c[2] * 10 && t[1] < c[3] * 10) ? [t[0], t[1], 7, 9, 2] : t);          // ร้านและแบบตึกชุดใหม่
     prune?.(this.data); this.city = new (SK ? Muang : Wiang)(this.data, info.names, this.tex); this.props = new (SK ? Walk : Street)(this.city, this.data); this.halls = new (SK ? Wat : Temples)(this.city, this.props, this.data.temples); peek(this.city.mat, ` && (vL.x == ${this.city.L('plain')[0]}. || vL.x == ${this.city.L('r_metal')[0]}.)`);
-    this.world = new (SK ? Shore : World)({ info: this.city.info, ...this.data, solids: solids({ SOLIDS, CAMP, KINGS, SHRINE, carts: this.data.carts, props: this.data.props }) });
+    this.world = new (SK ? Shore : World)({ info: this.city.info, decks: DECKS, ...this.data, solids: solids({ SOLIDS, CAMP, KINGS, SHRINE, carts: this.data.carts, props: this.data.props }) });
     this.wats = [...this.data.wats.map(w => ({ p: undelta(w.ring), th: 'ในเขตวัด', pray: ['ไหว้พระ', 'สงบใจ หายเหนื่อย'] })), ...CALM.map(w => ({ ...w, p: w.p.flat() }))].map(w => { const p = w.p; let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let i = 0; i < p.length; i += 2) { a = min(a, p[i]); c = max(c, p[i]); b = min(b, p[i + 1]); e = max(e, p[i + 1]); } return { ...w, a, b, c, e }; });
     this.roads = new Roads(this.data.net); this.people = new People(d('people'));
     // ตัวละครใหม่

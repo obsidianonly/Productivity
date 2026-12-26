@@ -6,7 +6,7 @@ import { Frame } from '../marks-cm.js';
 export const WHITE = hex(0xf4f1ea), GOLD = hex(0xe0a93e, 1), G = [251, 1, 251, 1], STONE = hex(0xd8d0c2), DARK = hex(0x3a3632);
 const { max, min, hypot, ceil, round, cos, sin, abs, PI } = Math, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 let art = null;
-export const sculpt = { load(f) { art = f; } };
+export const sculpt = { load(f) { art = f; }, get art() { return art; } };
 
 /** กรอบอ้างอิงที่ (x, y) หันหน้าไปทิศ deg (องศา ทวนเข็มจากตะวันออก) ฐานสูง z */
 export function at(x, y, deg, z = 0) {
@@ -72,8 +72,8 @@ export class Kit {
   }
   /** วางรูปปั้น: name จาก sculpt.bin, z = ระดับฐาน, deg = ทิศที่หน้าหันไป */
   place(B, name, x, y, z, deg, k = 1, tint = 1, bias = 0) {
-    const m = art?.models[name]; if (!m) return; const p = art.a[name + '.p'], n = art.a[name + '.n'], c = art.a[name + '.c'], t = art.a[name + '.t'], s = m.s * k, a = deg * PI / 180, fx = cos(a), fy = sin(a), rx = sin(a), ry = -cos(a), i0 = B.n, l = this.P; B.need(m.n, t.length);
-    for (let i = 0; i < m.n; i++) { const u = p[i * 3] * s, v = p[i * 3 + 1] * s, nu = n[i * 3] / 127, nv = n[i * 3 + 1] / 127; B.v(x + rx * u + fx * v, z + p[i * 3 + 2] * s, -(y + ry * u + fy * v), rx * nu + fx * nv, n[i * 3 + 2] / 127, -(ry * nu + fy * nv), .5, .5, l, [min(255, c[i * 3] * tint), min(255, c[i * 3 + 1] * tint), min(255, c[i * 3 + 2] * tint), 0], bias); }
+    const m = art?.models[name]; if (!m) return; const p = art.a[name + '.p'], n = art.a[name + '.n'], c = art.a[name + '.c'], t = art.a[name + '.t'], s = m.s * k, a = deg * PI / 180, fx = cos(a), fy = sin(a), rx = sin(a), ry = -cos(a), i0 = B.n, uv = art.a[name + '.u'], q = art.a[name + '.l'], lay = m.lay?.map(v => this.L(v)); B.need(m.n, t.length);
+    for (let i = 0; i < m.n; i++) { const u = p[i * 3] * s, v = p[i * 3 + 1] * s, nu = n[i * 3] / 127, nv = n[i * 3 + 1] / 127; B.v(x + rx * u + fx * v, z + p[i * 3 + 2] * s, -(y + ry * u + fy * v), rx * nu + fx * nv, n[i * 3 + 2] / 127, -(ry * nu + fy * nv), uv ? uv[i * 2] * m.k : .5, uv ? uv[i * 2 + 1] * m.k : .5, lay ? lay[q[i]] : this.P, [min(255, c[i * 3] * tint), min(255, c[i * 3 + 1] * tint), min(255, c[i * 3 + 2] * tint), 0], bias); }
     for (let i = 0; i < t.length; i += 3) B.tri(i0 + t[i], i0 + t[i + 1], i0 + t[i + 2]);
   }
   /** ธงชาติบนเสา: เสาที่ (u, v) ธงโบกไปทาง +u */

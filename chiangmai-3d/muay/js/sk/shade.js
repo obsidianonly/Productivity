@@ -32,8 +32,9 @@ SWAP.push(['t = textureGrad(uTex, vec3(f, layer), gx, gy);\n  }', `t = textureGr
 const F = new Float32Array(1), I = new Uint32Array(F.buffer);
 /** เลขทศนิยม 16 บิต: การ์ดจอมือถือทุกรุ่นไล่ระดับให้เนียนได้ */
 const half = v => { F[0] = v; const q = I[0], e = (q >> 23 & 255) - 112; return e <= 0 ? 0 : q >> 16 & 0x8000 | e << 10 | q >> 13 & 1023; };
-/** เรียกครั้งเดียวก่อนสร้างวัสดุ */
-export function openShade() {
+/** เรียกครั้งเดียวก่อนสร้างวัสดุ: names = ชื่อแผ่นลายทั้งหมด (ลายที่ขึ้นต้น x_ เป็นลายโปร่ง หน้ากากดำ = มองทะลุ) */
+export function openShade(names) {
+  const cut = names.map((n, i) => n.startsWith('x_') ? i : -1).filter(i => i >= 0).map(i => `layer == ${i}.`).join(' || '); if (cut) SWAP.push(['bool gold = layer == 251.;', `if (${cut}) { if (t.a < .38) discard; t.a = 1.; }\n  bool gold = layer == 251.;`]);
   const { nx, ny, step, x0, y0, frame, z } = land, h = new Uint16Array(nx * ny); for (let i = 0; i < h.length; i++) h[i] = half(z[i]);
   const t = new T.DataTexture(h, nx, ny, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; uLand.value = t;
   uFrame.value.set(frame[0], -frame[3], frame[2] - frame[0], frame[3] - frame[1]); uGrid.value.set(x0 - step / 2, y0 - step / 2, nx * step, ny * step);

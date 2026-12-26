@@ -5,7 +5,7 @@ import { land } from '../land.js';
 
 const X0 = -1280, Y0 = -2176, X1 = 1152, Y1 = 1152, CELL = 8, NX = (X1 - X0) / CELL, NY = (Y1 - Y0) / CELL;
 export class Shore extends World {
-  constructor(o) { Shore.holes = (o.area[0].holes || []).map(d => undelta(d)); super(o); this.holes = Shore.holes; }
+  constructor(o) { Shore.holes = (o.area[0].holes || []).map(d => undelta(d)); super(o); this.holes = Shore.holes; this.decks = o.decks || []; }
   ring(p, r, h) { super.ring(p, r, h); if (p === this.play) for (const q of Shore.holes) super.ring(q, .1, 0); }
   /** ความสูงกำแพงเก็บเป็นระดับจริง (รวมพื้นดิน) ลำต้นไม้เตี้ย ๆ ไม่บังกล้อง */
   seg(a, b, c, d, r, h) {
@@ -15,7 +15,7 @@ export class Shore extends World {
   }
   at(x, y) { const i = Math.floor((x - X0) / CELL), j = Math.floor((y - Y0) / CELL); return i < 0 || j < 0 || i >= NX || j >= NY ? null : this.net8[j * NX + i]; }
   inPlay(x, y) { if (!super.inPlay(x, y)) return false; for (const p of this.holes) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return false; } return true; }
-  height(x, y) { return land.at(x, y) + HEIGHT[this.kind(x, y)]; }
+  height(x, y) { let h = land.at(x, y) + HEIGHT[this.kind(x, y)]; for (const d of this.decks) if (x > d.x0 && x < d.x1 && y > d.y0 && y < d.y1) { const v = d.at(x, y); if (v !== null && v > h) h = v; } return h; }
   /** ระดับต่ำสุดที่กล้องลงไปได้ ไม่จมน้ำ */
   low(g) { return Math.max(g, land.sea + .22); }
   sight(x0, y0, h0, x1, y1, h1) {

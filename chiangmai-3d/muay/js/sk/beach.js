@@ -2,17 +2,21 @@
 // ตำแหน่งจากแผนที่ รูปทรงปั้นใหม่ตามลักษณะที่เห็นในภาพถ่ายสาธารณะ ขนาดเป็นค่าประมาณ
 import { hex } from '../../../game/js/buf.js';
 import { land } from '../land.js';
-import { at, line, slab, WHITE, ORB } from './kit.js';
+import { at, line, slab, sculpt, WHITE, ORB } from './kit.js';
+import { lattice } from './sala.js';
 
 const { hypot, PI, sin, cos, max } = Math, Z = (x, y) => land.at(x, y);
 export const HEAD = [-1382, 1112], MAID = [299, 779], CATS = [107, 670], SIGN = [187, 595], WAKE = [695, 115], COIL = [-510, 448], FORT = [-1031, 473], LOP = [-43, 253];
-const ROCK = hex(0xb9ab96), SILVER = hex(0xb9bec2), FORTF = at(...FORT, 60), SF = at(...SIGN, 118), MZ = 3.0;
+const ROCK = hex(0xb9ab96), SILVER = hex(0xb9bec2), FORTF = at(...FORT, 60), SF = at(...SIGN, 118), SEAT = 1.72, BASE = -1.03;                  // SEAT = ที่นั่งบนเนินปูนสูงจากทราย, BASE = ระดับทรายใต้รูปปั้น
 const sea = (x, y) => max(-1.6, Z(x, y));
 
 export function beach(K) {
   const P = K.P, L = K.L, r2 = (x, y, R, n, s, k = 1) => Array.from({ length: n }, (_, i) => { const a = (i + s) / n * 2 * PI; return [x + cos(a) * R, y + sin(a) * R * k]; });
   const stone = (B, x, y, z, r, h, s, c = 0xb9ab96) => { const g = at(x, y, s * 57), n = 7 + (s % 3), pts = [[r * .86, -.35], [r, h * .35], [r * .82, h * .8], [r * .45, h], [0, h * .97]]; K.turnup(B, g, 0, 0, z, pts, n, L('f_stone'), hex(c, s & 63), s, false); };
-  const maid = B => { const [x, y] = MAID, z = Z(x, y); K.place(B, 'outcrop', x, y, z - .15, 200, 1.0); K.place(B, 'mermaid', x - .25, y + .05, z + MZ - .12, 292, 1.42); };
+  const maid = B => { K.place(B, 'crag', ...MAID, BASE, 90); K.place(B, 'maid', ...MAID, BASE + SEAT, 90); };
+  /** กอหญ้าริมโขดหินด้านหน้า (ตามภาพถ่าย) */
+  const TUFT = [[-3.35, -2.35, .62, 0], [-3.0, -2.75, .55, 1], [-2.45, -3.05, .66, 2], [-3.75, -1.95, .5, 3], [-1.95, -3.25, .5, 1], [-2.75, -2.15, .42, 2], [-6.9, 2.3, .4, 0], [-1.35, -2.55, .34, 3], [-4.1, -.9, .32, 1], [2.9, -2.5, .36, 2]];
+  const tufts = B => { const l = L('x_tuft'); for (const [u, v, s, k] of TUFT) for (let i = 0; i < 5; i++) { const a = i * 1.26 + k, x = MAID[0] + u + cos(a) * s * .35, y = MAID[1] + v + sin(a) * s * .35, z = max(Z(x, y), stone0(x, y) ?? -9) - .05, w = s * .62, dx = cos(a * 1.7 + i), dy = sin(a * 1.7 + i), h = s * (.75 + .3 * ((i * 7 + k * 3) % 5) / 5); lattice(B, [x - dx * w, z, -(y - dy * w)], [x + dx * w, z, -(y + dy * w)], [x + dx * w, z + h, -(y + dy * w)], [x - dx * w, z + h, -(y - dy * w)], [0, 0, 1, .9995], l, hex([0x8a9a48, 0x7c9440, 0x9ba050, 0x6f8a3c][(i + k) % 4])); } };
   const plinth = (B, x, y, z, s) => { const g = at(x, y, s); K.turnup(B, g, 0, 0, z, [[.95, -.2], [.95, .16], [.70, .22], [.62, 1.0], [.80, 1.10], [.80, 1.26], [0, 1.26]], 18, L('f_conc'), hex(0xd8d0c0)); };
   const cats = B => {
     const [x, y] = CATS, z = Z(x, y); K.turnup(B, at(x, y, 0), 0, 0, z, [[6.2, 0], [6.2, .14], [0, .14]], 28, L('f_brick'), hex(0xc9b79a)); K.turnup(B, at(x, y, 0), 0, 0, z, [[6.5, 0], [6.5, .20], [6.2, .20], [6.2, .1]], 28, P, WHITE);
@@ -53,15 +57,19 @@ export function beach(K) {
     g.box(B, 0, .9, .01, 2.6, .03, 1.7, P, hex([0x9a4a3a, 0x3e6b7f, 0x8a7a3c][i % 3]), 2, 31); for (const s of [1, -1]) { const u = s * .75; for (const [v0, z0, v1, z1] of [[.35, .34, 1.15, .30], [.35, .34, -.05, .95]]) { const a = g.P(u - .27, v0, z0), b = g.P(u + .27, v0, z0), d = g.P(u + .27, v1, z1), e = g.P(u - .27, v1, z1); B.quad(a, b, d, e, [0, 0, .3, .3], P, hex(c)); B.quad(b, a, e, d, [0, 0, .3, .3], P, hex(c)); } for (const v of [.3, 1.1]) for (const w of [-.27, .27]) g.box(B, u + w, v, 0, .04, .33, .04, P, WHITE); } } };
   const lots = []; for (let i = 0; i < shade.length; i += 6) { const r = shade.slice(i, i + 6); lots.push({ x: r[0][0], y: r[0][1], mid: umb(r) }); }
   const T = (F, v, z, w, h, t, o = {}) => ({ F, v, z, w, h, bg: '#22303a', fg: '#f4efe2', edge: '#cdbf95', ...o, t });
-  const MF = K.at(MAID[0] + 4.6, MAID[1] - 4.9, 150, Z(MAID[0] + 4.6, MAID[1] - 4.9)), CF = K.at(CATS[0] - 5.4, CATS[1] - 5.2, 270, 0), LF = K.at(...LOP, 100, Z(...LOP)), post = (F, w) => B => { for (const s of [1, -1]) F.box(B, s * w / 2, -.05, -.2, .1, 1.35, .1, P, hex(0x5b4a3a)); F.box(B, 0, -.02, .61, 1.94, .79, .06, P, hex(0x5b4a3a)); };
+  const MF = K.at(307.5, 758.6, 262, Z(307.5, 758.6)), CF = K.at(CATS[0] - 5.4, CATS[1] - 5.2, 270, 0), LF = K.at(...LOP, 100, Z(...LOP)), post = (F, w) => B => { for (const s of [1, -1]) F.box(B, s * w / 2, -.05, -.2, .1, 1.35, .1, P, hex(0x5b4a3a)); F.box(B, 0, -.02, .61, 1.94, .79, .06, P, hex(0x5b4a3a)); };
   const SM = [['หาดสมิหลา', .52, .32, , 800], ['SAMILA BEACH', .28, .78, '#c8453a', 700]];
-  return [{ x: MAID[0], y: MAID[1], big: maid, mid: post(MF, 1.7), plates: [T(MF, .02, 1.0, 1.9, .75, [['นางเงือกทอง', .38, .3, , 700], ['The Golden Mermaid', .2, .62], ['พ.ศ. ๒๕๐๙', .15, .85]])] },
+  return [{ x: MAID[0], y: MAID[1], big: maid, mid: B => { post(MF, 1.7)(B); tufts(B); }, plates: [T(MF, .02, 1.0, 1.9, .75, [['นางเงือกทอง', .38, .3, , 700], ['The Golden Mermaid', .2, .62], ['พ.ศ. ๒๕๐๙', .15, .85]])] },
     { x: CATS[0], y: CATS[1], big: cats, mid: post(CF, 1.7), plates: [T(CF, .02, 1.0, 1.9, .7, [['แมวกับหนู', .4, .34, , 700], ['ตำนานเกาะหนู เกาะแมว', .22, .74]])] },
     { x: SIGN[0], y: SIGN[1], big: samila, plates: [{ F: SF, v: 1.56, z: 1.0, w: 6.6, h: 1.05, bg: '#f4f1ea', fg: '#1f5fa8', t: SM }, { F: K.sub(SF, 0, .84, 2), v: 0, z: 1.0, w: 6.2, h: 1.05, bg: '#f4f1ea', fg: '#1f5fa8', t: SM }] },
     { x: WAKE[0], y: WAKE[1], big: naga }, { x: COIL[0], y: COIL[1], big: coil }, { x: -1270, y: HEAD[1], big: spout }, { x: FORT[0], y: FORT[1], big: fort }, { x: LOP[0], y: LOP[1], big: lop, plates: [T(LF, .57, 1.8, 1.25, .75, [['กรมหลวงลพบุรีราเมศวร์', .26, .35, , 700], ['สมุหเทศาภิบาลมณฑลนครศรีธรรมราช', .15, .7]])] }, ...lots];
 }
 const ring = (x, y, r, h, n = 10) => line(at(x, y, 90), Array.from({ length: n }, (_, i) => [cos(i / n * 2 * PI) * r, sin(i / n * 2 * PI) * r]), h, .1, true), ff = FORTF;
-export const solid = [...ring(...MAID, 3.0, 3), ...ring(CATS[0] - 1.9, CATS[1] + .6, 1.7, 2, 8), ...ring(CATS[0] + 2, CATS[1] - .5, 1.5, 2, 8), ...line(SF, [[4.6, .6], [0, 1.35], [-4.6, .6]], 1.8, .25), ...ring(...WAKE, 4.5, .9), ...ring(...COIL, 3.6, 4), ...line(ff, [[-13, -3.7], [-13, 5], [13, 5], [13, -3.7]], 2, .4), ...[-13, 13].flatMap(u => slab(ff, u - 1.7, 3.3, u + 1.7, 6.7, 4)), ...[-7.2, -2.4, 2.4, 7.2].flatMap(u => slab(ff, u - .6, 1.1, u + .6, 4.0, 1.2)), ...slab(at(...LOP, 100), -1.4, -1.7, 1.4, .9, 4)];
+// โขดหินส่วนที่สูงเกิน 78 ซม. เดินผ่านไม่ได้ ส่วนเตี้ยเดินขึ้นได้ (ระดับอ่านจากรูปปั้นใน sculpt.bin)
+const CRAG = [[-2.38, 2.24], [-2.9, 1.68], [-3.01, 1.18], [-2.12, .68], [-2.29, .18], [-1.59, -1.07], [-1.62, -1.26], [-2.13, -1.32], [-1.62, -1.58], [-.96, -1.32], [-.76, -1.57], [-.86, -2.32], [-.12, -2.85], [.62, -2.95], [1.08, -2.57], [1.21, -1.82], [1.01, -1.32], [.65, -1.07], [.83, .43], [.12, 1.26], [-1.38, 1.3], [-1.52, 1.68]];
+function stone0(x, y) { const m = sculpt.art?.models.crag; if (!m) return null; const [x0, y0, st, nx, ny] = m.at, h = sculpt.art.a['crag.h'], a = (x - MAID[0] - x0) / st - .5, b = (y - MAID[1] - y0) / st - .5, i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i + 1 >= nx || j + 1 >= ny) return null; const u = a - i, v = b - j, k = j * nx + i, z = ((h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + nx] * (1 - u) + h[k + nx + 1] * u) * v) / 100; return z < -.55 ? null : BASE + z; }
+export const decks = [{ x0: MAID[0] - 8, y0: MAID[1] - 7.2, x1: MAID[0] + 5.2, y1: MAID[1] + 5.4, at: stone0 }];
+export const solid = [...line(at(...MAID, 90), CRAG.map(([x, y]) => [-x, y]), 2.6, .1, true), ...ring(CATS[0] - 1.9, CATS[1] + .6, 1.7, 2, 8), ...ring(CATS[0] + 2, CATS[1] - .5, 1.5, 2, 8), ...line(SF, [[4.6, .6], [0, 1.35], [-4.6, .6]], 1.8, .25), ...ring(...WAKE, 4.5, .9), ...ring(...COIL, 3.6, 4), ...line(ff, [[-13, -3.7], [-13, 5], [13, 5], [13, -3.7]], 2, .4), ...[-13, 13].flatMap(u => slab(ff, u - 1.7, 3.3, u + 1.7, 6.7, 4)), ...[-7.2, -2.4, 2.4, 7.2].flatMap(u => slab(ff, u - .6, 1.1, u + .6, 4.0, 1.2)), ...slab(at(...LOP, 100), -1.4, -1.7, 1.4, .9, 4)];
 const spots = [[...MAID, 9], [...CATS, 8], [...SIGN, 8], [...WAKE, 7], [...COIL, 8], [...FORT, 16], [...LOP, 7]], free = (x, y) => spots.some(s => hypot(x - s[0], y - s[1]) < s[2]);
 export const keep = { prop: (x, y) => !free(x, y), tree: (x, y) => !free(x, y) };
 void ROCK; void sea;

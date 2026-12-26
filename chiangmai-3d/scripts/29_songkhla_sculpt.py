@@ -1,7 +1,8 @@
 """ปั้นประติมากรรมของเมืองสงขลาจากรูปทรงคณิตศาสตร์ (ระยะถึงผิว) แล้วห่อเป็นไฟล์เดียว
 
 ปั้นใหม่ทั้งหมดตามลักษณะเด่นของของจริง ไม่ได้สแกนหรือคัดลอกจากภาพถ่าย ความสูงเป็นค่าประมาณ
-ใช้:  python 29_songkhla_sculpt.py [ชื่อ ...]      ผล: muay/sk/data/sculpt.bin
+ใช้:  python songkhla_maid.py; python songkhla_maid.py rock      (นางเงือกและโขดหิน ทำก่อน)
+      python 29_songkhla_sculpt.py [ชื่อ ...]      ผล: muay/sk/data/sculpt.bin
 แกน: x ขวา, y หน้า, z ขึ้น หน่วยเมตร   สีเก็บเป็น sRGB ต่อจุด (รวมเงาในซอกแล้ว)
 """
 import json
@@ -99,60 +100,6 @@ mix = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
 def bronze(p, dark=0x43382a, green=0x7b7f4a, seed=1, f=3.):
     n = noise(p, f, seed) * .6 + noise(p, f * 2.7, seed + 1) * .4
     return mix(rgb(dark), rgb(green), .45 + .75 * n)
-
-
-def mermaid():
-    """นั่งพับหางบนยอดโขดหิน หันหน้าไปทาง +y เอียงคอ มือขวายกหวีผม มือซ้ายจับปอยผม ห่มผ้า"""
-    tail = [(0, -.02, .20, .205), (.03, .26, .235, .195), (.16, .52, .21, .165), (.42, .68, .13, .130), (.74, .64, .07, .098), (1.00, .42, .10, .070), (1.13, .14, .27, .048), (1.15, -.06, .50, .036)]
-    body = lambda p: smin(.10, ell(p, (0, -.03, .19), (.205, .185, .17)), cap(p, (0, -.02, .28), (0, .0, .47), .150, .118), ell(p, (0, -.01, .69), (.168, .118, .175)), ell(p, (0, -.01, .80), (.178, .092, .070)))
-
-    def cloth(p):                                       # ผ้าห่มอกพันรอบตัว ทิ้งชายลงข้างสะโพก
-        b = smin(.08, ell(p, (0, .012, .69), (.190, .148, .150)), ell(p, (0, .0, .60), (.165, .132, .10)))
-        fold = .006 * np.sin(p[..., 2] * 70 + p[..., 0] * 9)
-        return np.maximum(b + fold, np.maximum(p[..., 2] - .795 + .22 * p[..., 0], .52 - p[..., 2] - .10 * p[..., 0]))
-
-    sash = lambda p: np.minimum(chain(p, [(.150, .10, .60, .030), (.225, .12, .48, .036), (.250, .16, .34, .034), (.262, .22, .20, .022)]), cap(p, (.150, .09, .62), (.170, .12, .60), .042))
-    hair = lambda p: smin(.05, ell(p, (0, -.022, 1.125), (.100, .112, .108)), chain(p, [(0, -.07, 1.13, .088), (-.01, -.125, .99, .084), (0, -.140, .80, .098), (.02, -.150, .60, .092), (.03, -.150, .42, .070), (.04, -.150, .28, .022)]), chain(p, [(.070, .0, 1.10, .045), (.115, .045, .95, .040), (.125, .110, .80, .038), (.120, .150, .66, .030), (.115, .160, .56, .012)]))
-    skin = lambda p: smin(.045, body(p), cap(p, (0, .0, .84), (0, .015, 1.0), .054, .048),
-                          chain(p, [(-.165, -.01, .81, .056), (-.300, .04, .90, .046), (-.335, .075, .985, .039)], 4), chain(p, [(-.335, .075, .985, .038), (-.245, .075, 1.09, .032), (-.135, .055, 1.165, .026)], 4), ell(p, (-.105, .045, 1.185), (.045, .024, .028), .4),
-                          chain(p, [(.165, -.01, .81, .056), (.285, .03, .68, .046), (.300, .075, .57, .040)], 4), chain(p, [(.300, .075, .57, .039), (.235, .150, .63, .033), (.165, .170, .73, .026)], 4), ell(p, (.145, .172, .765), (.028, .024, .044)),
-                          ell(p, (0, .030, 1.095), (.076, .088, .104)), ell(p, (0, .085, 1.045), (.036, .030, .030)), ell(p, (0, .118, 1.080), (.012, .018, .024)), chain(p, tail))
-    fin = lambda p: smin(.03, *[ell(p, (1.15 + s * .13, -.12 - .02 * s, .70), (.075, .028, .235), 0, 0, s * .62) for s in (-1, 1)], ell(p, (1.15, -.09, .60), (.05, .03, .12)))
-    frill = lambda p: np.minimum(ell(p, (.30, .46, .31), (.16, .030, .055), -.5), ell(p, (.70, .60, .16), (.13, .022, .045), .2))
-    comb = lambda p: box(p, (-.095, .085, 1.20), (.045, .008, .020), .006, .4)
-
-    def col(p):
-        d = np.stack([skin(p), cloth(p), sash(p), hair(p), np.minimum(fin(p), frill(p)), comb(p)], -1).argmin(-1)
-        c = bronze(p, 0x4a3d2c, 0x86804c, 3, 5.)
-        sc = np.sin(p[..., 0] * 62 + p[..., 2] * 40) * np.sin(p[..., 1] * 62 - p[..., 2] * 40)
-        c = np.where(((d == 0) & (p[..., 1] > .16) | (d == 0) & (p[..., 0] > .30) & (p[..., 2] < .5) | (d == 0) & (p[..., 2] < .30))[..., None], c * (.86 + .26 * (sc > 0)[..., None]), c)
-        c = np.where((d == 1)[..., None], mix(rgb(0x3f7a4b), rgb(0xc9a54a), (np.sin(p[..., 2] * 95) > .55).astype("f4")), c)
-        c = np.where((d == 2)[..., None], rgb(0x8fc6dc) * 1., c)
-        c = np.where((d == 3)[..., None], c * (.62 + .16 * np.sin(p[..., 0] * 150 + p[..., 2] * 22)[..., None]), c)
-        c = np.where((d == 4)[..., None], c * (.90 + .16 * np.sin(np.arctan2(p[..., 0] - 1.15, p[..., 2] - .5) * 46)[..., None]), c)
-        return np.where((d == 5)[..., None], rgb(0xb79a55) * 1., c)
-
-    return lambda p: smin(.012, skin(p), cloth(p), sash(p), hair(p), fin(p), frill(p), comb(p)), (-.45, -.42, 0, 1.45, .95, 1.36), .0165, col, 9000
-
-
-def outcrop():
-    """โขดหินชั้น ๆ ใต้นางเงือก: แผ่นหินเอียงซ้อนกัน ผิวแตกเป็นเหลี่ยม"""
-    slab = [(0, 0, .55, 2.9, 2.3, .75, .3, .10, .06), (-1.5, .5, .60, 1.4, 1.5, .8, .9, -.12, .16), (1.5, -.4, .70, 1.5, 1.4, .9, -.4, .10, -.18), (.1, -.2, 1.6, 1.75, 1.45, .72, .15, -.10, .10), (.9, .7, 1.25, 1.1, .9, .75, .7, .16, .12), (-.8, -.6, 1.55, .95, 1.0, .85, -.5, .08, -.14), (.15, 0, 2.45, 1.10, .92, .62, .35, .05, .04), (-.35, -.55, 2.35, .7, .6, .75, 1.1, -.1, .1), (2.6, 1.0, .25, .9, .7, .45, .4, 0, .1), (-2.6, -.8, .3, .8, 1.0, .5, .2, .1, 0)]
-
-    def f(p):
-        q = p + .10 * np.stack([noise(p, 1.3, 1), noise(p, 1.3, 2), noise(p, 1.3, 3)], -1)
-        d = np.minimum.reduce([box(q, s[:3], s[3:6], .10, *s[6:9]) for s in slab])
-        z = p[..., 2] + .10 * noise(p, .9, 5) + .08 * p[..., 0]
-        lay = np.abs((z * 2.6) % 1 - .5)
-        return np.maximum(d + .055 * noise(p, 2.4, 7) + .07 * np.maximum(0, .16 - lay) / .16 + .03 * noise(p, 6, 8), p[..., 2] - 3.06 + .05 * noise(p, 3, 9))
-
-    def col(p):
-        n = noise(p, .8, 11) * .65 + noise(p, 2.2, 12) * .35
-        c = mix(rgb(0x968b7a), rgb(0xbdb19c), .5 + .7 * n)
-        c = mix(c, rgb(0x6c6358), .75 * (noise(p * V(1, 1, .45), 1.1, 13) - .05))
-        return mix(c, rgb(0x5f594d), (.40 - p[..., 2]) * 1.4)
-
-    return f, (-3.9, -3.2, -.25, 3.9, 3.2, 3.3), .072, col, 6500
 
 
 def cat():
@@ -287,15 +234,12 @@ def ape(pose):
     return (sit, (-.17, -.38, 0, .28, .24, .50), .0112, col, 1500) if pose == "sit" else (walk, (-.12, -.45, 0, .12, .36, .72), .0112, col, 1500)
 
 
-MODELS = {"mermaid": mermaid, "outcrop": outcrop, "cat": cat, "mouse": mouse, "coil": coil, "wake": wake, "prince": prince, "apeA": lambda: ape("sit"), "apeB": lambda: ape("walk")}
+MODELS = {"cat": cat, "mouse": mouse, "coil": coil, "wake": wake, "prince": prince, "apeA": lambda: ape("sit"), "apeB": lambda: ape("walk")}
 
 
 # ------------------------------------------------------------------ ระยะ -> ผิว -> ลดสามเหลี่ยม -> สีรวมเงาซอก
 def field(f, P, n=60000):
     return np.concatenate([f(P[i:i + n]) for i in range(0, len(P), n)])
-
-
-SOFT = {"outcrop": 2.6}      # หินใหญ่: คิดทิศของผิวจากช่วงกว้างขึ้น แสงเงาจึงเป็นก้อน ไม่แตกเป็นเศษ
 
 
 def carve(name):
@@ -307,7 +251,7 @@ def carve(name):
     p, t, _, _ = marching_cubes(d, 0, spacing=(s,) * 3)
     p = p.astype("f4") + lo - s
     p, t = shrink(p, t, tris)
-    e = s * SOFT.get(name, .6)
+    e = s * .6
     g = np.stack([field(f, p + V(*(e if k == i else 0 for k in range(3)))) - field(f, p - V(*(e if k == i else 0 for k in range(3)))) for i in range(3)], -1)
     n = g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9)
     size = float((hi - lo).max())
@@ -336,6 +280,17 @@ def shrink(p, t, want):
     return P.reshape(-1, 3), T.reshape(-1, 3)
 
 
+def skin(meta, arr, name, layers, p, n, c, t, uv, lay):
+    """ผิวที่มีแผ่นลาย: เพิ่มพิกัดลาย (u) และเลขลายต่อจุด (l)"""
+    a, b, q = (p[t[:, i]] for i in range(3))
+    flip = (np.cross(b - a, q - a) * n[t].mean(1)).sum(-1) < 0
+    t = t.copy()
+    t[flip] = t[flip][:, ::-1]
+    s, k = float(np.abs(p).max()) / 32000, float(uv.max()) / 65535
+    meta[name] = {"s": s, "n": len(p), "k": k, "lay": layers}
+    arr |= {f"{name}.p": np.round(p / s).astype("<i2"), f"{name}.n": np.round(n * 127).astype("i1"), f"{name}.c": np.round(c).astype("u1"), f"{name}.t": t.astype("<u2"), f"{name}.u": np.round(uv / k).astype("<u2"), f"{name}.l": np.asarray(lay).astype("u1")}
+
+
 if __name__ == "__main__":
     from pack import write
     names = sys.argv[1:] or list(MODELS)
@@ -355,4 +310,13 @@ if __name__ == "__main__":
         T[flip] = T[flip][:, ::-1]
         meta[name] = {"s": s, "n": len(d["p"])}
         arr |= {f"{name}.p": np.round(d["p"] / s).astype("<i2"), f"{name}.n": np.round(d["n"] * 127).astype("i1"), f"{name}.c": d["c"], f"{name}.t": T.astype("<u2")}
+    # นางเงือกและโขดหิน (songkhla_maid.py): มีพิกัดลาย จึงแยกจุดตามรอยต่อของแผ่นลาย
+    d = np.load(keep / "maid.npz")
+    q = np.c_[d["t"].ravel(), np.repeat(d["part"], 3), np.round(d["uv"].reshape(-1, 2) * 65535).astype("i8")]
+    U, inv = np.unique(q, axis=0, return_inverse=True)
+    skin(meta, arr, "maid", ["m_leg", "m_tail", "m_body", "m_head"], d["p"][U[:, 0]], d["n"][U[:, 0]], np.full((len(U), 3), 255), inv.reshape(-1, 3), U[:, 2:] / 65535, U[:, 1])
+    d = np.load(keep / "crag.npz")
+    skin(meta, arr, "crag", ["k_rock", "k_cem"], d["p"], d["n"], d["c"], d["t"], d["uv"], d["lay"])
+    meta["crag"]["at"] = [round(float(v), 3) for v in d["at"]]
+    arr["crag.h"] = np.round(np.clip(d["top"], -.6, 1.9) * 100).astype("<i2")
     write(C.HERE / "muay" / "sk" / "data" / "sculpt.bin", {"models": meta}, arr)

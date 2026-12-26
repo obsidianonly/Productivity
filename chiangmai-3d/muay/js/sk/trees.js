@@ -10,9 +10,9 @@ const KIND = [ // รูปทรงแต่ละชนิด: ช่องใ
   { cell: 0, n: 30, s: .78, y0: .20, flat: .95, bark: [.19, .15, .11] },       // เล็ก/ไม้พุ่ม
   { cell: 2, n: 15, s: 1.0, y0: .86, flat: 1, bark: [.30, .27, .22] },         // มะพร้าว หมาก
   { cell: 3, n: 24, s: .66, y0: .34, flat: .70, bark: [.36, .33, .28] },       // ลีลาวดี
-  { cell: 4, n: 132, s: .62, y0: .24, flat: .9, bark: [.235, .20, .17] },       // สนทะเล
+  { cell: 4, n: 104, s: .62, y0: .24, flat: .9, bark: [.125, .105, .09] },       // สนทะเล
 ];
-const VAR = 2;
+const VAR = 2, WIND = -.28;                                                       // สนทะเลทุกต้นลู่ไปทางเดียวกัน (มุมหมุนของต้น)
 
 /** ต้นไม้ 1 ต้นในกล่องสูง 1 รัศมี 1 */
 function model(kind, seed) {
@@ -41,17 +41,18 @@ function model(kind, seed) {
     for (let i = 1; i < u.length; i += 2) if (u[i - 1] >= 0) u[i] = u[i] * 2 / 3 + V0;
     return { p, n, u, c, idx };
   }
-  if (kind === 5) {                                                              // สนทะเล: ลำต้นตรงถึงยอด กิ่งแผ่เฉียงขึ้น พู่ใบเส้นห้อยลงเป็นชั้น
-    const bend = [(next() - .5) * .30, (next() - .5) * .30], at = h => [bend[0] * h * h, h, bend[1] * h * h];
-    let a = [0, -.02, 0]; for (let i = 1; i <= 4; i++) { const h = .94 * i / 4, b = at(h); tube(a, b, .070 * (1.12 - (i - 1) / 4), .070 * (1.12 - i / 4), 6); a = b; }
-    for (let i = 0; i < K.n; i++) {
-      // กิ่งชี้เฉียงขึ้นรอบลำต้น พู่ใบเป็นกระจุกฟู ๆ ไม่เท่ากัน ยอดเรียว
-      const t = (i + .5) / K.n, limb = Math.floor(i / 6), an = limb * 2.39996 + next() * .55, side = .5 + .5 * Math.sin(limb * 1.7 + seed), w = Math.pow(Math.sin(Math.PI * (.16 + .82 * t)), .75) * (.55 + .45 * side), out = (.30 + .70 * ((i % 6) + next() * .6) / 6), d = w * out;
-      const dx = Math.cos(an), dz = Math.sin(an), h = Math.min(.95, K.y0 + (.97 - K.y0) * (limb * 6 + 1) / K.n + out * .095 * (1 - .4 * t) + (next() - .5) * .05), c = at(h), up = .05 + .55 * next(), tw = (next() - .5) * 2.8;
-      if (i % 6 === 0) tube(at(h - .06), [c[0] + dx * w * .9, h + .085, c[2] + dz * w * .9], .016, .004, 4);
-      const X = [dx * Math.cos(tw) - dz * Math.sin(tw), up, dz * Math.cos(tw) + dx * Math.sin(tw)], s = .15 + .13 * next() + .07 * w, hh = .048 + .040 * next(), f = next() < .5 ? 0 : .5, sh = .46 + .26 * t + .30 * out * (.6 + .4 * next()), N = norm([dx * (.35 + d), .7, dz * (.35 + d)]), q4 = [], lean = .16 * (next() - .35);
-      for (const [p2, q2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q4.push(vert([c[0] + dx * d + X[0] * p2 * s + dx * lean * q2, h + X[1] * p2 * s * .55 + q2 * hh, c[2] + dz * d + X[2] * p2 * s + dz * lean * q2], N, [f + (p2 + 1) / 4, .06 + (q2 + 1) * .2], [sh, sh, sh * .96, 0]));
-      idx.push(q4[0], q4[1], q4[2], q4[0], q4[2], q4[3]);
+  if (kind === 5) {                                                              // สนทะเล: ลำต้นเปลือยเอียงน้อย ๆ แตกกิ่งเฉียงขึ้นหลายกิ่ง พู่ใบลู่ไปทาง -x (ทิศลม) โปร่งเห็นฟ้า
+    const fork = .36 + .08 * next(), F = [-.10 - .08 * next(), fork, (next() - .5) * .10], lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    tube([0, -.02, 0], [-.02, fork * .45, 0], .074, .054, 7); tube([-.02, fork * .45, 0], F, .054, .044, 7);
+    const limbs = 8; for (let i = 0; i < limbs; i++) {
+      const up = i / (limbs - 1), an = i * 2.39996 + next() * .8, out = (i < limbs - 1 ? .52 + .30 * Math.sin(Math.PI * (.25 + .7 * up)) : .15) * (.85 + .3 * next()) * (Math.cos(an) < 0 ? .72 : 1.12), root = i < 3 ? lerp([-.02, fork * .45, 0], F, .72 + .1 * i) : F, tip = [F[0] + Math.cos(an) * out - .10, Math.min(.965, fork + .10 + (.98 - fork - .10) * (.18 + .82 * up) - (i ? .04 * next() : 0)), F[2] + Math.sin(an) * out], mid = lerp(root, tip, .5); mid[1] += .04 + .05 * next(); mid[0] += (next() - .5) * .08;
+      tube(root, mid, .030, .018, 5); tube(mid, tip, .018, .005, 4); const on = t => t < .5 ? lerp(root, mid, t * 2) : lerp(mid, tip, t * 2 - 1);
+      const m = 13; for (let j = 0; j < m; j++) {                               // พู่ใบตามกิ่ง
+        const t = .30 + .72 * (j + next() * .7) / m, c = on(Math.min(1, t)), yaw = (next() - .5) * 1.9, cy2 = Math.cos(yaw), sy2 = Math.sin(yaw), s = .21 + .10 * next(), hh = .064 + .030 * next(), tilt = (next() - .4) * .055, lean = (next() - .5) * .5, off = [(next() - .5) * .28 + .04, (next() - .5) * .09, (next() - .5) * .40], f = next() < .5 ? 0 : .5;
+        const X = [cy2, 0, sy2], M = [c[0] + off[0] - cy2 * s * .55, c[1] + off[1], c[2] + off[2] - sy2 * s * .55], rel = Math.hypot(M[0] - F[0], M[2] - F[2]), sh = Math.min(1, .44 + .34 * rel + .30 * (M[1] - fork) / (1 - fork) + .10 * next()), N = norm([(M[0] - F[0]) * .9 - sy2 * lean, .75, (M[2] - F[2]) * .9 + cy2 * lean]), q4 = [];
+        for (const [p2, q2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q4.push(vert([M[0] + X[0] * p2 * s - sy2 * lean * q2 * .16, M[1] + q2 * hh + p2 * tilt, M[2] + X[2] * p2 * s + cy2 * lean * q2 * .16], N, [f + .01 + (p2 + 1) * .24, .02 + (q2 + 1) * .24], [sh, sh, sh * .97, 0]));
+        idx.push(q4[0], q4[1], q4[2], q4[0], q4[2], q4[3]);
+      }
     }
     for (let i = 1; i < u.length; i += 2) if (u[i - 1] >= 0) u[i] = u[i] * 2 / 3 + V0;
     return { p, n, u, c, idx };
@@ -134,7 +135,7 @@ void main() {
   if (L < uFade.x - iP.w || L > uFar * (1. + 1.5 * smoothstep(8., 16., c.y))) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vR = normalize(vec3(-d.y, 0., d.x)); vS = iS;
   vP = c + vR * position.x * iP.w * 1.12 + vec3(0., position.y * iP.z * 1.02, 0.);
-  vQ = position; vT = vec2((iS.w + (position.x * (fract(iS.y * 7.) < .5 ? 1. : -1.) + 1.) * .5) / ${(KIND.length * VAR).toFixed(1)}, position.y);
+  vQ = position; float side = iS.w > 9.5 ? (dot(vR.xz, vec2(${(-Math.cos(WIND)).toFixed(3)}, ${Math.sin(WIND).toFixed(3)})) < 0. ? 1. : -1.) : fract(iS.y * 7.) < .5 ? 1. : -1.; vT = vec2((iS.w + (position.x * side + 1.) * .5) / ${(KIND.length * VAR).toFixed(1)}, position.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }`;
 const FF = /* glsl */`
@@ -164,7 +165,7 @@ export class Trees {
     rows.forEach((r, i) => {
       const k = r[4], x = r[0] / 10, y = r[1] / 10, v = rnd(i, 3) < .5 ? 0 : 1;
       this.a.set([x, -y, r[2] / 10, r[3] / 10 * (k === 3 || k === 5 ? 1 : 1.08)], i * 4); if (k === 3) this.a[i * 4 + 3] = Math.max(2.3, this.a[i * 4 + 3]);
-      this.s.set([rnd(i, 1) * 6.283, rnd(i, 2), rnd(i, 4) * 2 - 1, k * VAR + v], i * 4); this.kind[i] = k * VAR + v;
+      this.s.set([k === 5 ? WIND + (rnd(i, 1) - .5) * .9 : rnd(i, 1) * 6.283, rnd(i, 2), rnd(i, 4) * 2 - 1, k * VAR + v], i * 4); this.kind[i] = k * VAR + v;
       const c = Math.floor(x / 32) + ',' + Math.floor(y / 32); if (!this.cell.has(c)) this.cell.set(c, []); this.cell.get(c).push(i);
     });
     // ใบ: พลิกภาพให้ v ขึ้น (แถวบนของภาพ = v สูง)

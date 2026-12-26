@@ -5,13 +5,16 @@ import * as stadium from './stadium.js';
 import * as hill from './hill.js';
 import * as beach from './beach.js';
 import * as old from './old.js';
-const ALL = [court, stadium, hill, beach, old];
+import * as sala from './sala.js';
+const ALL = [court, stadium, hill, beach, old, sala];
 
 export const STYLE = {}, NAMES = [], ENTRY = new Set(), WATS = {}, CLEAR = [], MARKS = Object.assign({}, ...ALL.map(m => m.marks || {}));
 export const extras = () => [];
 /** ของปั้นทุกแห่ง: { x, y, big(B) ก่อพร้อมเมือง, mid(B) เห็นในระยะกลาง, near(B, S), plates[] ป้ายใหญ่ } */
-export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K)]; };
+export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K)]; };
 export const SOLIDS = ALL.flatMap(m => m.solid || []);
+/** พื้นยกระดับที่เดินขึ้นได้: { x0, y0, x1, y1, at(x, y) -> ระดับจริง หรือ null } */
+export const DECKS = ALL.flatMap(m => m.decks || []);
 /** ตัดของที่ระบบวางเองออกจากบริเวณที่ปั้นเอง */
 export function prune(d) {
   const K = ALL.map(m => m.keep).filter(Boolean), ok = (k, ...a) => K.every(m => !m[k] || m[k](...a));
