@@ -76,7 +76,7 @@ SHOPS = [
     ("N", "E", "", -1419.6, 1, "", "", "W", "plank", 0xf3f1ea, "none"),
     ("N", "E", "144", -1423.0, 1, "หมูสวรรค์ป้าจิ๋ว", "HOMEMADE SWEET PORK", "W", "sho", 0xb9d8c4, "red"),
     ("N", "E", "", -1427.4, 1, "ไดมอนด์เบเกอรี่", "DIAMOND BAKERY", "W", "caf", 0xece3cd, "white"),
-    ("N", "E", "", -1432.4, 1, "", "EP's CAFE PATISSERIE", "9", "caf", 0x8a3a35, "none", dict(w=5.6)),
+    ("N", "E", "", -1432.4, 1, "", "EP's CAFE PATISSERIE", "9", "caf", 0x74484a, "none", dict(w=5.6)),
     ("N", "E", "", -1446, 1, "ข้าวต้มเกาะไทย", "", "D", "tea", 0xe4e2da, "red"),
     ("N", "E", "", -1450.5, 1, "ฮับเซ่ง", "", "A", "tea", 0xe8e3d6, "black"),
     ("N", "E", "156", -1458, 1, "ชานางงาม", "NANG NGAM TEA", "B", "tea", 0xbfcfd4, "wood"),
@@ -114,15 +114,16 @@ SHOPS = [
     ("I", "W", "115", -1236.6, 1, "ดอท.บี ร้านหนังสือ", "dot.b", "P", "book", 0xe9d9d2, "white", dict(w=5.6)),
     ("I", "W", "117", -1243.6, 2, "บ้านนครใน", "BAN NAKHON NAI", "1", "fold", 0xf8f7f2, "none", dict(w=8.0)),
     ("I", "W", "", -1255.0, 2, "บ้านนครใน", "", "H", "fold", 0x3f3a37, "gold", dict(w=8.8, d=9.4)),
-    ("I", "W", "119", -1262.2, 1, "", "", "3", "gate", 0xb9b4a6, "none", dict(w=5.2)),
+    ("I", "W", "119", -1262.2, 1, "", "", "G", "gate", 0xb9b4a6, "none", dict(w=5.2)),
     ("O", "E", "", -1250.6, 2, "", "", "1", "fold", 0xf8f7f2, "none", dict(w=8.0)),
     ("O", "E", "", -1262.4, 2, "บ้านนครใน", "", "2", "fold", 0xe9e5da, "gold", dict(w=11.0, d=9.0, set=4.6)),
     ("I", "E", "116", -1253, 2, "คลื่นงาม", "KLEUN NGAM CAFE & STAY", "7", "caf", 0xf6f5f1, "white", dict(w=8.6)),
+    ("I", "E", "", -1275.4, 1, "", "", "D", "gate", 0xefe2b0, "none", dict(w=5.0, fl=1)),
     ("I", "E", "130", -1280.6, 1, "", "", "3", "house", 0xdcd7c8, "none", dict(w=5.4)),
     ("I", "E", "132", -1286.0, 1, "", "", "4", "fold", 0xf0d695, "none", dict(w=5.4)),
-    ("I", "E", "136", -1292.0, 1, "", "", "5", "gate", 0xf1efe4, "none", dict(w=5.6)),
+    ("I", "E", "136", -1292.0, 1, "", "", "5", "gate", 0xf1efe4, "none", dict(w=5.6, cut=("R", 2.3))),
     ("I", "W", "125", -1279, 1, "บ้านอ้ายเหลียน", "AI LIAN CHINA HOUSE", "0", "sho", 0xf4f0e6, "red", dict(w=6.2)),
-    ("I", "E", "", -1306.0, 2, "", "", "6", "house", 0xf5f3ee, "none", dict(w=8.4)),
+    ("I", "E", "", -1306.0, 2, "", "", "6", "house", 0xf5f3ee, "none", dict(w=8.4, cut=("L", 2.6))),
     ("I", "E", "138", -1313, 1, "ก๋วยเตี๋ยวเนื้อนครใน", "", "W", "tea", 0x84705a, "yellow"),
     ("I", "E", "144-146", -1320, 2, "", "LYN'S THE SHANGHAI CAFE", "A", "caf", 0xb9432f, "gold"),
     ("I", "E", "148", -1327, 1, "", "DARK BAR", "B", "glass", 0x3c3b3d, "black"),
@@ -159,10 +160,10 @@ SHOPS = [
     ("O", "E", "", -1102, 1, "ร้านพงศ์บาติก", "PHONG BATIK", "D", "sho", 0xd9e2e4, "blue"),
     ("O", "W", "39", -1200, 2, "", "TITAN PROJECT SPACE", "E", "glass", 0xe5e4df, "black"),
     ("O", "W", "47", -1183, 1, "ปลาอินทรีเค็ม ศรีโพธิ์ทอง", "", "W", "sho", 0x77695a, "yellow"),
-    ("O", "E", "", -1191.0, 1, "", "", "D", "gate", 0x8fc3e6, "none", dict(w=6.4)),
-    ("O", "E", "10/8", -1203, 2, "ร้านหมออัมพร", "KIN & SIP CAFE", "8", "caf", 0xf8f8f6, "none", dict(w=10.0, d=10.5)),
+    ("O", "E", "", -1194.3, 1, "", "", "D", "gate", 0x8fc3e6, "none", dict(w=6.4)),
+    ("O", "E", "10/8", -1203, 2, "ร้านหมออัมพร", "KIN & SIP CAFE", "8", "caf", 0xf8f8f6, "none", dict(w=10.0, d=10.5, cut=("R", 4.2, 1))),
     ("O", "W", "53", -1226, 2, "บ้านนครนอก", "BAAN NAKHON NOK", "B", "fold", 0xf3efe3, "gold"),
-    ("O", "E", "10/2", -1230, 1, "ก๋วยเตี๋ยวเป็ดตุ๋นยาจีน นครนอก เจ้าเก่า", "", "D", "tea", 0xe3e0d4, "yellow"),
+    ("O", "E", "10/2", -1219.8, 2, "ก๋วยเตี๋ยวเป็ดตุ๋นยาจีน นครนอก เจ้าเก่า", "", "C", "tea", 0xe6e4dc, "red", dict(w=8.6, d=11.6, cut=("L", 2.4))),
     ("O", "W", "55", -1237, 1, "", "STUDIO 55", "D", "caf", 0xd8dad8, "black"),
     ("O", "W", "61", -1246, 2, "มิสเตอร์ลี", "MR. LEE SEAVIEW RESTAURANT", "A", "tea", 0xe5dfd0, "red"),
     ("O", "W", "", -1256, 1, "", "CAFE DER SEE NAKORNNOK", "B", "caf", 0xd3dfe2, "wood"),
@@ -256,6 +257,16 @@ def frame(p, q, side_left):
     n = (-dy, dx) if side_left else (dy, -dx)            # ทิศเข้าหาตึก
     L = float(np.hypot(dx, dy))
     return ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), L, (n[0] / L, n[1] / L)
+
+
+def chamfer(o, side, c, arc=0):
+    """ตัดมุมแปลงหัวถนนตามภาพถ่ายจริง: เฉียง หรือโค้ง (arc) รัศมี c"""
+    a, s = np.radians(o["deg"]), 1 if side == "R" else -1
+    v, u = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]) * s
+    k = np.array([o["x"], o["y"]]) + u * o["w"] / 2
+    m = k - u * c - v * c
+    edge = [m + v * c * np.cos(t) + u * c * np.sin(t) for t in np.linspace(np.pi / 2, 0, 9)] if arc else [m + u * c, m + v * c]
+    return o["g"].difference(Polygon([m + v * (c + 1), k + u + v, m + u * (c + 1), *edge]))
 
 
 def plan(rows, lake, solid):
@@ -417,6 +428,8 @@ def plan(rows, lake, solid):
                             missed.append(SHOPS[i][5] or SHOPS[i][6] or SHOPS[i][7])
                         beside.clear()
                         continue
+                    if "cut" in opt(i):
+                        o["g"] = chamfer(o, *opt(i)["cut"])
                     o.update(shop=i, s0=u0, s1=u1, line=id(q))
                     lots.append(o)
     return lines, lots, sites, missed, opens, lane
@@ -453,10 +466,11 @@ def dress(lots, before):
             z = SHOPS[o["shop"]]
             grp = None
             kind = z[7]
-            fl = {"1": 3, "3": 3, "6": 3, "7": 4, "9": 3, "E": 3, "H": 1}.get(kind, 2)
+            fl = {"1": 3, "3": 3, "6": 3, "7": 4, "9": 3, "E": 3, "H": 1, "G": 3}.get(kind, 2)
+            fl = opt(o["shop"]).get("fl", fl)
             o.update(kind=kind, fl=fl, col=z[9], trim=pick(TRIM, h01(key, "t")), up=int(h01(key, "u") * 4), dh=h01(key, "h"), door=z[8], dc=pick(DOOR, h01(key, "dc")), first=True)
-        base = {"A": (3.25, 2.75), "B": (3.85, 3.6), "W": (3.05, 2.7), "D": (3.7, 3.35), "E": (3.8, 3.25), "1": (4.3, 3.9), "2": (3.0, 2.6), "3": (3.9, 3.75), "4": (3.9, 4.1), "5": (3.4, 2.9), "6": (3.7, 3.5), "7": (4.0, 3.6), "8": (4.2, 3.9), "9": (3.6, 3.2), "0": (3.9, 3.7), "P": (3.9, 3.6), "H": (3.1, 0)}[o["kind"]]
-        if o["kind"] in "0123456789PH":                   # ปั้นตามภาพถ่าย: ใช้ความสูงที่กำหนดพอดี
+        base = {"A": (3.25, 2.75), "B": (3.85, 3.6), "W": (3.05, 2.7), "D": (3.7, 3.35), "E": (3.8, 3.25), "1": (4.3, 3.9), "2": (3.0, 2.6), "3": (3.9, 3.75), "4": (3.9, 4.1), "5": (3.4, 2.9), "6": (3.7, 3.5), "7": (4.0, 3.6), "8": (4.2, 3.9), "9": (3.6, 3.2), "0": (3.9, 3.7), "P": (3.9, 3.6), "H": (3.1, 0), "C": (3.5, 2.9), "G": (3.5, 2.65)}[o["kind"]]
+        if o["kind"] in "0123456789PHCG":                   # ปั้นตามภาพถ่าย: ใช้ความสูงที่กำหนดพอดี
             o["dh"] = 0
         o["gh"] = base[0] + .35 * o["dh"]
         o["h"] = o["gh"] + (o["fl"] - 1) * (base[1] + .3 * o["dh"]) + (.55 if o["fl"] == 1 else 0)

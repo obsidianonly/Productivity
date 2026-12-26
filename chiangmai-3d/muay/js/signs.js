@@ -39,7 +39,7 @@ const FACE = ['Prompt', 'Kanit', 'Mitr'], TAIL = ', "Prompt", "Noto Sans Thai", 
 const VERT = /* glsl */`uniform mat4 viewMatrix, projectionMatrix; in vec3 position; in vec3 normal; in vec2 uv; in float glow; out vec3 vP; out vec3 vN; out vec2 vT; out float vG;
 void main() { vP = position; vN = normal; vT = uv; vG = glow; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const FRAG = /* glsl */`uniform sampler2D uTex; in vec3 vP; in vec3 vN; in vec2 vT; in float vG; out vec4 o;
-void main() { vec3 n = normalize(vN), a = pow(texture(uTex, vT).rgb, vec3(2.2)); o = vec4(tone(haze(lit(a, n, vP, 1., sunlight(vP, n)) + a * vG, vP)), 1.); }`;
+void main() { vec4 s = texture(uTex, vT); if (vG < -.5 && s.a < .42) discard; vec3 n = normalize(vN), a = pow(s.rgb, vec3(2.2)); o = vec4(tone(haze(lit(a, n, vP, 1., sunlight(vP, n)) + a * max(vG, 0.), vP)), 1.); }`;
 let mat = null;
 
 /** แผ่นรวมตัวหนังสือของป้ายทุกใบในช่องเมืองหนึ่งช่อง */
