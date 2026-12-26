@@ -4,6 +4,8 @@ import * as cm from './zones-cm.js';
 import * as sk from './sk/zones.js';
 const Z = SK ? sk : cm;
 export const { ZONES, CAMP, STATION, KRUS, WORDS, CALM } = Z;
+/** สถานที่น่าเดินที่กดไปได้จากหน้าแผนที่ (go = จุดยืนและทิศที่หันหน้า) */
+export const SIGHTS = Z.SIGHTS || [];
 export const ZONE = Object.fromEntries(ZONES.map(z => [z.id, z]));
 /** ทุกย่านของทุกเมือง (เซฟเดียวกัน) */
 export const EVERY = [...cm.ZONES, ...sk.ZONES];

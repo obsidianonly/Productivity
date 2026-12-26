@@ -51,8 +51,9 @@ export class Muang extends Wiang {
   ground(t, B, L) {
     super.ground(t, B, L); const ox = X0 + t.i * TILE, oy = Y0 + t.j * TILE, g = t.g || {};
     const each = (k, lay, col, dy = -.042, bias = -6, u = 2) => { for (const p of g[k] || []) this.poly(B, p.map(d => undelta(d, .01, ox, oy)), dy, lay, col, bias, u); };
-    each('wood', L('f_dirt'), hex(0x9a9468)); each('grass', L('f_grass'), WHITE); each('sand', L('f_sand'), hex(0xe6dcc4), -.050, -7, 3); each('bed', L('f_grass'), hex(0xb9a45c), -.030, -5);
+    each('wood', L('f_dirt'), hex(0x9a9468)); each('grass', L('f_grass'), WHITE); each('sand', L('f_sand'), hex(0xe6dcc4), -.050, -7, 3); each('bed', L('k_flow'), WHITE, -.030, -5);
     each('pitch', L('f_grass'), hex(0xa9c46a), -.030, -5, 3); each('track', L('plain'), hex(0xa8493a), -.030, -5); each('court', L('plain'), hex(0x4f7d6b), -.030, -5);
+    each('shrub', L('f_grass'), hex(0x7d9a4c), -.030, -5); each('lane', L('k_rub'), hex(0xd9a531), .012, 5); each('bike', L('k_rub'), hex(0x2f74b5), .012, 5); each('edge', L('plain'), hex(0xf2f0e8), .018, 6);
   }
   /** ระดับพื้นชั้นล่างของอาคารบนทางลาด: กึ่งกลางระหว่างดินต่ำสุดกับสูงสุดใต้ผนัง */
   base(b) { let lo = 1e9, hi = -1e9; const r = b.rings[0], m = r.length; for (let a = 0; a < m; a += 2) { const x = r[a], y = r[a + 1], p = r[(a + 2) % m], q = r[(a + 3) % m], n = max(1, ceil(hypot(p - x, q - y) / 4)); for (let k = 0; k < n; k++) { const h = land.at(x + (p - x) * k / n, y + (q - y) * k / n); lo = min(lo, h); hi = max(hi, h); } } b.lo = lo; b.slope = hi - lo > .05; return b.slope ? (lo + hi) / 2 : hi; }
@@ -72,7 +73,7 @@ export class Walk extends Street {
     super(city, { ...data, props: [...['city', 'wall', 'gate', 'fence', 'pole', 'wire', 'plate'].filter(k => !data.props.some(r => r[0] === k)).map(k => [k, 0, k === 'gate' || k === 'pole' ? 1e7 : [[1e9, 1e9, 1, 1]], 1e7, 0]), ...data.props] });   // ชนิดที่เมืองนี้ไม่มี: ใส่แถวว่างนอกแผนที่แทน
     for (const t of this.byTile.values()) { t.far = t.far.map(f => this.lay(f)); t.near = t.near.map(f => this.lay(f)); t.temple = t.temple.map(f => f.base === undefined ? this.lay(f) : this.stand(f, f.base)); }
     for (const o of sites(this)) {                          // สถานที่สำคัญ: ตัวใหญ่ก่อไปกับเมือง (เห็นไกล) รายละเอียดขึ้นเมื่อเข้าใกล้ ป้ายเป็นแผ่นแยก
-      const k = city.key(o.x, o.y), c = city.tiles.get(k); if (o.big && c) (c.big ||= []).push(o.big); if (o.mid) this.add(o.x, o.y, o.mid, 'temple'); if (o.near) this.add(o.x, o.y, o.near, false); if (o.plates) (this.add(o.x, o.y, () => {}, 'temple').plates ||= []).push(...o.plates);
+      const k = city.key(o.x, o.y), c = city.tiles.get(k); if (o.big && c) (c.big ||= []).push(o.big); if (o.mid) this.add(o.x, o.y, o.mid, 'temple'); if (o.far) this.add(o.x, o.y, o.far); if (o.near) this.add(o.x, o.y, o.near, false); if (o.plates) (this.add(o.x, o.y, () => {}, 'temple').plates ||= []).push(...o.plates);
     }
     const add = this.add; this.add = (x, y, fn, lod = 'far') => add(x, y, lod === 'temple' ? this.stand(fn, fn.base ?? land.at(x, y)) : this.lay(fn), lod);
   }

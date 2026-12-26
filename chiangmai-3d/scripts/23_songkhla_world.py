@@ -113,6 +113,29 @@ def stairs(rows):
     return sorted((r for r in rows if r["h"] == "steps" and r["g"].intersects(shapely.box(-800, -80, -380, 300))), key=lambda r: r["g"].length)[-2:]
 
 
+# ทางวิ่ง (ยางสีเหลือง) และเลนจักรยาน (สีฟ้า) รอบสวนสาธารณะเมืองสงขลา ตามเลขเส้นทางใน OSM
+RUN = {f"way/{i}" for i in (816026153, 816026154, 816026155, 816026156, 816026157, 816026158, 816026159, 979913202)}
+BIKE = {f"way/{i}" for i in (1004608922, 1004608923, 1004608924, 1004608925, 1004608926)}
+PARK = shapely.box(280, -40, 700, 520)
+
+
+def lanes(rows):
+    """ผิวทางวิ่ง เลนจักรยาน และเส้นขอบขาว"""
+    run, bike = (shapely.union_all([r["g"] for r in rows if r["id"] in q]).buffer(1.95, cap_style="flat", quad_segs=4).simplify(.05) for q in (RUN, BIKE))
+    run = run.difference(bike.buffer(-1.6))
+    bike = bike.difference(run)
+    return dict(lane=run, bike=bike, edge=shapely.union_all([run.boundary, bike.boundary]).buffer(.05, cap_style="flat").simplify(.02))
+
+
+def park(rows):
+    """แนวกลางทางวิ่ง เลนจักรยาน และแปลงดอกไม้ของสวน ให้เกมวางเสาไฟ ม้านั่ง สัญลักษณ์บนพื้น และต้นไม้ดอก"""
+    pts = lambda c: [round(float(v), 1) for a in c for v in a[:2]]
+    way = lambda q: [pts(shapely.simplify(g, .15).coords) for g in W.merged(shapely.union_all([r["g"] for r in rows if r["id"] in q])) if g.length > 20]
+    patch = lambda q, k: [pts(shapely.simplify(p, .25).exterior.coords[:-1]) for r in q if r["class"] == k and r["g"].intersects(PARK) for p in polygons(fix(r["g"]).intersection(PARK)) if p.area > 12]
+    walk = {r["id"] for r in rows if r["foot"] and r["g"].within(PARK)} - RUN - BIKE
+    return dict(run=way(RUN), bike=way(BIKE), walk=way(walk), beds=patch(USE, "flowerbed"), shrubs=patch(LAND, "scrub"))
+
+
 def climbs(rows):
     """บันไดขึ้นเขาตังกวนสองเส้น เรียงจุดจากล่างขึ้นบน: 0 = ช่วงท้าย 1 = ช่วงยาว"""
     st = [r["g"] for r in stairs(rows)]
@@ -308,7 +331,7 @@ def wats():
     return out
 
 
-def extra_ground(S):
+def extra_ground(S, more):
     """ผิวพื้นเพิ่มของเมืองชายทะเล: ทราย หญ้า ป่า สนาม ลู่วิ่ง แปลงดอกไม้"""
     pick = lambda rows, *k: shapely.union_all([fix(r["g"]) for r in rows if r["class"] in k and "Polygon" in r["g"].geom_type and r["g"].intersects(W.ZONE)])
     pitch = pick([r for r in USE if r["g"].area > 3000], "pitch")
@@ -319,6 +342,12 @@ def extra_ground(S):
     layer["grass"] = layer["grass"].difference(shapely.union_all([layer["wood"], layer["sand"]]))
     layer["wood"] = layer["wood"].difference(layer["sand"])
     layer["sand"] = layer["sand"].difference(LAKE)
+    layer |= more
+    layer["shrub"] = pick(LAND, "scrub").intersection(PARK)              # พุ่มไม้ประดับในสวน ไม่ใช่ดินรก
+    layer["wood"] = layer["wood"].difference(PARK)
+    rubber = shapely.union_all([more["lane"], more["bike"]])
+    for k in ("bed", "wood", "pitch", "shrub"):
+        layer[k] = layer[k].difference(rubber)
     n = {}
     for (i, j), box in W.tiles():
         for k, g in layer.items():
@@ -336,7 +365,7 @@ def stage1():
     rows = W.road_table([b for b in osm if b["tag"] not in ("grandstand", "stadium")])
     body = shapely.union_all([b["g"] for b in B if b["g"].intersects(LAKE)])
     water = shapely.union_all([LAKE.difference(body.buffer(0.2)), *PONDS]).intersection(W.ZONE.buffer(60))
-    own = stairs(rows)                                   # บันไดขึ้นเขาปั้นเองในเกม (climb.js) ไม่ต้องมีผิวทางเท้า
+    own = stairs(rows) + [r for r in rows if r["id"] in RUN | BIKE]     # บันไดขึ้นเขาปั้นเองในเกม (climb.js) ทางวิ่งในสวนใช้ผิวยาง ไม่ต้องมีผิวทางเท้า
     S = W.surfaces([r for r in rows if not any(r is q for q in own)], osm, water)
     say("ผิวพื้น", {k: round(sum(p.area for t in S.values() for p in t.get(k, []))) for k in ("major", "asph", "conc", "pave", "dirt", "walk", "plaza", "foot", "water")})
     blds = osm + fill(osm, ml, [p.buffer(0.2) for t in S.values() for k, v in t.items() if k != "water" for p in v])
@@ -356,7 +385,7 @@ def stage1():
     for b in blds:                                       # ความสูงจาก Overture ถ้ามี และเจดีย์ใช้ความสูงที่วัดได้
         if (b.get("role") or {}).get("k") == "chedi" and not b["role"]["h"]:
             b["role"]["h"] = max(14.0, b["H"])
-    extra_ground(S)
+    extra_ground(S, lanes(rows))
     say("แบบอาคาร", np.bincount([b["st"] for b in blds if b["inside"]]), "ในพื้นที่เล่น", sum(b["inside"] for b in blds))
     return blds, rows, S, w, pois, z, path
 
@@ -483,7 +512,7 @@ def export(D):
         key[k] = hit and hit[2]
     coast = [W.delta(np.asarray(shapely.simplify(q, 0.5).coords)) for q in W.merged(OCEAN.boundary.intersection(shapely.box(GX0, GY0, GX1, GY1)))]
     (OUT / "keys.json").write_text(json.dumps(dict(build=key, coast=coast, steps=[dict(w=round(r["w"], 2), p=[round(float(v), 2) for a in shapely.simplify(r["g"], 0.1).coords for v in a[:2]]) for r, _, _ in D["path"] if r["h"] == "steps"],
-                                                    rest=[{k: v for k, v in r.items() if k != "g"} for r in rests([p[0] for p in D["path"]])]), separators=(",", ":")))
+                                                    rest=[{k: v for k, v in r.items() if k != "g"} for r in rests([p[0] for p in D["path"]])], park=park(D["rows"])), separators=(",", ":")))
     say("อาคารที่ปั้นพิเศษ", key)
 
 

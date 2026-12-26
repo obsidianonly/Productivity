@@ -28,7 +28,7 @@ export class Kit {
   /** กรอบย่อย: จุดเริ่ม (u, v) หมุน q ครั้งละ 90 องศา */
   sub(F, u, v, q = 0, z = 0) { const p = F.P(u, v, 0), d = q * PI / 2, c = round(cos(d)), s = round(sin(d)), ux = F.ux * c + F.uy * s, uy = F.uy * c - F.ux * s, a = Math.atan2(-ux, uy) * 180 / PI; return this.at(p[0], -p[2], a, (F.z || 0) + z); }
   /** สี่เหลี่ยมที่หันออกตามทิศ h เสมอ */
-  face(B, a, b, c, d, uv, l, col, h) { const n = cross(a, b, d); if (n[0] * h[0] + n[1] * h[1] + n[2] * h[2] < 0) B.quad(b, a, d, c, [uv[2], uv[1], uv[0], uv[3]], l, col); else B.quad(a, b, c, d, uv, l, col); }
+  face(B, a, b, c, d, uv, l, col, h) { let n = cross(a, b, d); if (!(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] > .5)) n = cross(a, b, c); if (n[0] * h[0] + n[1] * h[1] + n[2] * h[2] < 0) B.quad(b, a, d, c, [uv[2], uv[1], uv[0], uv[3]], l, col, 0, [-n[0], -n[1], -n[2]]); else B.quad(a, b, c, d, uv, l, col, 0, n); }
   /** ผนังตรงจาก a ไป b (u, v) แบ่งช่องกว้าง bay เมตร ใช้ลายเดียว */
   wall(B, F, a, b, z0, z1, l, c, bay = 4, fl = 1) { F.wall(B, a, b, z0, z1, l, c, max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / bay)), fl); }
   /** ผนังล้อมสี่เหลี่ยม (u0..u1, v0..v1) */
