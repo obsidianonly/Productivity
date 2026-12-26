@@ -18,8 +18,8 @@ const inSeg = (g, x, y, m = 0) => { const [t, v] = loc(g, x, y); return t >= -g.
 /** ลานพัก: กรอบที่จุดบนทาง u ตามทาง v ขวามือ (ตัวสุดท้ายเป็นแค่จุดต่อบันไดหน้าศาลา ไม่มีกำแพง) */
 export const YARD = REST.map((q, i) => ({ ...q, i, bare: i === 4, ux: cos(q.deg * PI / 180), uy: sin(q.deg * PI / 180), L: 0, e0: 0, e1: 0 }));
 const inYard = (q, x, y, m = 0) => { const [u, v] = loc(q, x, y); return u >= q.u[0] - m && u <= q.u[1] + m && v >= q.v[0] - m && v <= q.v[1] + m; };
-/** ช่วงที่ไม่ต้องมีราว: ลานราบหน้าศาลาพระวิหารแดง */
-const OPEN = [[1, 297, 341.5]];
+/** ช่วงที่ไม่ต้องมีราวและพื้นทาง: ลานศาลาพระวิหารแดง (ทางอิฐอยู่ใน red.js) */
+const OPEN = [[1, 298.4, 341.5]];
 
 // ---------------------------------------------------------------- ขอบทาง: ราวบันไดและกำแพงรอบลาน (รวมพื้นที่ที่ซ้อนกันให้เป็นผืนเดียว)
 const RUNS = [];
@@ -72,12 +72,12 @@ const styleOf = (r, s) => r === 0 ? 'naga' : s < 79 ? 'naga' : s < 300 ? 'old' :
 export function climb(K) {
   const L = K.L, P = K.P, stepL = L('k_step'), cem = L('k_cem'), stone = L('f_stone'), pave = L('k_pave'), V = (x, y, z) => [x, z, -y], out = [], nrm = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
   const flat = (B, q, u0, u1, v0, v1, z, l, c, k = 1) => { const p = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => V(...P2(q, u, v), z)); K.face(B, ...p, [0, 0, (u1 - u0) / k, (v1 - v0) / k], l, c, [0, 1, 0]); };
-  const floorOf = q => q.i === 3 ? [cem, hex(0xc9b698)] : q.bare ? [cem, STEPC] : [pave, hex(0xb98f78)];
+  const floorOf = q => q.i === 3 ? [cem, hex(0xc9b698)] : q.bare ? [pave, hex(0xa9604b)] : [pave, hex(0xb98f78)];
   // ลูกขั้นและชานพักของแต่ละท่อน
-  const treads = (B, r, piece) => {
+  const treads = (B, r, piece, lo0 = -1, hi0 = 1e9) => {
     const { a, b, za, zb } = piece, st = styleOf(r, (a + b) / 2), old = st === 'old', q0 = piece.y >= 0 && YARD[piece.y], l = q0 ? floorOf(q0)[0] : old ? stepL : cem, c = q0 ? floorOf(q0)[1] : old ? WHITE : STEPC;
     for (const g of SEG[r]) {
-      let t0 = max(a, g.s) - g.s, t1 = min(b, g.s + g.L) - g.s; if (t1 - t0 < .02) continue; const d = zb - za;
+      let t0 = max(a, g.s, lo0) - g.s, t1 = min(b, g.s + g.L, hi0) - g.s; if (t1 - t0 < .02) continue; const d = zb - za;
       if (piece.flat || abs(d) < .05) { if (piece.flat) { if (t0 < .05) t0 = -g.e0; if (g.L - t1 < .05) t1 = g.L + g.e1; } flat(B, g, t0, t1, -HW, HW, (za + zb) / 2 - (g.i & 1 ? .012 : 0) - (q0 ? .02 : 0), l, c, q0 ? 1.2 : 1); continue; }
       const n = max(1, round(abs(d) / .168)), w = (b - a) / n, h = d / n;
       for (let j = 0; j < n; j++) { const s = a + j * w - g.s, z = za + (j + .5) * h; if (s + w < t0 - .001 || s > t1 + .001) continue; const x0 = max(s, t0), x1 = min(s + w, t1); flat(B, g, x0, x1, -HW, HW, z, l, c); const e = d > 0 ? s : s + w, lo = z - abs(h) * (j === 0 || j === n - 1 ? 1 : 1) - .02; if (e < t0 - .01 || e > t1 + .01) continue; const A = P2(g, e, -HW), D = P2(g, e, HW), k = d > 0 ? -1 : 1; K.face(B, V(...A, lo), V(...D, lo), V(...D, z), V(...A, z), [0, 0, HW * 2, .17], l, old ? hex(0xd0d0d0) : hex(0x9b866c), [g.ux * k, 0, -g.uy * k]); if (!old) { const A2 = P2(g, e - k * .05, -HW), D2 = P2(g, e - k * .05, HW); K.face(B, V(...A, z + .004), V(...D, z + .004), V(...D2, z + .004), V(...A2, z + .004), [0, 0, 1, .1], P, NOSE, [0, 1, 0]); } }
@@ -152,7 +152,7 @@ export function climb(K) {
   };
 
   // แบ่งเป็นท่อนตามระยะทาง ให้เปิดปิดตามระยะมองเห็น
-  for (const r of [0, 1]) for (const p of prof(r).K) { const m = (p.a + p.b) / 2, g = segAt(r, m), [x, y] = P2(g, m - g.s, 0); out.push({ x, y, mid: B => treads(B, r, p) }); }
+  for (const r of [0, 1]) for (const p of prof(r).K) { const m = (p.a + p.b) / 2, g = segAt(r, m), [x, y] = P2(g, m - g.s, 0); const cut = OPEN.find(o => o[0] === r); out.push({ x, y, mid: B => cut && p.b > cut[1] && p.a < cut[2] ? (treads(B, r, p, -1, cut[1] + 1.6), treads(B, r, p, cut[2] - 2.2)) : treads(B, r, p) }); }
   for (const run of RUNS) out.push({ x: (run.a[0] + run.b[0]) / 2, y: (run.a[1] + run.b[1]) / 2, mid: B => rail(B, run) });
   for (const q of YARD) out.push({ x: q.x, y: q.y, mid: yard(q) });
   for (const r of [0, 1]) for (let s = 8; s < LEN[r] - 4; s += 11) { const g = segAt(r, s), t = s - g.s; out.push({ x: P2(g, t, 0)[0], y: P2(g, t, 0)[1], near: B => litter(B, g, 26, round(s * 13 + r * 7) + 3, a => clamp(t + (a - .5) * 11, 0, g.L), a => { const k = a * 2 - 1; return Math.sign(k) * (HW - .15 - (1 - abs(k)) ** 2 * 1.6); }, u => prof(r).at(g.s + u) + .05) }); }

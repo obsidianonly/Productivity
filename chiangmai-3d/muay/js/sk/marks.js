@@ -14,12 +14,13 @@ import * as shrine from './shrine.js';
 import * as street from './street.js';
 import * as gate from './gate.js';
 import * as mill from './mill.js';
-const ALL = [court, stadium, hill, beach, old, sala, climb, foot, park, town, shrine, street, gate, mill];
+import * as red from './red.js';
+const ALL = [court, stadium, hill, beach, old, sala, climb, foot, park, town, shrine, street, gate, mill, red];
 
 export const STYLE = {}, NAMES = [], ENTRY = new Set(), WATS = {}, CLEAR = [], MARKS = Object.assign({}, ...ALL.map(m => m.marks || {}));
 export const extras = () => [];
 /** ของปั้นทุกแห่ง: { x, y, big(B) ก่อพร้อมเมือง, mid(B) เห็นในระยะกลาง, far(B) เห็นในระยะ 300 ม., near(B, S), plates[] ป้ายใหญ่ } */
-export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K), ...climb.climb(K), ...foot.foot(K), ...park.park(K), ...town.town(K), ...shrine.shrine(K), ...street.street(K), ...gate.gate(K), ...mill.mill(K)]; };
+export const sites = S => { const K = new Kit(S); return [...court.court(K), ...stadium.stadium(K), ...hill.hill(K), ...beach.beach(K), ...old.old(K), ...sala.sala(K), ...climb.climb(K), ...foot.foot(K), ...park.park(K), ...town.town(K), ...shrine.shrine(K), ...street.street(K), ...gate.gate(K), ...mill.mill(K), ...red.red(K)]; };
 export const SOLIDS = ALL.flatMap(m => m.solid || []);
 /** พื้นยกระดับที่เดินขึ้นได้: { x0, y0, x1, y1, at(x, y) -> ระดับจริง หรือ null } */
 export const DECKS = ALL.flatMap(m => m.decks || []);

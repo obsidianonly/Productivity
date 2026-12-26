@@ -1,0 +1,146 @@
+// ศาลาพระวิหารแดง พลับพลาก่ออิฐแบบยุโรปบนไหล่เขาตังกวน: ซุ้มโค้งแหลม เสาอิงแดงคาดเส้นครีม หน้าบันสามเหลี่ยม มุขสองข้าง
+// ด้านหน้าและด้านหลังปั้นตามภาพถ่ายใน Wikimedia Commons (ใช้ดูเป็นแบบเท่านั้น) ด้านข้าง ข้างใน และรั้วรอบลานออกแบบต่อให้เข้ากัน ไม่ได้วัดจากของจริง
+import { hex } from '../../../game/js/buf.js';
+import { land } from '../land.js';
+import { at, line, slab, local } from './kit.js';
+
+const { PI, sin, cos, asin, acos, abs, min, max, hypot, round, sign, atan2 } = Math, C = [-497.047, 148.695], DEG = 203.9, Z0 = 61.5;
+/** แกน v ชี้ลงบันไดด้านถนนราชดำเนินใน (หน้าอาคาร) u ไปทางขวาของคนที่ยืนมองหน้าอาคาร z = 0 คือระดับลาน */
+export const F = at(...C, DEG, Z0);
+/** พื้น พนักลูกกรง ฐานโค้ง ยอดโค้ง หลังบัว | ครึ่งกว้าง ครึ่งยาว ระยะยื่นมุข ขอบในมุข */
+const FL = .80, RAIL = 1.80, SPR = 3.0, APX = 4.30, WT = 5.92, W = 5.4, L = 8, M = 1.4, IN = 2.64, TC = (W + IN) / 2, BAY = 3.2;
+/** ลาน: ขอบซ้ายขวา หลัง หน้า */
+const YU = [-11.4, 12.4], YV = [-9.7, 17.6], ROAD = [8.8, 11.5];
+const RED = hex(0xa8342a), DEEP = hex(0x8c1d20), CREAM = hex(0xded7c0), JOIN = hex(0xcfc3aa), OLDC = hex(0xb7ae98), SOOT = hex(0x6f695e), BRICK = hex(0xc46c4a), PINKB = hex(0xc47a62), INB = hex(0xab6d54), GLASS = hex(0x8a948d), GOLD = hex(0xe0a93e, 1), GL = [251, 1, 251, 1], DARK = hex(0x231c1a), UP = [0, 1, 0], DN = [0, -1, 0];
+const G = (u, v) => land.at(...F.o(u, v)) - Z0;
+
+// ---------------------------------------------------------------- เส้นโค้ง
+/** โค้งแหลมจากซ้ายไปขวา กว้าง w ฐาน zs ยอด za ขยายออกนอกช่อง e */
+const lancet = (c, w, zs, za, e = 0, n = 5) => { const h = za - zs, R = (w * w / 4 + h * h) / w, r = R + e, t1 = acos((R - w / 2) / r), A = []; for (let i = 0; i <= n; i++) { const t = t1 * i / n; A.push([c - w / 2 + R - r * cos(t), zs + r * sin(t)]); } for (let i = n - 1; i >= 0; i--) A.push([2 * c - A[i][0], A[i][1]]); return A; };
+/** โค้งตื้นแบบช่องหน้าต่าง */
+const bow = (c, w, zs, h, e = 0, n = 3) => { const R = (w * w / 4 + h * h) / (2 * h), a = asin(w / 2 / R); return Array.from({ length: 2 * n + 1 }, (_, i) => { const t = -a + a * i / n; return [c + (R + e) * sin(t), zs - R + h + (R + e) * cos(t)]; }); };
+const area = p => p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0);
+
+export function red(K) {
+  const P = K.P, LL = K.L.bind(K), brick = LL('f_paver'), paint = LL('w_plain_a'), cem = LL('k_cem'), china = LL('r_china'), nv = (H, u, v, z = 0) => { const a = H.P(0, 0, 0), b = H.P(u, v, z); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+  /** แผ่นหลายเหลี่ยมนูน (u, z) บนระนาบ v คงที่ หันไปทาง e ลายไม่บิด */
+  const plane = (B, H, v, p, l, c, e = 1, s = 2.4, t = 1.5) => { const a = area(p); if (abs(a) < 1e-5) return; const n = nv(H, 0, e), flip = a * e < 0; B.need(p.length, (p.length - 2) * 3); const k = B.n; for (const [u, z] of p) B.v(...H.P(u, v, z), ...n, u / s, z / t, l, c); for (let i = 1; i + 1 < p.length; i++) flip ? B.tri(k, k + i + 1, k + i) : B.tri(k, k + i, k + i + 1); };
+  /** แท่งหน้าตัดหลายเหลี่ยม (u, z) ยืดตามแนว v จาก a ถึง b (caps 1 = หน้า 2 = หลัง) */
+  const prism = (B, H, p, a, b, l, c, caps = 1, edge = c) => { if (area(p) < 0) p = [...p].reverse(); if (caps & 1) plane(B, H, b, p, l, c, 1); if (caps & 2) plane(B, H, a, p, l, c, -1); p.forEach((q, i) => { const r = p[(i + 1) % p.length], d = hypot(r[0] - q[0], r[1] - q[1]); if (d > .01) K.face(B, H.P(q[0], b, q[1]), H.P(q[0], a, q[1]), H.P(r[0], a, r[1]), H.P(r[0], b, r[1]), [0, 0, (b - a) / 2.4, d / 2.4], l, edge, nv(H, r[1] - q[1], 0, q[0] - r[0])); }); };
+  /** ผืนหลังคา: จุด [u, v, z] เรียงรอบ (a, b) = ทิศขึ้นหลังคา ลอนกระเบื้องวิ่งตามทางลาด */
+  const tiles = (B, H, p, [a, b], c = SOOT, s = 2.6) => { const Q = p.map(q => H.P(...q)), x = Q[1].map((k, i) => k - Q[0][i]), y = Q[2].map((k, i) => k - Q[0][i]); let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const d = hypot(...n), up = n[1] > 0; n = n.map(k => k / d * (up ? 1 : -1)); B.need(p.length, (p.length - 2) * 3); const k = B.n; p.forEach((q, i) => B.v(...Q[i], ...n, (a * q[1] - b * q[0]) / s, (a * q[0] + b * q[1]) / n[1] / s, china, c)); for (let i = 1; i + 1 < p.length; i++) up ? B.tri(k, k + i, k + i + 1) : B.tri(k, k + i + 1, k + i); };
+  /** กำแพงหนึ่งหน้าเจาะช่อง: ช่อง = { c กลาง, w กว้าง, z ขอบล่าง, top เส้นโค้งบน } */
+  const pierced = (B, H, v, u0, u1, z0, z1, ops, l, c, e) => { let u = u0; for (const o of [...ops].sort((a, b) => a.c - b.c)) { const a = o.c - o.w / 2, b = o.c + o.w / 2; plane(B, H, v, [[u, z0], [a, z0], [a, z1], [u, z1]], l, c, e); if (o.z > z0 + .01) plane(B, H, v, [[a, z0], [b, z0], [b, o.z], [a, o.z]], l, c, e); for (let i = 0; i + 1 < o.top.length; i++) { const p = o.top[i], q = o.top[i + 1]; plane(B, H, v, [p, q, [q[0], z1], [p[0], z1]], l, c, e); } u = b; } plane(B, H, v, [[u, z0], [u1, z0], [u1, z1], [u, z1]], l, c, e); };
+  /** ความหนาของช่อง: วงกบข้าง ท้องโค้ง และธรณี ระหว่างระนาบ va < vb */
+  const reveal = (B, H, o, va, vb, l, c) => { const zs = o.top[0][1]; for (const s of [1, -1]) { const x = o.c - s * o.w / 2; K.face(B, H.P(x, va, o.z), H.P(x, vb, o.z), H.P(x, vb, zs), H.P(x, va, zs), [0, 0, (vb - va) / 2.4, (zs - o.z) / 2.4], l, c, nv(H, s, 0)); } for (let i = 0; i + 1 < o.top.length; i++) { const p = o.top[i], q = o.top[i + 1]; K.face(B, H.P(p[0], va, p[1]), H.P(q[0], va, q[1]), H.P(q[0], vb, q[1]), H.P(p[0], vb, p[1]), [0, 0, .1, .2], l, c, nv(H, o.c - (p[0] + q[0]) / 2, 0, zs - .3 - (p[1] + q[1]) / 2)); } if (o.z > FL + .05 && o.z < zs - .01) K.face(B, H.P(o.c - o.w / 2, va, o.z), H.P(o.c + o.w / 2, va, o.z), H.P(o.c + o.w / 2, vb, o.z), H.P(o.c - o.w / 2, vb, o.z), [0, 0, .4, .2], l, c, UP); };
+  /** แถบคิ้วตามเส้นโค้ง ระหว่างระยะขยาย e0 กับ e1 */
+  const band = (B, H, v, f, e0, e1, l, c, e = 1) => { const a = f(e0), b = f(e1); for (let i = 0; i + 1 < a.length; i++) plane(B, H, v, [a[i], a[i + 1], b[i + 1], b[i]], l, c, e); };
+  const pointed = (c, w, za = APX) => ({ c, w, z: FL, out: .02, top: lancet(c, w, SPR, za), f: e => lancet(c, w, SPR, za, e) }), window_ = c => ({ c, w: 1.02, out: .05, z: RAIL, top: bow(c, 1.02, 3.06, .16) });
+
+  // ---------- ชิ้นประดับ
+  /** เสาอิงแดงคาดเส้นปูนครีมทุก 30 ซม. กึ่งกลางที่ (u, v) */
+  const pil = (B, D, H, u, v, w, d, z0, z1, face = 11) => { H.box(B, u, v, z0, w, z1 - z0, d, paint, RED, 2.4, face); if (D) for (let z = z0 + .30; z < z1 - .12; z += .30) H.box(D, u, v, z, w + .02, .022, d + .02, P, JOIN, 2, face); };
+  const cap = (B, H, u, v, w, d, z, face = 15) => { H.box(B, u, v, z - .15, w + .10, .09, d + .10, P, CREAM, 2, face | 32); H.box(B, u, v, z - .06, w + .20, .07, d + .20, P, CREAM, 2, face | 48); };
+  /** พนักลูกกรงเจาะช่องยาวปลายมน n ช่อง ระหว่าง u0 ถึง u1 */
+  const slots = (B, H, u0, u1, v, z0, n, d = .18) => {
+    const w = u1 - u0, c = (u0 + u1) / 2, h = RAIL - FL, a = z0 + .14, b = z0 + h - .15, p = w / n, r = min(.075, p * .27); H.box(B, c, v, z0, w, .14, d + .08, P, CREAM, 2, 21); H.box(B, c, v, b, w, .15, d + .14, P, CREAM, 2, 53);
+    const E = [[0, a + .09], [r * .7, a + .09 + r * .3], [r, a + .09 + r], [r, b - .09 - r], [r * .7, b - .09 - r * .3], [0, b - .09]];
+    for (const e of [1, -1]) { const y = v + e * d / 2; plane(B, H, y, [[u0, a], [u1, a], [u1, a + .09], [u0, a + .09]], P, RED, e); plane(B, H, y, [[u0, b - .09], [u1, b - .09], [u1, b], [u0, b]], P, RED, e); for (let i = 0; i < n; i++) { const m = u0 + (i + .5) * p; for (const s of [1, -1]) for (let j = 0; j < 5; j++) plane(B, H, y, [[m + s * E[j][0], E[j][1]], [m + s * p / 2, E[j][1]], [m + s * p / 2, E[j + 1][1]], [m + s * E[j + 1][0], E[j + 1][1]]], P, RED, e); } }
+    for (let i = 0; i < n; i++) { const m = u0 + (i + .5) * p; for (const s of [1, -1]) K.face(B, H.P(m + s * r, v - d / 2, E[2][1]), H.P(m + s * r, v + d / 2, E[2][1]), H.P(m + s * r, v + d / 2, E[3][1]), H.P(m + s * r, v - d / 2, E[3][1]), [0, 0, .1, .2], P, DEEP, nv(H, -s, 0)); K.face(B, H.P(m - r, v - d / 2, a + .10), H.P(m + r, v - d / 2, a + .10), H.P(m + r, v + d / 2, a + .10), H.P(m - r, v + d / 2, a + .10), [0, 0, .1, .1], P, DEEP, UP); }
+  };
+  /** หน้าต่างกรอบแดง คิ้วครีม ลิ่มยอด และหน้าบันสามเหลี่ยมเล็กเหนือช่อง */
+  const frame = (B, H, c) => { for (const s of [1, -1]) plane(B, H, .05, [[c + s * .51, RAIL], [c + s * .72, RAIL], [c + s * .72, 3.42], [c + s * .51, 3.42]], paint, RED); const t = bow(c, 1.02, 3.06, .16); for (let i = 0; i + 1 < t.length; i++) plane(B, H, .05, [t[i], t[i + 1], [t[i + 1][0], 3.42], [t[i][0], 3.42]], paint, RED); for (const s of [1, -1]) K.face(B, H.P(c + s * .72, 0, RAIL), H.P(c + s * .72, .05, RAIL), H.P(c + s * .72, .05, 3.42), H.P(c + s * .72, 0, 3.42), [0, 0, .1, .6], P, RED, nv(H, s, 0)); prism(B, H, [[c - .07, 3.18], [c + .07, 3.18], [c + .10, 3.42], [c - .10, 3.42]], 0, .10, P, CREAM);
+    H.box(B, c, .06, 3.42, 1.52, .10, .14, P, CREAM, 2, 59); H.box(B, c, .05, 3.52, 1.44, .14, .10, paint, RED, 2.4, 11); H.box(B, c, .08, 3.66, 1.66, .10, .18, P, CREAM, 2, 59); plane(B, H, .05, [[c - .72, 3.76], [c + .72, 3.76], [c, 4.17]], P, DEEP); for (const s of [1, -1]) prism(B, H, [[c + s * .86, 3.76], [c + s * .62, 3.76], [c, 4.13], [c, 4.28]], 0, .17, P, CREAM); };
+  /** บัวหัวกำแพงยาวตามแนว: คิ้วครีม แนวอิฐ แล้วบัวซ้อนสามชั้น ปลายยื่น x0 x1 ให้มุมชนกันพอดี */
+  const crown = (B, H, u0, u1, x0 = 1, x1 = 1) => { for (const [z, h, d, c] of [[5.10, .07, .06, CREAM], [5.17, .12, .10, CREAM], [5.48, .12, .12, CREAM], [5.60, .16, .24, OLDC], [5.76, .08, .32, CREAM], [5.84, .08, .36, SOOT]]) { const a = u0 - d * x0, b = u1 + d * x1; H.box(B, (a + b) / 2, d / 2 - .02, z, b - a, h, d + .04, P, c, 2, 59); } };
+  /** ปูนปั้นรับคิ้วเหนือเสาสองต้นกลาง */
+  const bracket = (B, H, u) => { H.box(B, u, .10, 4.98, .44, .12, .20, P, CREAM, 2, 59); H.box(B, u, .07, 4.86, .32, .12, .14, P, CREAM, 2, 59); K.turnup(B, H, u, .03, 4.42, [[.02, 0], [.05, .06], [.045, .12], [.11, .24], [.15, .36], [.16, .44]], 8, P, CREAM); for (const s of [1, -1]) K.turnup(B, H, u + s * .15, .06, 4.66, [[0, 0], [.07, .03], [.09, .10], [.07, .17], [0, .20]], 7, P, CREAM); };
+
+  // ---------- ตัวอาคาร
+  const FC = K.sub(F, 0, L), FR = K.sub(F, 0, -L, 2), FT = [1, -1].map(s => K.sub(F, s * TC, L + M)), FS = [1, -1].map(s => K.sub(F, s * W, 0, s > 0 ? 3 : 1)), way = H => sign(local(F, ...H.o(1, 0))[1] - local(F, ...H.o(0, 0))[1]);
+  const FRONT = [pointed(0, 1.40), pointed(1.89, 1.10), pointed(-1.89, 1.10)], REAR = [...FRONT, window_(TC), window_(-TC)], SIDE = [-2, -1, 0, 1, 2].map(i => pointed(i * BAY, 1.36));
+  /** ผนังหนึ่งด้าน: หน้านอกอิฐ หน้าในอิฐหม่น ช่องทะลุ */
+  const wall = (B, H, u0, u1, ops, t = .42, i0 = 0, i1 = 0) => { pierced(B, H, 0, u0, u1, FL, WT, ops, brick, BRICK, 1); pierced(B, H, -t, u0 + i0, u1 - i1, FL, 5.62, ops, brick, INB, -1); for (const o of ops) reveal(B, H, o, -t, o.out, paint, RED); };
+  const body = B => {
+    // ฐาน
+    for (const [u, v, w, d] of [[0, 0, 2 * W, 2 * L], ...[1, -1].map(s => [s * TC, L + M / 2, W - IN, M])]) { F.box(B, u, v, -.45, w + .40, 1.03, d + .40, cem, OLDC, 2.4, 15); F.box(B, u, v, .58, w + .52, .22, d + .52, P, CREAM, 2, 31); }
+    K.face(B, F.P(-W, -L, FL + .005), F.P(W, -L, FL + .005), F.P(W, L, FL + .005), F.P(-W, L, FL + .005), [0, 0, 4.5, 6.7], LL('k_tile'), hex(0xa8715a), UP); for (const s of [1, -1]) K.face(B, F.P(s * IN, L, FL + .005), F.P(s * W, L, FL + .005), F.P(s * W, L + M, FL + .005), F.P(s * IN, L + M, FL + .005), [0, 0, 1.15, .58], LL('k_tile'), hex(0xa8715a), UP);
+    wall(B, FC, -IN, IN, FRONT); wall(B, FR, -W, W, REAR, .42, .42, .42); for (const H of FT) wall(B, H, IN - TC, W - TC, [window_(0)], .36); FS.forEach(H => { const s = way(H); wall(B, H, min(-s * L, s * (L + M)), max(-s * L, s * (L + M)), SIDE, .42); });
+    for (const s of [1, -1]) { const H = K.sub(F, s * IN, L + M / 2, s > 0 ? 1 : 3); plane(B, H, 0, [[-M / 2, FL], [M / 2, FL], [M / 2, WT], [-M / 2, WT]], brick, BRICK, 1); plane(B, H, -.36, [[-M / 2, FL], [M / 2, FL], [M / 2, 5.62], [-M / 2, 5.62]], brick, INB, -1); F.box(B, s * (IN + .18), L - .21, FL, .37, 5.62 - FL, .43, brick, INB, 2.4, 14); }
+    for (const [a, b, c, d] of [[-W, -L, W, L - .2], [IN + .1, L - .2, W, L + M - .1], [-W, L - .2, -IN - .1, L + M - .1]]) K.face(B, F.P(a, b, 5.60), F.P(c, b, 5.60), F.P(c, d, 5.60), F.P(a, d, 5.60), [0, 0, (c - a) / 2.4, (d - b) / 2.4], LL('k_wood'), hex(0x9c8a72), DN);
+    // หลังคา: ปีกลาดสองข้าง หลังคาจั่วกลาง หลังคาปั้นหยามุข
+    for (const s of [1, -1]) { tiles(B, F, [[s * (W + .34), -L, WT], [s * (W + .34), L, WT], [s * 3.4, L, 6.86], [s * 3.4, -L, 6.86]], [-s, 0]); K.face(B, F.P(s * 3.42, -L, 6.7), F.P(s * 3.42, L, 6.7), F.P(s * 3.42, L, 7.38), F.P(s * 3.42, -L, 7.38), [0, 0, 6, .3], brick, BRICK, nv(F, s, 0)); K.face(B, F.P(s * 3.42, -L, 7.36), F.P(s * 3.42, L, 7.36), F.P(s * 3.95, L, 7.04), F.P(s * 3.95, -L, 7.04), [0, 0, 6, .3], LL('k_wood'), hex(0x6f6253), DN); K.face(B, F.P(s * 3.95, -L, 6.96), F.P(s * 3.95, L, 6.96), F.P(s * 3.95, L, 7.08), F.P(s * 3.95, -L, 7.08), [0, 0, 6, .1], P, OLDC, nv(F, s, 0)); tiles(B, F, [[s * 3.95, -L, 7.06], [s * 3.95, L, 7.06], [0, L, 9.36], [0, -L, 9.36]], [-s, 0]);
+      const a = s * TC, h = 1.38 + .34, y0 = L - .1, y1 = L + M + .34, e = [a, L + .42, 6.98], g = [a, 6.2, 6.98]; tiles(B, F, [[a - h, y1, WT], [a + h, y1, WT], e], [0, -1]); tiles(B, F, [[a + s * h, y1, WT], [a + s * h, y0 - 1.4, WT], g, e], [-s, 0]); tiles(B, F, [[a - s * h, y1, WT], [a - s * h, L, WT], [a - s * h * .5, L - .8, WT + .6], g, e].filter((_, i) => i !== 2), [s, 0]); }
+    // ผนังชั้นบน (ช่องแสง) กับหน้าบัน ทั้งหน้าและหลัง
+    for (const [H, b] of [[FC, PINKB], [FR, BRICK]]) { plane(B, H, 0, [[-3.45, WT - .05], [3.45, WT - .05], [3.45, 6.95], [-3.45, 6.95]], brick, b, 1); plane(B, H, .02, [[-3.6, 7.2], [3.6, 7.2], [0, 9.3]], P, DEEP, 1); for (const s of [1, -1]) { plane(B, H, -.01, [[s * 3.45, WT - .05], [s * (W + .2), WT - .05], [s * 3.45, 6.86]], brick, b, 1); prism(B, H, [[s * 4.12, 7.02], [s * 4.12, 7.26], [0, 9.70], [0, 9.46]], -.5, .42, P, SOOT, 3); prism(B, H, [[s * 3.98, 7.02], [s * 3.62, 7.02], [0, 9.14], [0, 9.46], [s * 3.98, 7.10]].filter((_, i) => i < 4), -.02, .30, P, OLDC, 1, CREAM); }
+      for (const [z, h, d, c] of [[6.80, .10, .12, CREAM], [6.90, .16, .24, SOOT], [7.06, .13, .34, OLDC]]) H.box(B, 0, d / 2 - .02, z, 7.0 + d * 2, h, d + .04, P, c, 2, 59); }
+    for (const s of [1, -1]) prism(B, FR, [[s * 3.4, 6.72], [s * 3.4, 6.98], [s * (W + .42), 6.10], [s * (W + .42), 5.86]], -.4, .20, P, SOOT, 3);
+    // บัวรอบอาคาร
+    crown(B, FR, -W, W); FS.forEach(H => { const s = way(H); crown(B, H, min(-s * L, s * (L + M)), max(-s * L, s * (L + M))); }); for (const H of FT) crown(B, H, IN - TC, W - TC); crown(B, FC, -IN, IN, 0, 0); for (const s of [1, -1]) crown(B, K.sub(F, s * IN, L + M / 2, s > 0 ? 1 : 3), -M / 2, M / 2, s > 0 ? 0 : 1, s > 0 ? 1 : 0);
+    // บันไดหน้าและหลัง
+    for (let i = 0; i < 4; i++) F.box(B, 0, L + .26 + .34 * (i + .5), -.3, 2.5 + i * .12, .3 + FL - .16 * (i + 1), .345, cem, OLDC, 2.4, 31); for (let i = 0; i < 2; i++) F.box(B, 0, -L - .26 - .34 * (i + .5), 0, 2.5 + i * .12, FL - .14 * (i + 1), .345, cem, OLDC, 2.4, 31);
+  };
+  /** เสาอิง คิ้วโค้ง หน้าต่าง ลูกกรง และช่องแสงชั้นบน */
+  const dress = B => {
+    const edge = (H, o, v = .02) => { band(B, H, v, o.f, 0, .20, paint, RED); band(B, H, v + .05, o.f, .20, .29, P, CREAM); const a = o.f(.29), b = o.f(.20); for (let i = 0; i + 1 < a.length; i++) { K.face(B, H.P(a[i][0], v, a[i][1]), H.P(a[i + 1][0], v, a[i + 1][1]), H.P(a[i + 1][0], v + .05, a[i + 1][1]), H.P(a[i][0], v + .05, a[i][1]), [0, 0, .1, .1], P, CREAM, nv(H, a[i][0] + a[i + 1][0] - 2 * o.c, 0, .4)); void b; } };
+    const face3 = H => { for (const o of FRONT) edge(H, o); for (const s of [1, -1]) { pil(B, B, H, s * 1.02, -.19, .64, .46, FL, SPR, 15); cap(B, H, s * 1.02, -.19, .64, .46, SPR); pil(B, B, H, s * 2.54, -.19, .20, .46, FL, SPR, 15); cap(B, H, s * 2.54, -.19, .20, .46, SPR); slots(B, H, s > 0 ? 1.34 : -2.44, s > 0 ? 2.44 : -1.34, -.21, FL, 4); bracket(B, H, s * 1.02); } };
+    /** เสาอิงเต็มความสูงพร้อมฐานช่วงลูกกรง */
+    const full = (H, u, w = .56) => { pil(B, B, H, u, .03, w, .14, RAIL, 5.02); cap(B, H, u, .04, w, .14, 5.12, 11); H.box(B, u, .05, FL, w + .08, .86, .20, paint, RED, 2.4, 11); H.box(B, u, .06, FL + .86, w + .16, .14, .24, P, OLDC, 2, 59); };
+    face3(FC); face3(FR); for (const s of [1, -1]) { full(FR, s * 2.91, .54); full(FR, s * 5.12); frame(B, FR, s * TC); slots(B, FR, s * TC - .82, s * TC + .82, .03, FL, 5, .10); }
+    for (const H of FT) { full(H, -1.10); full(H, 1.10); frame(B, H, 0); slots(B, H, -.82, .82, .03, FL, 5, .10); }
+    FS.forEach(H => { const s = way(H); for (const v of [-7.72, -4.8, -1.6, 1.6, 4.8, 7.72, 9.12]) full(H, s * v); for (const o of SIDE) { edge(H, o); slots(B, H, o.c - .68, o.c + .68, -.21, FL, 5); for (const e of [1, -1]) cap(B, H, o.c + e * .80, -.19, .22, .46, SPR); } });
+    for (const s of [1, -1]) full(K.sub(F, s * IN, L + M / 2, s > 0 ? 1 : 3), s > 0 ? .40 : -.40);
+    for (const H of [FC, FR]) { for (const u of [-3.2, -1.05, 1.05, 3.2]) pil(B, B, H, u, .03, .44, .10, WT, 6.80); for (const c of [-2.12, 0, 2.12]) { const y = 6.36; plane(B, H, .03, [[c - .52, y - .24], [c + .52, y - .24], [c + .52, y + .24], [c - .52, y + .24]], P, GLASS); for (const e of [1, -1]) { H.box(B, c, .05, y + e * .29 - .06, 1.24, .12, .10, P, CREAM, 2, 59); H.box(B, c + e * .57, .05, y - .24, .12, .48, .10, P, CREAM, 2, 11); for (const g of [1, -1]) H.box(B, c + e * .62, .055, y + g * .28 - .10, .16, .20, .11, P, CREAM, 2, 59); } } }
+    // หน้าบันด้านหลัง: วงกลมซ้อนกับกรอบโค้งสองข้าง
+    { const H = FR, zc = 8.06, ring = (r0, r1, a0, a1, n, c) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; prism(B, H, [[r0 * cos(a), zc + r0 * sin(a)], [r1 * cos(a), zc + r1 * sin(a)], [r1 * cos(b), zc + r1 * sin(b)], [r0 * cos(b), zc + r0 * sin(b)]], .02, .09, P, c); } }; ring(.40, .50, 0, 2 * PI, 20, CREAM); for (const s of [1, -1]) { const A = a => s > 0 ? a : PI - a, lo = -.78, hi = .74, bar = (p, q, w) => { const d = hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / d * w / 2, (q[0] - p[0]) / d * w / 2]; prism(B, H, [[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]], .02, .09, P, CREAM); }; ring(.66, .76, A(lo), A(hi), 7, CREAM); const e0 = [.71 * cos(A(lo)), zc + .71 * sin(lo)], e1 = [.71 * cos(A(hi)), zc + .71 * sin(hi)], t = [s * 2.62, 7.52]; bar(e0, t, .09); bar(e1, t, .09); } }
+    // หน้าบันด้านหน้า: ทรงปราสาทย่อส่วนสีทองขนาบด้วยฉัตร และลายกนกปูนปั้น (ทำอย่างย่อ ไม่ได้ลอกตราจริง)
+    { const H = FC, z = 7.32; H.box(B, 0, .08, z, .74, .07, .16, P, CREAM, 2, 59); for (const u of [-.28, 0, .28]) H.box(B, u, .08, z + .07, .09, .40, .12, P, CREAM, 2, 11); H.box(B, 0, .06, z + .07, .58, .40, .05, P, DARK, 2, 1); H.box(B, 0, .09, z + .47, .80, .06, .18, P, CREAM, 2, 59); K.turnup(B, H, 0, .06, z + .53, [[.40, 0], [.36, .09], [.24, .16], [.27, .20], [.16, .32], [.18, .36], [.07, .54], [.03, .78], [0, .98]], 10, GL, GOLD);
+      for (const s of [1, -1]) { K.turnup(B, H, s * .74, .06, z + .10, [[.02, 0], [.02, .26]], 6, P, CREAM); for (let i = 0; i < 6; i++) K.turnup(B, H, s * .74, .06, z + .34 + i * .12, [[.165 - i * .022, 0], [.105 - i * .015, .10]], 9, GL, GOLD); K.turnup(B, H, s * .74, .06, z + 1.05, [[.02, 0], [0, .18]], 5, GL, GOLD); const curl = (u0, z0, r, a0, a1, w) => { const p = []; for (let i = 0; i <= 9; i++) { const t = i / 9, a = a0 + (a1 - a0) * t, k = r * (1 - .62 * t); p.push(H.P(s * (u0 + k * cos(a)), .07, z0 + k * sin(a))); } K.tube(B, p, p.map((_, i) => w * (1 - .06 * i)), 5, P, CREAM); }; curl(1.22, z + .22, .30, -2.9, 2.6, .05); curl(1.80, z + .20, .26, -3.0, 2.2, .045); curl(1.42, z + .56, .22, -2.4, 2.8, .036); curl(2.30, z + .13, .17, -3.0, 2.0, .034); K.tube(B, [[.42, .10], [.74, .06], [1.1, .02], [1.7, -.02], [2.45, -.01]].map(([u, y]) => H.P(s * u, .07, z + y)), [.03, .035, .035, .03, .016], 5, P, CREAM); } }
+  };
+  /** ข้างใน: เสาสองแถวกับโค้งแหลมตามยาวและตามขวาง */
+  const inside = B => {
+    const top = 5.60, x = 1.02, V = [-4.8, -1.6, 1.6, 4.8], spans = [-2, -1, 0, 1, 2].map(i => ({ c: i * BAY, w: 2.56, z: FL, top: lancet(i * BAY, 2.56, SPR, 4.7), f: e => lancet(i * BAY, 2.56, SPR, 4.7, e) }));
+    for (const s of [1, -1]) { const H = K.sub(F, s * x, 0, s > 0 ? 3 : 1); for (const e of [1, -1]) { pierced(B, H, e * .22, -7.6, 7.6, SPR, top, spans.map(o => ({ ...o, z: SPR })), brick, INB, e); for (const o of spans) { band(B, H, e * .235, o.f, 0, .16, paint, RED, e); band(B, H, e * .25, o.f, .16, .23, P, CREAM, e); } } for (const o of spans) reveal(B, H, { ...o, z: SPR }, -.236, .236, paint, RED); }
+    for (const v of V) { const H = K.sub(F, 0, v), nave = { c: 0, w: 1.40, z: SPR, top: lancet(0, 1.40, SPR, APX), f: e => lancet(0, 1.40, SPR, APX, e) }; for (const e of [1, -1]) { pierced(B, H, e * .18, -.82, .82, SPR, top, [nave], brick, INB, e); band(B, H, e * .20, nave.f, 0, .07, P, CREAM, e); } reveal(B, H, nave, -.20, .20, paint, RED);
+      for (const s of [1, -1]) { const o = { c: s * 3.16, w: 3.64, z: SPR, top: lancet(s * 3.16, 3.64, SPR, 5.0), f: e => lancet(s * 3.16, 3.64, SPR, 5.0, e) }; for (const e of [1, -1]) { pierced(B, H, e * .18, s > 0 ? 1.22 : -5.0, s > 0 ? 5.0 : -1.22, SPR, top, [o], brick, INB, e); band(B, H, e * .20, o.f, 0, .09, P, CREAM, e); } reveal(B, H, o, -.20, .20, paint, RED);
+        pil(B, B, F, s * x, v, .64, .64, FL, SPR, 15); cap(B, F, s * x, v, .64, .64, SPR); pil(B, B, F, s * 4.90, v, .20, .56, FL, SPR, 15); cap(B, F, s * 4.90, v, .20, .56, SPR); } }
+    for (const [u, v, a] of [[3.9, 0, 0], [-3.9, 0, 0]]) { F.box(B, u, v, FL + .40, .46, .07, 1.9, LL('k_wood'), hex(0x8d6242), 1.4, 63); for (const e of [1, -1]) F.box(B, u, v + e * .72, FL, .40, .40, .10, P, OLDC, 2, 15); void a; }
+  };
+
+  // ---------- ลาน: สนามหญ้า ทางอิฐ กำแพงลูกกรง เสาประตูหัวบันได
+  /** ผืนตามผิวดิน: ช่องละ ~2 ม. สูงกว่าดิน h */
+  const patch = (B, u0, v0, u1, v1, h, l, c, bias, s = 2, step = 2) => { const n = max(1, round((u1 - u0) / step)), m = max(1, round((v1 - v0) / step)), ps = []; B.need((n + 1) * (m + 1), n * m * 6); const k = B.n; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * j / m; ps.push([u, v]); B.v(...F.P(u, v, G(u, v) + h), 0, 1, 0, u / s, v / s, l, c, bias); } const a = F.P(0, 0, 0), b = F.P(1, 0, 0), d = F.P(0, 1, 0), up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]) > 0; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = k + j * (n + 1) + i, r = q + n + 1; if (up) { B.tri(q, q + 1, r + 1); B.tri(q, r + 1, r); } else { B.tri(q, r + 1, q + 1); B.tri(q, r, r + 1); } } };
+  const ground = B => {
+    patch(B, YU[0], YV[0], YU[1], YV[1], .03, LL('f_grass'), hex(0xcccccc), -4, 6); const pave = LL('k_pave'), rose = hex(0xa9604b), kerb = hex(0xcdb8a4), path = (u0, v0, u1, v1) => { patch(B, u0, v0, u1, v1, .06, pave, rose, 5, 2.2); const along = v1 - v0 > u1 - u0; for (const e of [0, 1]) along ? patch(B, (e ? u1 : u0) - .055, v0, (e ? u1 : u0) + .055, v1, .075, P, kerb, 6) : patch(B, u0, (e ? v1 : v0) - .055, u1, (e ? v1 : v0) + .055, .075, P, kerb, 6); };
+    const [r, w] = ROAD; path(-8.4 - .7, w - .75, r + .8, w + .75); path(-.95, w + .75, .95, YV[1] + .2); path(-.95, L + 1.6, .95, w - .75); path(r - .8, YV[0] + .1, r + .8, w - .75); path(-8.4 - .7, YV[0] + .1, -8.4 + .7, w - .75); path(-8.4 + .7, YV[0] + .1, r - .8, YV[0] + .1 + 1.0);
+  };
+  const fence = (B, a, b, out) => {                          // กำแพงลูกกรงแดงรอบลาน เสาเหลี่ยมทุก 2.7 ม.
+    const d = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, round(d / 2.7)), ang = atan2(b[1] - a[1], b[0] - a[0]), post = (u, v, g) => { F.box(B, u, v, g - .7, .42, 1.95, .42, paint, hex(0x97392c), 2.4, 15); F.box(B, u, v, g + 1.25, .54, .10, .54, P, OLDC, 2, 63); F.box(B, u, v, g + 1.35, .40, .07, .40, P, CREAM, 2, 31); };
+    for (let i = 0; i <= n; i++) { const t = i / n, u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t; if (i || out) post(u, v, max(0, G(u, v))); if (i === n) break; const s = (i + .5) / n, mu = a[0] + (b[0] - a[0]) * s, mv = a[1] + (b[1] - a[1]) * s, g = max(0, G(mu, mv)), H = K.turn(F, mu, mv, ang), l = d / n - .42; H.box(B, 0, 0, g - .8, l + .1, 1.10, .26, paint, hex(0x97392c), 2.4, 5); H.box(B, 0, 0, g + .30, l + .1, .10, .34, P, OLDC, 2, 53); H.box(B, 0, 0, g + .98, l + .1, .17, .34, P, CREAM, 2, 53); const k = round(l / .25); for (let j = 0; j <= k; j++) H.box(B, -l / 2 + l * j / k, 0, g + .40, .115, .58, .17, P, RED, 2, 15); }
+  };
+  const yard = B => {
+    const [u0, u1] = YU, [v0, v1] = YV; fence(B, [-5.9, v1], [u0, v1], 1); fence(B, [u0, v1], [u0, v0], 0); fence(B, [u0, v0], [-2.2, v0 - .5], 0); fence(B, [5.9, v1], [u1, v1], 1); fence(B, [u1, v1], [u1, v0 - 1.2], 0);
+    for (const s of [1, -1]) {                               // เสาประตูใหญ่กับปีกกำแพงเจาะช่อง
+      const u = s * 2.72, v = 18.1, old = hex(0x9a3f33); F.box(B, u, v, -2.4, 1.30, 2.95, 1.30, cem, hex(0xa39d8f), 2.4, 31); F.box(B, u, v, .55, 1.02, 1.75, 1.02, paint, old, 2.4, 15); for (const [z, h, w, c] of [[2.30, .10, 1.14, CREAM], [2.40, .14, 1.30, OLDC], [2.54, .16, 1.46, SOOT], [2.70, .08, 1.24, OLDC]]) F.box(B, u, v, z, w, h, w, P, c, 2, 63);
+      const H = K.sub(F, s * 4.55, v1 + .1), hole = c => ({ c, w: .34, z: 1.02, top: lancet(c, .34, 1.72, 1.92, 0, 2) }), O = [hole(-.55), hole(.55)]; for (const e of [1, -1]) pierced(B, H, e * .20, -1.35, 1.35, -.9, 2.24, O, paint, old, e); for (const o of O) reveal(B, H, o, -.20, .20, P, DEEP); K.face(B, H.P(s * 1.35, -.2, -.9), H.P(s * 1.35, .2, -.9), H.P(s * 1.35, .2, 2.24), H.P(s * 1.35, -.2, 2.24), [0, 0, .2, 1.2], paint, old, nv(H, s, 0)); for (const [z, h, d, c] of [[2.24, .12, .54, CREAM], [2.36, .12, .68, OLDC], [2.48, .10, .56, SOOT]]) H.box(B, 0, 0, z, 2.75, h, d, P, c, 2, 63); H.box(B, 0, 0, .46, 2.72, .10, .50, P, OLDC, 2, 53);
+    }
+    // ป้ายหินบอกชื่อสถานที่
+    F.box(B, -4.5, 13.7, -.1, 1.36, 2.12, .22, cem, hex(0xb0aa9c), 2.4, 31); F.box(B, -4.5, 13.7, 2.02, 1.48, .10, .34, P, OLDC, 2, 63); F.box(B, -4.5, 13.7, -.1, 1.56, .28, .46, cem, hex(0xb0aa9c), 2.4, 31);
+    for (const [u, v, q] of [[6.2, 14.4, 0], [-9.9, 2.0, 1]]) { const H = K.sub(F, u, v, q); H.box(B, 0, 0, .44, 1.7, .09, .46, cem, hex(0xbdb6a6), 2.4, 63); for (const e of [1, -1]) H.box(B, e * .6, 0, 0, .16, .44, .38, cem, hex(0xa9a292), 2.4, 15); }
+  };
+  const [x, y] = F.o(0, 0), sign_ = { F, u: -4.5, v: 13.82, z: .42, w: 1.12, h: 1.44, bg: '#4a1a1c', fg: '#f4ead2', edge: '#c9b98f', t: [['ศาลาพระวิหารแดง', .13, .16, '#f7d98a', 700, .5, .82], ['พลับพลาสมัยรัชกาลที่ ๕', .078, .32, '', 600, .5, .82], ['ก่ออิฐแบบยุโรป ทาสีแดง', .072, .44, '', 600, .5, .82], ['บนไหล่เขาตังกวน เมืองสงขลา', .072, .56, '', 600, .5, .82], ['เขตสงบ งดต่อสู้', .08, .72, '#f7d98a', 700, .5, .82], ['PHRA WIHAN DAENG PAVILION', .055, .87, '', 600, .5, .82]] };
+  return [{ x, y, big: body, far: dress, near: inside }, { x, y, mid: ground, far: yard, plates: [sign_] }];
+}
+
+// ---------------------------------------------------------------- เดินเข้าได้: ประตูกลางหน้าและหลัง ที่เหลือเป็นลูกกรง
+export const gone = [188];
+const rect = (u0, v0, u1, v1, f) => { const c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(p => F.o(...p)), X = c.map(p => p[0]), Y = c.map(p => p[1]); return { x0: min(...X) - .1, y0: min(...Y) - .1, x1: max(...X) + .1, y1: max(...Y) + .1, at(x, y) { const [u, v] = local(F, x, y); return u >= u0 && u <= u1 && v >= v0 && v <= v1 ? f(u, v, x, y) : null; } }; };
+export const decks = [rect(YU[0], YV[0], YU[1], YV[1], (u, v, x, y) => land.at(x, y) + .03 + (abs(v - ROAD[1]) < .8 || abs(u) < 1 && v > 9 ? .03 : 0)), rect(-W - .2, -L - .2, W + .2, L + .2, () => Z0 + FL), ...[1, -1].map(s => rect(min(s * IN, s * W), L, max(s * IN, s * W), L + M, () => Z0 + FL)), rect(-1.35, L + .2, 1.35, L + 1.62, (u, v) => Z0 + FL - (v - L - .2) / 1.42 * (FL - .08)), rect(-1.35, -L - .94, 1.35, -L - .2, (u, v, x, y) => Z0 + FL + (v + L + .2) / .74 * .34)];
+const dot = (u, v, r, h) => line(F, [[u, v], [u + .01, v]], h, r), H1 = 6;
+export const solid = [
+  ...[1, -1].flatMap(s => [...line(F, [[s * .84, L - .21], [s * IN, L - .21], [s * IN, L + M - .18], [s * (W - .2), L + M - .18], [s * (W - .2), -L + .21], [s * .84, -L + .21]], H1, .21), ...[-4.8, -1.6, 1.6, 4.8].flatMap(v => dot(s * 1.02, v, .36, 5)), ...slab(F, s * 3.9 - .23, -.95, s * 3.9 + .23, .95, .5),
+    ...slab(F, s * 2.72 - .6, 17.5, s * 2.72 + .6, 18.7, 2.7), ...line(F, [[s * 3.2, YV[1] + .1], [s * 5.9, YV[1] + .1]], 2.5, .24)]),
+  ...line(F, [[-5.9, YV[1]], [YU[0], YV[1]], [YU[0], YV[0]], [-2.2, YV[0] - .5]], 1.3, .20), ...line(F, [[5.9, YV[1]], [YU[1], YV[1]], [YU[1], YV[0] - 1.2]], 1.3, .20), ...slab(F, -5.2, 13.5, -3.8, 13.9, 2.1), ...slab(F, 5.35, 14.2, 7.05, 14.6, .5), ...slab(F, -10.1, 1.15, -9.7, 2.85, .5)
+];
+const yardy = (x, y) => { const [u, v] = local(F, x, y); return u > YU[0] - .7 && u < YU[1] + .9 && v > YV[0] - 1.4 && v < 19.6 || u > -7 && u < 12 && v > -15.5 && v < 0; };
+export const keep = { prop: (x, y) => !yardy(x, y), tree: (x, y) => !yardy(x, y), palms: [[-7.0, 14.6, 118, 46, 0], [10.9, 14.6, 74, 30, 4], [-10.1, -4.2, 82, 34, 1]].map(([u, v, h, r, k]) => { const [x, y] = F.o(u, v); return [round(x * 10), round(y * 10), h, r, k]; }) };

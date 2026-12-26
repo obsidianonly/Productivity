@@ -1,4 +1,4 @@
-// ยอดเขาตังกวน: พระเจดีย์หลวงกับลานกำแพงแก้ว ซุ้มสี่ทิศ ประภาคาร ศาลาพระวิหารแดง บันไดนาค และลิฟต์ขึ้นเขา
+// ยอดเขาตังกวน: พระเจดีย์หลวงกับลานกำแพงแก้ว ซุ้มสี่ทิศ ประภาคาร บันไดนาค และลิฟต์ขึ้นเขา
 // ตำแหน่งและความสูงของเขามาจากแผนที่ รูปทรงปั้นตามลักษณะที่เห็นในภาพถ่ายสาธารณะ ไม่ได้วัดจากของจริง
 import { hex } from '../../../game/js/buf.js';
 import { land } from '../land.js';
@@ -50,12 +50,11 @@ export function hill(K) {
     for (const w of [21, 27]) for (const s of [-1, 1]) K.globe(B, G, s * 6, w, 0, 2.6, .2);
   };
   const st = K.at(-252.6, 262.6, 10.5, Z(-250, 262)), apes = B => { let k = 0; for (const [x, y, d] of [[-191, 149, 40], [-188.5, 151, 200], [-194, 147.5, 120], [-186, 146, 300], [-196, 152, 10], [-190, 143, 80], [-183, 150, 180]]) K.place(B, k++ % 3 ? 'apeA' : 'apeB', x, y, Z(x, y), d, 1.15); };
-  const prow = K.at(-489.2, 155.15, 23.9, 61.5);
   return [{ x: C[0], y: C[1], big, mid: rail }, { x: -330, y: 243, big: lift }, { x: -191, y: 149, near: apes },
-    { x: st.o(0, 0)[0], y: st.o(0, 0)[1], plates: [{ F: st, v: .75, z: 4.6, w: 6.4, h: 1.2, bg: '#1d4f8f', fg: '#ffffff', edge: '#dfe8f5', t: [['สถานีลิฟต์เขาตังกวน', .44, .36, , 700], ['TANG KUAN HILL LIFT STATION', .22, .75]] }] }, { x: -505, y: 147, plates: [{ F: prow, v: .12, z: 3.5, w: 4.4, h: .8, bg: '#7d1f18', fg: '#f3cf6e', edge: '#f3cf6e', t: [['ศาลาพระวิหารแดง', .55, .5, , 700]] }] }];
+    { x: st.o(0, 0)[0], y: st.o(0, 0)[1], plates: [{ F: st, v: .75, z: 4.6, w: 6.4, h: 1.2, bg: '#1d4f8f', fg: '#ffffff', edge: '#dfe8f5', t: [['สถานีลิฟต์เขาตังกวน', .44, .36, , 700], ['TANG KUAN HILL LIFT STATION', .22, .75]] }] }];
 }
 export const gone = [1, 39, 189];
-export const marks = { 188: { fl: 1, wall: 4.6, tan: .62, rc: 1, paint: 0x9e5c4a, skin: ['g_arcade', 1, 'g_arcade', 1], all: 1 }, 129: { paint: 0xf4f1ea, skin: ['s_glass', 1, 'u_gov', 1], all: 1, rc: 8 }, 316: { paint: 0xf4f1ea, skin: ['s_glass', 1, 's_glass', 1], all: 1 }, 326: { paint: 0xf4efe2, skin: ['g_arcade', 1, 'u_gov', 1], all: 1 }, 6806: { paint: 0xf4efe2, skin: ['u_vent', 1, 'u_vent', 1], fl: 1, wall: 3.4, all: 1 }, 7086: { paint: 0xf4efe2, skin: ['u_gov', 1, 'u_gov', 1], fl: 1, wall: 3.4 } };
+export const marks = { 129: { paint: 0xf4f1ea, skin: ['s_glass', 1, 'u_gov', 1], all: 1, rc: 8 }, 316: { paint: 0xf4f1ea, skin: ['s_glass', 1, 's_glass', 1], all: 1 }, 326: { paint: 0xf4efe2, skin: ['g_arcade', 1, 'u_gov', 1], all: 1 }, 6806: { paint: 0xf4efe2, skin: ['u_vent', 1, 'u_vent', 1], fl: 1, wall: 3.4, all: 1 }, 7086: { paint: 0xf4efe2, skin: ['u_gov', 1, 'u_gov', 1], fl: 1, wall: 3.4 } };
 export const solid = [...slab(F, -4.8, -4.8, 4.8, 4.8, 12), ...[[[-U, V], [-1.9, V]], [[1.9, V], [U, V]], [[-U, -V], [-1.9, -V]], [[1.9, -V], [U, -V]], [[-U, -V], [-U, -1.9]], [[-U, 1.9], [-U, V]], [[U, -V], [U, -1.9]], [[U, 1.9], [U, V]]].flatMap(l => line(F, l, 1.05, .16)), ...[[0, V, 1], [0, -V, 1], [U, 0, 0], [-U, 0, 0]].flatMap(([u, v, h]) => [-1, 1].flatMap(s => h ? slab(F, u + s * 1.15 - .38, v - .65, u + s * 1.15 + .38, v + .65, 3) : slab(F, u - .65, v + s * 1.15 - .38, u + .65, v + s * 1.15 + .38, 3))),
   ...slab(at(...LIGHT, 200), -2.3, -2.3, 2.3, 2.3, 8), ...[1, -1].flatMap(s => slab(F, s * 5.9 - .3, -12.3, s * 5.9 + .3, -6.2, 1.6)), ...[-1.25, 1.25].flatMap(u => slab(F, u - .25, 10.95, u + .25, 11.45, 3)), ...slab(F, -.5, 10.7, .5, 11.7, 1.4)];
 const near = (x, y, p, r) => { for (let i = 0; i + 3 < p.length; i += 2) { const [a, b, c, d] = p.slice(i, i + 4), L = (c - a) ** 2 + (d - b) ** 2 || 1, t = max(0, min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / L)); if (hypot(x - a - (c - a) * t, y - b - (d - b) * t) < r) return true; } return false; };
