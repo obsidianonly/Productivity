@@ -112,5 +112,5 @@ export class Story {
   /** ล้างทุกอย่าง (วาร์ป แพ้ หรือโดนจับ) */
   reset() { if (this.boss) this.dismiss(this.boss); if (this.ev) { for (const f of [...this.ev.foes, this.ev.victim]) if (f) this.F.remove(f); this.ev = null; } for (const f of this.gone) this.F.remove(f); this.gone.length = 0; for (const f of [...this.F.list]) if (f !== this.F.hero && !f.keep) this.F.remove(f); this.clearRing(); this.wait = 3.5; this.snd.play(0); }
   /** คนที่แพ้: นอนพัก ลุกขึ้นกุมท้อง แล้ววิ่งหนี */
-  bodies(dt) { for (const f of this.F.list) if (f.s === 'ko' && f.team !== 'hero' && !f.boss && !f.keep && !f.run) { f.lay = (f.lay || 0) + dt; if (f.lay > (f.layT ||= rand(4, 6.5)) && f.team === 'gang') { f.rise(); f.onUp = q => { q.settle(.2); if (random() < .35) this.say(q, pick(HURTB), 1.6); this.flee(q); }; f.lay = -99; } } }
+  bodies(dt) { for (const f of this.F.list) if (f.s === 'ko' && f.team !== 'hero' && !f.boss && !f.keep && !f.run && !f.beast) { f.lay = (f.lay || 0) + dt; if (f.lay > (f.layT ||= rand(4, 6.5)) && f.team === 'gang') { f.rise(); f.onUp = q => { q.settle(.2); if (random() < .35) this.say(q, pick(HURTB), 1.6); this.flee(q); }; f.lay = -99; } } }
 }

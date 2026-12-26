@@ -8,6 +8,7 @@ export const KIT = {
   brawler: [['ejab', 3], ['hay', 3], ['hookW', 2], ['shove', 1.4], ['fkick', 1.2]], runner: [['ejab', 3], ['shove', 2], ['hookW', 1]], stick: [['stickO', 3], ['stickS', 2.4], ['fkick', .8]], knife: [['knifeT', 3], ['knifeS', 2.4], ['shove', .6]],
   boxer: [['jab', 2], ['cross', 2], ['onetwo', 2], ['kickLow', 2], ['rkick', 2.4], ['teep', 1.2], ['elbR', 1]], giant: [['grab', 2.4], ['hay', 3], ['shove', 1.6], ['fkick', 1.6]],
   nakmuay: [['jab', 1.6], ['cross', 1.6], ['hook', 1.4], ['kickMid', 2.2], ['kickHigh', 1.6], ['kickLow', 1.4], ['elbR', 1.5], ['elbSpin', .9], ['kneeR', 1.2], ['teep', 1], ['runKick', .8]], cop: [['grab', 1]],
+  ape: [['aslap', 3], ['aslap2', 2.4], ['abite', 1.5], ['aleap', 1.7]], apeB: [['aslap2', 2.4], ['akick', 1.5], ['asweep', 1.7], ['aslam', 1.9], ['aleap', 1.6], ['abite', 1]],
 };
 
 export class Brain {
@@ -28,13 +29,13 @@ export class Brain {
     if (f.s === 'block') { A.guard -= dt; if (A.guard <= 0) { if (f.riposte) { f.riposte = 0; this.hitBack(f, H); } else f.settle(.18); } return; } if (f.s !== 'free') { if (f.s === 'hurt' || f.s === 'down' || f.s === 'stag') { A.st = 'ring'; A.t = rand(.3, .8) / this.hard; A.combo = 0; } return; }
     // มีกำแพงกั้น: เดินอ้อมตามทางจริงมาหา (ถ้าตัวเอกหลบในวัด ยืนรอข้างนอก)
     if ((A.look = (A.look ?? random() * .5) - dt) <= 0) { A.look = rand(.45, .75); A.shut = d > 2.2 && d < 60 && !!this.nav && !this.nav.S.world.open([f.x, -f.z], [H.x, -H.z], .15); }
-    if (A.shut && d > 2.2) { if (!down) this.nav.go(f, H.x, H.z, d > 5 ? 3.9 : 2.4, dt, 1.2); return; }
+    if (A.shut && d > 2.2 && !f.beast) { if (!down) this.nav.go(f, H.x, H.z, d > 5 ? 3.9 : 2.4, dt, 1.2); return; }
     if (down) { this.ring(f, H, dt, gang, 1.4); return; } if (A.fear > 0) { this.step(f, -1, 0, 2.1, H); return; }
     // กันเมื่อเห็นตัวเอกออกอาวุธใส่
     if (H.s === 'atk' && H.mv?.T === f && H.st < .10 && d < 2 && !A.seen) { A.seen = true; if (random() < (f.guard || 0) * (f.brk / f.brkMax * .5 + .5)) { f.act('st.block', 'block', { blend: .10 }); A.guard = rand(.45, .9); return; } if (random() < (f.agile || 0) && d > .9) { const s = random() < .5; f.act(s ? 'dodgeL' : 'dodgeB', 'dodge', { blend: .08 }); f.dodging = true; f.onEnd = q => { q.dodging = false; q.settle(.2); }; return; } } if (H.s !== 'atk') A.seen = false; else if (H.st < .03) A.seen = false;
     if (A.st === 'go') {
       if (A.mv[0] === '@') { const id = A.mv.slice(1), D = F.gapOf(id, f, H); if (A.t <= 0) { A.st = 'ring'; A.t = rand(.4, 1); return; } if (H.s === 'pair' || H.s === 'clinch' || H.safe > 0 || H.s === 'down') { this.ring(f, H, dt, gang, 1); return; } if (d > D + .55) { this.step(f, 1, 0, d > 4 ? 4.2 : f.quick || 2.3, H); return; } if (abs(f.angle(H)) > .6) return; A.big = id; A.last = A.mv; A.wait = A.rest * rand(.85, 1.2); A.st = 'ring'; A.t = rand(.9, 1.8) / this.hard; F.wind(f, H, id, F.beat.lv.wind); return; }
-      const R = F.reach(A.mv), far = R.z * f.a.sc + .16; if (A.t <= 0) { A.st = 'ring'; A.t = rand(.4, 1); return; } if (H.s === 'pair' || H.s === 'clinch') { this.ring(f, H, dt, gang, 1); return; }
+      const R = F.reach(A.mv, f.beast ? f.a : null), far = R.z * f.a.sc + .16; if (A.t <= 0) { A.st = 'ring'; A.t = rand(.4, 1); return; } if (H.s === 'pair' || H.s === 'clinch') { this.ring(f, H, dt, gang, 1); return; }
       if (d > far + .28) { this.step(f, 1, 0, d > 4 ? 4.2 : f.quick || 2.3, H); return; } if (abs(f.angle(H)) > .5) return; this.swing(f, H, A.mv); return;
     }
     this.ring(f, H, dt, gang, 1);

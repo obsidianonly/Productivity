@@ -47,10 +47,10 @@ export class Hero {
     if (b === 'd') { this.note('d', null); this.dodge(T); return; }
     this.arm();
     // ท่าพิเศษแบบต่อคอมโบ และตอนคู่ต่อสู้เซ
-    if (T && d < 2.7 && T.open !== false) { for (const s of ['stagger', 'combo'].flatMap(k => this.list(k).sort((x, y) => y.seq.length - x.seq.length))) if (this.match(s, b, T)) { if (this.cast(s, T)) return; break; } }
+    if (T && d < 2.7 && T.open !== false && !T.beast) { for (const s of ['stagger', 'combo'].flatMap(k => this.list(k).sort((x, y) => y.seq.length - x.seq.length))) if (this.match(s, b, T)) { if (this.cast(s, T)) return; break; } }
     if (v > 3 && f.s === 'free' && T && d < 5.2) { if (this.dash(b, T, d)) return; }
     const block = this.held.has('b'), t = this.lungeFor(b, d); f.a.slack = .16;
-    if (block && b === 'n' && T && d < 1.6 && !T.giant && T.open && T.s !== 'down') { this.grab(T); return; }
+    if (block && b === 'n' && T && d < 1.6 && !T.giant && !T.beast && T.open && T.s !== 'down') { this.grab(T); return; }
     let c; if (block && b === 'k') c = 'teep'; else { const now = F.time, last = this.hist.at(-1), fresh = last && now - last.t < 1.05, L = CHAIN[b]; if (fresh && last.b === b) { const i = L.indexOf(last.c); c = L[(i + 1) % L.length] || L[0]; } else c = fresh && AFTER[b]?.[last.c] || L[0]; }
     if (c === 'elbSpin' && T && d > 1.5) c = 'elbR'; this.fire(c, T, b, t);
   }
@@ -63,14 +63,14 @@ export class Hero {
     for (let i = n - 2; i >= 0; i--) { const h = H[i]; if (h.b !== q[i] || t - h.t > 1.25) return false; if (h.b !== 'd' && !(h.mv?.hits > 0 && h.T === T)) return false; t = h.t; } return true;
   }
   dash(b, T, d) {
-    const f = this.f, L = this.list('run'), own = id => L.some(s => s.id === id);
+    const f = this.f, L = T.beast ? [] : this.list('run'), own = id => L.some(s => s.id === id);
     if (b === 'n' && (own('khaoloi') || own('hakdan'))) { if (own('hakdan')) { this.wait = { b, t: .20, T }; return true; } return this.leap(SKILL.khaoloi, T, d); }
     if (b === 'k') { if (own('thayan') && this.leap(SKILL.thayan, T, d)) return true; this.fire('runKick', T, b, 1.6); return true; }
     if (b === 'p') { this.fire('runPunch', T, b, 1.6); return true; } return false;
   }
   /** ท่าวิ่งพุ่ง: ถ้ายังไกล วิ่งต่ออีกนิดแล้วค่อยกระโดด */
   leap(s, T, d) { if (this.can(s, T) !== true) return false; if (d < 3.0) return this.cast(s, T); this.soon = { s, T, t: .8 }; return true; }
-  can(s, V) { const f = this.f; if (f.will < s.will) return 'will'; if (V && V.giant && HEAVY_NO.has(s.id)) return 'heavy'; if (V && (!V.alive || ['down', 'rise', 'ko', 'pair'].includes(V.s))) return 'gone'; return true; }
+  can(s, V) { const f = this.f; if (V?.beast) return 'beast'; if (f.will < s.will) return 'will'; if (V && V.giant && HEAVY_NO.has(s.id)) return 'heavy'; if (V && (!V.alive || ['down', 'rise', 'ko', 'pair'].includes(V.s))) return 'gone'; return true; }
   /** ออกท่าพิเศษ */
   cast(s, V) {
     const F = this.F, f = this.f, why = this.can(s, V); if (why !== true) { F.emit('cant', s, why, V); return false; } f.will = max(0, f.will - s.will); f.rest = 0; f.sta = max(0, f.sta - 6); this.hist = []; this.q = []; this.wait = this.soon = null; this.cl = null; f.arm(true); f.a.feel(.55, 0, 0, 0);
@@ -113,7 +113,7 @@ export class Hero {
   }
   /** ท่าที่กำลังต่ออยู่: [{ s, i }] = กดถูกไปแล้ว i ปุ่ม (ไว้บอกใบ้ปุ่มถัดไป) */
   hint() {
-    const now = this.F.time, V = this.lock, out = []; if (!V?.alive || this.F.gap) return out; if (V.s === 'stag') { for (const s of this.list('stagger')) { let i = 0; for (let n = min(s.seq.length - 1, this.raw.length); n > 0; n--) if (this.raw.slice(-n).every((k, j) => k[0] === s.seq[j] && now - k[1] < 1.6)) { i = n; break; } out.push({ s, i }); } return out; }
+    const now = this.F.time, V = this.lock, out = []; if (!V?.alive || V.beast || this.F.gap) return out; if (V.s === 'stag') { for (const s of this.list('stagger')) { let i = 0; for (let n = min(s.seq.length - 1, this.raw.length); n > 0; n--) if (this.raw.slice(-n).every((k, j) => k[0] === s.seq[j] && now - k[1] < 1.6)) { i = n; break; } out.push({ s, i }); } return out; }
     for (const s of this.list('combo')) for (let n = s.seq.length - 1; n > 0; n--) { const H = this.hist.slice(-n); if (H.length < n || now - H.at(-1).t > 1.25) continue; if (H.every((h, j) => h.b === s.seq[j] && (h.b === 'd' || h.mv?.hits > 0 && h.T === V) && (!j || h.t - H[j - 1].t < 1.25))) { out.push({ s, i: n }); break; } } return out;
   }
   /** เปลี่ยนเป้าไปคนถัดไป */

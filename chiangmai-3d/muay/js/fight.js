@@ -51,33 +51,39 @@ export class Fighter {
   gait(dt) {
     const a = this.a, v = hypot(this.vx, this.vz), fight = this.mode === 'fight'; this.gt += dt; let c, rate = 1, tw = 0;
     if (v < .14) { c = this.rest0(); if (c === 'st.stand' && this.guarding()) { this.settle(.25); return; } }
-    else if (fight && v < 2.7) {
+    else if (fight && v < (this.beast ? 1.8 : 2.7)) {
       const f = sin(a.yaw) * this.vx + cos(a.yaw) * this.vz, l = cos(a.yaw) * this.vx - sin(a.yaw) * this.vz, th = atan2(l, f); let k = 'F', best = 9; for (const n in STEP) { const d = abs(wrap(th - atan2(STEP[n][0], STEP[n][1]))) - (this.gc.endsWith('step' + n) ? .25 : 0); if (d < best) { best = d; k = n; } }
-      c = (this.stance === 'guard' ? 'step' : 'estep') + k; tw = clamp(wrap(th - atan2(STEP[k][0], STEP[k][1])), -.8, .8); const q = this.F.lib.get(c); rate = v / (hypot(q.end[0][0], q.end[0][1]) / q.T) / a.pace;
-    } else { const s = a.fit ? (a.sc + a.pace) / 2 : a.sc; let i = GAIT.findIndex(g => v < g[2] * 1.02 * s); if (i < 0) i = 4; const j = GAIT.findIndex(g => g[0] === this.gc); if (j >= 0 && v > (GAIT[j][1] - .12) * s && v < (GAIT[j][2] + .12) * s) i = j; c = GAIT[i][0]; rate = v / this.F.lib.get(c).v / a.pace; }
-    if (c !== this.gc && (this.gt > .12 || v < .14)) { const o = this.F.lib.get(c), ph = a.clip.loop && a.clip.n > 1 ? (a.t / a.clip.T) % 1 : 0; a.play(o, { at: o.n > 1 ? ph * o.T : 0, blend: v < .14 ? .26 : .2 }); this.gc = c; this.gt = 0; }
+      c = (this.stance === 'guard' ? 'step' : 'estep') + k; tw = clamp(wrap(th - atan2(STEP[k][0], STEP[k][1])), -.8, .8); const q = a.lib.get(c); rate = v / (hypot(q.end[0][0], q.end[0][1]) / q.T) / a.pace;
+    } else { const s = a.fit ? (a.sc + a.pace) / 2 : a.sc; let i = GAIT.findIndex(g => v < g[2] * 1.02 * s); if (i < 0) i = 4; const j = GAIT.findIndex(g => g[0] === this.gc); if (j >= 0 && v > (GAIT[j][1] - .12) * s && v < (GAIT[j][2] + .12) * s) i = j; c = GAIT[i][0]; rate = v / a.lib.get(c).v / a.pace; }
+    if (c !== this.gc && (this.gt > .12 || v < .14)) { const o = a.lib.get(c), ph = a.clip.loop && a.clip.n > 1 ? (a.t / a.clip.T) % 1 : 0; a.play(o, { at: o.n > 1 ? ph * o.T : 0, blend: v < .14 ? .26 : .2 }); this.gc = c; this.gt = 0; }
     a.rate = clamp(rate, .5, a.fit ? 2.3 : 1.9); a.twist = tw; a.slack = v > .14 ? .10 : .16;
   }
   move(dt) {
     const w = this.want, a = this.a, F = this.F, k = min(1, dt * (hypot(w.x, w.z) > hypot(this.vx, this.vz) ? 7 : 10)); this.vx += (w.x - this.vx) * k; this.vz += (w.z - this.vz) * k; const v = hypot(this.vx, this.vz); if (v < .05 && !w.x && !w.z) this.vx = this.vz = 0;
     let face = w.face; if (face == null && v > .25) face = atan2(this.vx, this.vz); if (face != null) { const d = wrap(face - a.yaw); a.yaw = wrap(a.yaw + clamp(d * min(1, dt * (this.mode === 'fight' ? 11 : 9)), -dt * 9, dt * 9)); const ls = this.mode === 'calm' && v > 2 ? clamp(d, -1, 1) * -.05 * v / 3 : 0; a.lean[1] += (ls - a.lean[1]) * min(1, dt * 6); }
-    if (v > .01) { const [x, z] = F.world.move(a.x, a.z, this.vx * dt, this.vz * dt, .28 * a.sc); const real = hypot(x - a.x, z - a.z) / max(dt, 1e-3); if (real < v * .55) { const q = max(.25, real / v); this.vx *= q; this.vz *= q; this.stuck = (this.stuck || 0) + dt; } else this.stuck = 0; a.put(x, z); } this.gait(dt);
+    if (v > .01) { const [x, z] = this.beast && this.vault(dt, v) ? [a.x + this.vx * dt, a.z + this.vz * dt] : F.world.move(a.x, a.z, this.vx * dt, this.vz * dt, .28 * a.sc); const real = hypot(x - a.x, z - a.z) / max(dt, 1e-3); if (real < v * .55) { const q = max(.25, real / v); this.vx *= q; this.vz *= q; this.stuck = (this.stuck || 0) + dt; } else this.stuck = 0; a.put(x, z); } this.gait(dt);
+  }
+
+  /** ลิงกระโดดข้ามราวบันได ม้านั่ง หรือพุ่มไม้ที่ขวาง (ไม่ข้ามเข้าตัวตึก) คืน true = กำลังลอยข้าม */
+  vault(dt, v) {
+    const a = this.a, W = this.F.world; if (this.wild) return true; if (this.over > 0) { this.over -= dt; if (this.over > 0 || W.blocked(a.x, a.z, .16)) return true; } if (!(this.stuck > .10) || v < .3 || !W.reach) return false; const w = this.want, m = hypot(w.x, w.z); if (m < .3) return false;
+    for (const d of [1.1, 1.6, 2.2]) { const x = a.x + w.x / m * d, z = a.z + w.z / m * d; if (!W.reach(x, z) || W.blocked(x, z, .24) || abs(W.height(x, z) - a.g) > 1.5) continue; const T = clamp(d / max(m, 2.4), .34, .75); this.vx = w.x / m * d / T; this.vz = w.z / m * d / T; this.over = T; this.stuck = 0; a.hop = { t: a.t + T / 2 * a.rate, h: .45 + .15 * d }; return true; } this.stuck = -.4; return false;
   }
 
   // ---------------------------------------------------------------- ออกอาวุธ
   /** เริ่มออกอาวุธใส่เป้า T; lunge = ระยะที่ยอมพุ่งเข้าหาเพิ่ม */
   attack(clip, T, { lunge = .35, data, rate = 1, late = 0, lead = 0 } = {}) {
-    const F = this.F, a = this.a, c = F.lib.get(clip), R = F.reach(clip, a), m = data || (this.team === 'hero' ? BASIC[clip] : FOE[clip]) || FOE.hay; this.act(clip, 'atk', { blend: this.team === 'hero' ? .11 : .16, rate: this.rate * rate, at: late }); this.mv = { ...m, clip, c, T: T || null, hits: 0 }; this.target = T || null;
+    const F = this.F, a = this.a, c = a.lib.get(clip), R = F.reach(clip, a), m = data || (this.team === 'hero' ? BASIC[clip] : FOE[clip]) || FOE.hay; this.act(clip, 'atk', { blend: this.team === 'hero' ? .11 : .16, rate: this.rate * rate, at: late }); this.mv = { ...m, clip, c, T: T || null, hits: 0 }; this.target = T || null;
     if (T) { const lt = lead * R.t, lx = (T.vx || 0) * lt, lz = (T.vz || 0) * lt, yaw = atan2(T.x + lx - a.x, T.z + lz - a.z), d = hypot(T.x + lx - a.x, T.z + lz - a.z), q0 = F.spotOn(T, R.ev, this), pt = q0 && [q0[0] + lx, q0[1], q0[2] + lz], dx = sin(yaw), dz = cos(yaw), far = pt ? (pt[0] - a.x) * dx + (pt[2] - a.z) * dz : d - .12, q = a.fit ? F.stretch(a, R, pt ? pt[1] - a.g : 1.4, clip, late) : null, near = q ? q.z : R.z * a.sc, w = clamp(far - near, -.30 - max(0, (c.end?.[0]?.[1] || 0) - .3) * .8, q ? lunge + .25 : lunge), t = max(.08, min(.13 + abs(w) * .22, (R.t - late) * .92)); a.slide(dx * w, dz * w, wrap(yaw - a.yaw), t); if (q?.h) a.hop = { t: R.t, h: q.h }; if (d < near + .7 + lunge) this.sight(R.ev, T, q); a.look = null; this.lookAt(T); }
     return this;
   }
   /** เล็งอาวุธชิ้นถัดไปเข้าจุดบนตัวเป้า */
   sight(ev, T, q) {
-    if (!ev || ev.b === '' || ARMED[this.mv?.clip]) return; const F = this.F, a = this.a; if (a.fit) { const top = q ? q.y : 9; a.aim = { t: ev.t, p: ev.b, in: .17, out: .13, max: /^(fist|palm)/.test(ev.b) ? .34 : .28, to: () => { const p = T.out || !T.a ? null : F.spotOn(T, ev, this); if (p) p[1] = min(p[1], a.g + top); return p; } }; return; } this.a.aim = { t: ev.t, p: ev.b, max: /^(fist|palm)/.test(ev.b) ? .19 : .13, to: () => (T.out || !T.a ? null : F.spotOn(T, ev, this)) };
+    if (!ev || ev.b === '' || ARMED[this.mv?.clip]) return; const F = this.F, a = this.a; if (a.fit) { const top = q ? q.y : 9; a.aim = { t: ev.t, p: ev.b, in: .17, out: .13, max: /^(fist|palm)/.test(ev.b) ? .34 : .28, to: () => { const p = T.out || !T.a ? null : F.spotOn(T, ev, this); if (p) p[1] = min(p[1], a.g + top); return p; } }; return; } const low = T.beast && !this.beast; this.a.aim = { t: ev.t, p: ev.b, in: low ? .15 : 0, max: /^(fist|palm)/.test(ev.b) ? (low ? .44 : .19) : low ? .40 : .13, to: () => (T.out || !T.a ? null : F.spotOn(T, ev, this)) };
   }
   lookAt(T) { const a = this.a; if (!T) { a.look = null; return; } a.look = a.look || { x: 0, y: 0, z: 0 }; this.eye = T; }
   tick(dt) {
-    const a = this.a, F = this.F, W = F.world; this.st += dt; this.since += dt; this.safe = max(0, this.safe - dt); this.buff = max(0, this.buff - dt); if (this.glad > 0 && (this.glad -= dt) <= 0 && this.s === 'free') a.feel(); this.rest += dt; if (this.rest > .55 && this.sta < this.staMax) this.sta = min(this.staMax, this.sta + dt * (this.s === 'block' ? 9 : 24) * (this.regen || 1)); if (this.since > 2.6 && this.brk < this.brkMax && this.s !== 'stag') this.brk = min(this.brkMax, this.brk + dt * this.brkMax * .22); a.breath += ((this.mode === 'fight' ? .55 : .25) + (1 - this.sta / this.staMax) * .8 - a.breath) * min(1, dt * 1.5);
+    const a = this.a, F = this.F, W = F.world; if (this.team === 'hero') a.bow = this.stoop(); this.st += dt; this.since += dt; this.safe = max(0, this.safe - dt); this.buff = max(0, this.buff - dt); if (this.glad > 0 && (this.glad -= dt) <= 0 && this.s === 'free') a.feel(); this.rest += dt; if (this.rest > .55 && this.sta < this.staMax) this.sta = min(this.staMax, this.sta + dt * (this.s === 'block' ? 9 : 24) * (this.regen || 1)); if (this.since > 2.6 && this.brk < this.brkMax && this.s !== 'stag') this.brk = min(this.brkMax, this.brk + dt * this.brkMax * .22); a.breath += ((this.mode === 'fight' ? .55 : .25) + (1 - this.sta / this.staMax) * .8 - a.breath) * min(1, dt * 1.5);
     if (this.eye && a.look) { const E = this.eye; if (E.out) { a.look = null; this.eye = null; } else { const p = E.a ? E.a.body.p : null; a.look.x = E.x; a.look.z = E.z; a.look.y = p ? p[16] + (E.a.fit ? .28 : .06) : a.g + 1.5; a.look.k = this.s === 'atk' ? .55 : .75; } }
     if (this.s === 'free') this.move(dt);
     const w = a.step(dt);
@@ -92,6 +98,8 @@ export class Fighter {
     else if (this.s === 'show' && a.clip.loop && this.onEnd && this.st > 3.4) { const f = this.onEnd; this.onEnd = null; f(this); }     // ท่าวน เช่น ยืนคุย: จบเองตามเวลา
     else if (a.done && this.s !== 'free' && this.s !== 'ko' && this.s !== 'clinch' && this.s !== 'held') { const f = this.onEnd; this.onEnd = null; if (f) f(this); else this.settle(.2); }
   }
+  /** คู่ต่อสู้ตัวเตี้ย (ลิง): ย่อและก้มลงหา 0-1 */
+  stoop() { const T = this.s === 'atk' ? this.mv?.T : this.s === 'free' || this.s === 'block' ? this.eye : null; return !T?.beast || T.out || !T.a || this.mode !== 'fight' || this.dist(T) > 3.4 ? 0 : clamp((1.62 * this.a.sc - T.a.size * .86) / .62, 0, 1) * (this.s === 'atk' ? 1 : .42); }
   /** ลุกจากพื้น (ถอยออกจากตัวเอกถ้าล้มอยู่ชิดกัน) */
   rise() { const p = this.a.clip.st[this.a.b]?.[1] || 'supine', c = p === 'prone' || this.a.clip.name === 'st.prone' ? 'upFront' : 'upBack'; this.act(c, 'rise', { blend: .3, rate: this.team === 'hero' ? 1.35 : 1.1 }); const h = this.F.hero; if (h && h !== this) { const [x, z] = this.a.spot(this.a.clip.T), dx = x - h.x, dz = z - h.z, d = hypot(dx, dz), far = .85 - d; if (far > 0) this.a.slide(d > .05 ? dx / d * far : sin(h.yaw) * far, d > .05 ? dz / d * far : cos(h.yaw) * far, 0, this.a.clip.T / this.a.rate * .8); } this.safe = 1.0; this.onEnd = f => { f.brk = f.brkMax; if (f.onUp) f.onUp(f); else f.settle(.2); }; }
 }
@@ -106,21 +114,21 @@ export class Fight {
   slow(k, t) { if (t > this.slowT || k < this.slowK) { this.slowK = k; this.slowT = t; } }
   /** ระยะเอื้อมของอาวุธ: จุดปะทะอยู่ห่างจากจุดเริ่มเท่าไร (คนสูง 1.72) */
   reach(n, a) {
-    if (a?.fit) return a.fit.reach(this.lib.get(n)); let r = this.R.get(n); if (r) return r; const c = this.lib.get(n), ev = c.main || { t: c.T * .4, b: 'fistR', h: 'head' }, b = this.probe || (this.probe = new Body((this.hero && !this.hero.a.fit ? this.hero : this.list.find(f => !f.a.fit) || this.list[0]).model.rig)), k = 1.72 / b.rig.height; b.k = k; const root = [0, 0, 0]; c.sample(ev.t, 0, b.q, root); b.root = root; b.fk(); const p = this.lib.pts[ev.b] || this.lib.pts.fistR, q = b.at(p[0], p[1] / k, p[2] / k, p[3] / k); r = { z: q[2] + (ARMED[n] ? (n[0] === 's' ? .52 : .16) : 0), y: q[1], x: q[0], t: ev.t, ev }; this.R.set(n, r); return r;
+    if (a?.fit) return a.fit.reach(this.lib.get(n)); if (a?.reach) return a.reach(n); let r = this.R.get(n); if (r) return r; const c = this.lib.get(n), ev = c.main || { t: c.T * .4, b: 'fistR', h: 'head' }, b = this.probe || (this.probe = new Body((this.hero && !this.hero.a.fit ? this.hero : this.list.find(f => !f.a.fit && !f.beast) || this.list[0]).model.rig)), k = 1.72 / b.rig.height; b.k = k; const root = [0, 0, 0]; c.sample(ev.t, 0, b.q, root); b.root = root; b.fk(); const p = this.lib.pts[ev.b] || this.lib.pts.fistR, q = b.at(p[0], p[1] / k, p[2] / k, p[3] / k); r = { z: q[2] + (ARMED[n] ? (n[0] === 's' ? .52 : .16) : 0), y: q[1], x: q[0], t: ev.t, ev }; this.R.set(n, r); return r;
   }
   /** ตัวการ์ตูนแขนขาสั้น: เป้าสูง y เมตรจากพื้น ต้องกระโดดเท่าไร (h) ตีได้สูงแค่ไหน (y) และจุดปะทะอยู่หน้าตัวเท่าไร (z) */
   stretch(a, R, y, n, late = 0) { const k = a.body.k, lift = .20, cap = min(HOP[n] ?? .10, 4.4 * max(0, R.t - late) ** 2), h = clamp(y - R.y * k - lift, 0, cap), Y = min(y, R.y * k + h + lift + .03), dy = Y - h - R.s[1] * k; return { h: h > .03 ? h : 0, y: Y, z: R.a + R.s[2] * k + Math.sqrt(max(.02, (R.L * k) ** 2 - dy * dy - (R.s[0] * k * .7) ** 2)) }; }
   /** จุดบนตัว T ที่อาวุธ e ควรไปถึง */
   spotOn(T, e, A) {
     const s = e.side || 0; let n = 'solar'; if (e.h === 'head') n = e.swing ? (s > 0 ? 'jawR' : 'jawL') : 'face'; else if (e.h === 'chin') n = 'chin'; else if (e.h === 'leg') n = 'thiOL'; else if (e.h === 'body') n = e.k === 'kick' && e.swing ? (s > 0 ? 'ribR' : 'ribL') : e.k === 'push' ? 'solar' : e.k === 'knee' && e.swing ? (s > 0 ? 'flankR' : 'flankL') : 'solar'; else if (e.v) n = e.v;
-    if (T.s === 'free' && T.mode === 'calm' && A && abs(T.angle(A)) > 1.7) n = e.h === 'head' || e.h === 'chin' ? 'nape' : e.h === 'leg' ? 'thiBL' : 'backU'; if (T.a.fit && A?.a && !A.a.fit && /^(face|chin|jaw|tem|nape)/.test(n)) return T.a.cheek(A.x, A.z, A.a.g + (A.mv ? this.reach(A.mv.clip).y : 1.45) * A.a.sc, e.swing ? -s : 0); return T.a.pt(n);
+    if (T.s === 'free' && T.mode === 'calm' && A && abs(T.angle(A)) > 1.7) n = e.h === 'head' || e.h === 'chin' ? 'nape' : e.h === 'leg' ? 'thiBL' : 'backU'; if (T.a.fit && A?.a && !A.a.fit && /^(face|chin|jaw|tem|nape)/.test(n)) return T.a.cheek(A.x, A.z, A.a.g + (A.mv ? this.reach(A.mv.clip, A.a).y : 1.45) * A.a.sc, e.swing ? -s : 0); return T.a.pt(n);
   }
   hostile(A, B) { if (A === B || !B.alive) return false; if (A.team === B.team) return false; if (A.team === 'hero') return true; if (B.team === 'hero') return A.team === 'gang' || A.team === 'cop' || A.mad > 0; return A.team === 'gang' && B.team === 'folk' && A.foe === B; }
 
   // ---------------------------------------------------------------- จังหวะปะทะ
   strike(A, e) {
     const m = A.mv, a = A.a; if (!m) return; if (e.k === 'slap') { this.emit('slap', A, e); return; } if (e.k === 'parry' || e.k === 'block') return; const P = a.pt(e.b) || [a.x, a.g + 1.2, a.z], fx = sin(a.yaw), fz = cos(a.yaw), bx = sin(a.base[2]), bz = cos(a.base[2]), arm = ARMED[m.clip] ? (m.clip[0] === 's' ? .55 : .14) : 0, px = P[0] + fx * arm, pz = P[2] + fz * arm, wide = e.swing && (e.k === 'kick' || e.k === 'stick'); let n = 0;
-    const L = this.list.filter(V => V.open && this.hostile(A, V) && (V === m.T || this.also(A, V))).map(V => [hypot(V.x - px, V.z - pz) / V.a.sc, V]).filter(([d, V]) => d < (V === m.T ? .50 : .42) + (wide ? .10 : 0) && (V.x - a.x) * bx + (V.z - a.z) * bz > -.05).sort((p, q) => (q[1] === m.T) - (p[1] === m.T) || p[0] - q[0]);
+    const L = this.list.filter(V => V.open && this.hostile(A, V) && (V === m.T || this.also(A, V))).map(V => [hypot(V.x - px, V.z - pz) / (V.beast ? .95 : V.a.sc), V]).filter(([d, V]) => d < (V === m.T ? .50 : .42) + (wide ? .10 : 0) && (V.x - a.x) * bx + (V.z - a.z) * bz > -.05).sort((p, q) => (q[1] === m.T) - (p[1] === m.T) || p[0] - q[0]);
     for (const [, V] of L) { if (n && !wide) break; n++; this.meet(A, V, e, m, P); } if (!n) { const T = m.T; if (T && T.s === 'dodge' && T.dodging && hypot(T.x - px, T.z - pz) < 1.35) this.evade(A, T, e, m); else this.emit('whiff', A, e, P); }
   }
   also(A, V) { return A.team === 'hero' ? V.team === 'gang' || V.team === 'cop' : true; }
@@ -154,8 +162,8 @@ export class Fight {
   stagger(V, A) { V.act('stagger', 'stag', { blend: .08, rate: 1 }); V.brk = 0; V.dizzy = V.team === 'hero' ? 1.5 : (V.boss ? 3.1 : 3.4); const d = A ? wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw) : 0; if (abs(d) > .1) V.a.slide(0, 0, d, .2); this.emit('stagger', V, A); }
   /** ล้มแต่ยังไม่แพ้ */
   /** โดนตอนกำลังวิ่งหนี: เสียหลักล้มไปข้างหน้าตามแรงวิ่ง */
-  trip(V, A, vx, vz) { V.act('koFold', 'down', { blend: .1 }); V.a.slide(vx * .3, vz * .3, 0, .45); V.lie = this.lib.get('koFold').T + .5; V.brk = V.brkMax; this.emit('knock', V, A); }
-  knock(V, A, e) { const c = e.push || e.up || !e.swing ? 'koBack' : e.h === 'body' ? 'koFold' : 'koSpin', d = wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw); V.act(c, 'down', { blend: .08 }); if (abs(d) > .1) V.a.slide(0, 0, d, .16); V.lie = this.lib.get(c).T + (V.team === 'hero' ? .15 : .6 + random() * .8); V.brk = V.brkMax; this.emit('knock', V, A); }
+  trip(V, A, vx, vz) { V.act('koFold', 'down', { blend: .1 }); V.a.slide(vx * .3, vz * .3, 0, .45); V.lie = V.a.lib.get('koFold').T + .5; V.brk = V.brkMax; this.emit('knock', V, A); }
+  knock(V, A, e) { const c = e.push || e.up || !e.swing ? 'koBack' : e.h === 'body' ? 'koFold' : 'koSpin', d = wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw); V.act(c, 'down', { blend: .08 }); if (abs(d) > .1) V.a.slide(0, 0, d, .16); V.lie = V.a.lib.get(c).T + (V.team === 'hero' ? .15 : (V.beast ? .1 : .6) + random() * .8); V.brk = V.brkMax; this.emit('knock', V, A); }
   /** หมดแรง */
   fell(V, A, e, pair) {
     V.hp = 0; if (V.s === 'pair') { V.koLater = true; this.emit('ko', V, A); return; } const c = e.push ? 'koBack' : e.h === 'body' ? 'koFold' : e.up ? 'koBack' : e.swing ? 'koSpin' : 'koBack', d = wrap(atan2(A.x - V.x, A.z - V.z) - V.yaw); V.act(c, 'ko', { blend: .08 }); if (abs(d) > .1) V.a.slide(0, 0, d, .16); this.emit('ko', V, A);

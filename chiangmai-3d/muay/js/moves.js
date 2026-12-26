@@ -33,6 +33,7 @@ export const FOE = {
   stickO: { dmg: 14, brk: 28, tell: 'p' }, stickS: { dmg: 12, brk: 24, tell: 'p' }, knifeT: { dmg: 14, brk: 16, tell: 'p' }, knifeS: { dmg: 11, brk: 12, tell: 'p' },
   jab: { dmg: 5, brk: 6, tell: 'p' }, cross: { dmg: 8, brk: 9, tell: 'p' }, hook: { dmg: 8, brk: 10, tell: 'p' }, upper: { dmg: 10, brk: 16, tell: 'p' }, kickLow: { dmg: 7, brk: 9, tell: 'k' }, kickMid: { dmg: 10, brk: 14, tell: 'k' }, kickLeft: { dmg: 10, brk: 14, tell: 'k' }, kickHigh: { dmg: 14, brk: 26, tell: 'k' },
   kneeR: { dmg: 10, brk: 14, tell: 'k' }, kneeL: { dmg: 10, brk: 14, tell: 'k' }, elbR: { dmg: 11, brk: 12, tell: 'p' }, elbL: { dmg: 11, brk: 14, tell: 'p' }, elbSpin: { dmg: 15, brk: 24, tell: 'p' }, teep: { dmg: 5, brk: 22, tell: 'k' }, runPunch: { dmg: 13, brk: 30, tell: 'p' }, runKick: { dmg: 13, brk: 34, tell: 'k' },
+  aslap: { dmg: 5, brk: 6, tell: 'p' }, aslap2: { dmg: 4, brk: 6, tell: 'p' }, abite: { dmg: 7, brk: 8, tell: 'p' }, aleap: { dmg: 9, brk: 18, tell: 'p' }, akick: { dmg: 8, brk: 24, tell: 'k' }, asweep: { dmg: 8, brk: 20, tell: 'k' }, aslam: { dmg: 13, brk: 26, tell: 'p' },
 };
 
 // จังหวะเปิดของท่าพิเศษ

@@ -1,13 +1,18 @@
 // ตัวเล่นท่าของลิง: เดินสี่ขาแนบพื้นลาดและขั้นบันได หางแกว่งตามแรง อ้าปาก กำ/แบมือตามท่า หันมองจากหัวจริง
 import { Actor, limb } from '../anim.js';
-import { B, mul, rot, unrot, exp } from '../pose.js';
+import { B, Body, mul, rot, unrot, exp } from '../pose.js';
 
 const { sin, cos, min, max, hypot, atan2, acos, asin, tan, PI, abs } = Math, clamp = (v, a, b) => max(a, min(b, v)), RAD = PI / 180, ease = u => u * u * (3 - 2 * u), Q = new Float64Array(24), V = [0, 0, 0];
 const LIMB = [[B.thighL, B.shinL, B.footL, B.toeL], [B.thighR, B.shinR, B.footR, B.toeR], [B.armL, B.foreL, B.handL, -1], [B.armR, B.foreR, B.handR, -1]], KNUCK = .020, PALM = -.10;
 
 export class ApeActor extends Actor {
   /** land(x, z) = ความสูงพื้นจริงตรงจุดนั้น */
-  constructor(lib, model, o = {}) { super(lib, model, { stance: 'st.stand', ...o }); this.land = o.land || null; this.tilt = 0; this.bank = 0; this.quad = 0; this.yell = 0; this.held = [2, 3].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.dy = [0, 0, 0, 0]; this.sway = 0; this.tail = [12, -55, 0]; }
+  constructor(lib, model, o = {}) { super(lib, model, { stance: 'st.stand', ...o }); this.land = o.land || null; this.tilt = 0; this.bank = 0; this.quad = 0; this.yell = 0; this.held = [2, 3].map(() => ({ on: 0, x: 0, z: 0, ox: 0, oz: 0 })); this.dy = [0, 0, 0, 0]; this.sway = 0; this.beast = true; this.tail = [12, -55, 0]; }
+  /** ระยะเอื้อมของอาวุธ ปรับเป็นตัวสูง 1.72 แบบเดียวกับของคน */
+  reach(n) {
+    const M = this.model, R = M.reached ||= new Map(); let r = R.get(n); if (r) return r; const L = this.lib, c = L.get(n), ev = c.main || c.ev[0], b = M.probe ||= new Body(M.rig), root = [0, 0, 0]; b.k = 1.72 / M.rig.height; c.sample(ev.t, 0, b.q, root); root[1] *= M.rig.stand * b.k / L.stand; b.root = root; b.fk(); const p = M.rig.pts[ev.b], q = b.at(p[0], p[1], p[2], p[3]);
+    r = { z: q[2], y: q[1], x: q[0], t: ev.t, ev }; R.set(n, r); return r;
+  }
   /** ช่องเสริมของท่า (เก็บ 20 จุดต่อวินาที) */
   chan(k, r) { const v = this.clip.ch?.[k]; if (!v) return null; if (typeof v[0] === 'number') return v; const c = this.clip, t = c.loop ? ((this.t / c.T) % 1 + 1) % 1 * c.T : min(this.t, c.T), f = min(t * 20, v.length - 1), i = min(Math.floor(f), v.length - 2), g = f - i, a = v[i], b = v[i + 1]; for (let j = 0; j < a.length; j++) r[j] = a[j] * (1 - g) + b[j] * g; return r; }
   pose(dt) {

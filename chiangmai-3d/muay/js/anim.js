@@ -91,6 +91,8 @@ export class Actor {
     const j = this.jolt, v = this.jv; let live = 0; for (let a = 0; a < 6; a++) { const K = 260, D = 21; v[a] += (-K * j[a] - D * v[a]) * dt; j[a] = clamp(j[a] + v[a] * dt, -.75, .75); live += abs(j[a]); }
     if (live > .002) { add(B.spine1, j[0] * .35, j[1] * .3, j[2] * .35); add(B.chest, j[0] * .5, j[1] * .5, j[2] * .5); add(B.neck, j[3] * .4, j[4] * .4, j[5] * .4); add(B.head, j[3] * .5, j[4] * .6, j[5] * .5); }
     this.tw += (this.twist - this.tw) * min(1, dt * 9); if (abs(this.tw) > .003) { const k = this.tw; exp(Q, 0, 0, k, 0); mul(Q, 4, Q, 0, q, 0); q[0] = Q[4]; q[1] = Q[5]; q[2] = Q[6]; q[3] = Q[7]; add(B.spine1, 0, -k * .34, 0); add(B.spine2, 0, -k * .33, 0); add(B.chest, 0, -k * .33, 0); }
+    // ย่อและก้มหาคู่ต่อสู้ตัวเตี้ย (เท้ายังติดพื้น เข่างอตาม)
+    this.dip = (this.dip || 0) + ((this.bow || 0) - (this.dip || 0)) * min(1, dt * 11); if (this.dip > .01 && !this.fit) { const k = this.dip; this.rs[1] -= .19 * k * this.sc; add(B.spine1, .15 * k, 0, 0); add(B.spine2, .13 * k, 0, 0); add(B.chest, .08 * k, 0, 0); add(B.neck, -.10 * k, 0, 0); }
     const [lf, ls] = this.lean; if (abs(lf) + abs(ls) > .003) { exp(Q, 0, lf * cos(this.yaw) + ls * sin(this.yaw), 0, -lf * sin(this.yaw) + ls * cos(this.yaw)); mul(Q, 4, Q, 0, q, 0); q[0] = Q[4]; q[1] = Q[5]; q[2] = Q[6]; q[3] = Q[7]; }
     this.gaze(dt, add);
   }

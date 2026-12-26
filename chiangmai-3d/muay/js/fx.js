@@ -34,7 +34,7 @@ export class FX {
   /** แสงกระแทก */
   hit(P, dx, dz, w, kind) { const c = kind === 'block' ? [.75, .85, 1] : kind === 'parry' ? [1, .86, .45] : [1, .95, .82]; this.add({ k: 2, x: P[0], y: P[1], z: P[2], s: .10 + .16 * w, gs: .9, c, a: .85, T: .11 + .06 * w }); if (kind !== 'block') this.sweat(P[0], P[1], P[2], dx, dz, 4 + w * 7, 1.6 + w * 1.8); if (w > .8) this.dust(P[0], P[1], P[2], 2, .7, .10, dx, dz); }
   /** วงเตือน: หดเข้าหาตัวศัตรูจนถึงจังหวะปะทะ */
-  tell(f, type, T) { const c = { x: [1, .16, .10], g: [1, .16, .10], k: [1, .50, .08], n: [1, .62, .10], e: [.16, .95, .70] }[type] || [1, .84, .20]; const o = { k: 3, s: .46, c, a: .95, T, r: 0, ring: true, f, y0: 'kn'.includes(type) ? .95 : 1.36 }; this.L.push({ x: f.x, y: 0, z: f.z, vx: 0, vy: 0, vz: 0, gs: 0, sp: 0, st: 1, t: 0, g: 0, d: 0, ...o }); }
+  tell(f, type, T) { const c = { x: [1, .16, .10], g: [1, .16, .10], k: [1, .50, .08], n: [1, .62, .10], e: [.16, .95, .70] }[type] || [1, .84, .20]; const o = { k: 3, s: .46, c, a: .95, T, r: 0, ring: true, f, y0: ('kn'.includes(type) ? .95 : 1.36) * (f.beast ? .62 : 1) }; this.L.push({ x: f.x, y: 0, z: f.z, vx: 0, vy: 0, vz: 0, gs: 0, sp: 0, st: 1, t: 0, g: 0, d: 0, ...o }); }
   slam(x, y, z, w = 1) { this.add({ k: 4, x, y: y + .03, z, s: .25, gs: 2.6 * w, c: [.66, .58, .46], a: .5, T: .42 }); this.dust(x, y, z, 7 * w, 1.5, .20); }
   clear() { this.L.length = 0; }
   update(dt) {

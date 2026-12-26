@@ -14,7 +14,7 @@ rows = [(p, 'cm' if ONLY.fullmatch(p) else '', '') for p in L]
 for p in sorted((ROOT / 'muay/sk').glob('*/*')):
     if p.name in ('keys.json', 'signs.json'):
         continue
-    own = p.name in ('shops.json', 'reach.bin', 'land.bin', 'sculpt.bin') or p.name.startswith(('cast-', 'fronts-sk'))
+    own = p.name in ('shops.json', 'reach.bin', 'land.bin', 'sculpt.bin', 'clips-ape.bin') or p.name.startswith(('cast-', 'fronts-sk'))
     rows.append((str(p.relative_to(ROOT)), 'sk', ('muay/' if own else 'game/') + f'{p.parent.name}/{p.name}'))
 out = ['// สร้างโดย scripts/17_muay_files.py', 'export const FILES = [', *[f"  {{ path: '{p}', bytes: {(ROOT / p).stat().st_size}" + (f", city: '{c}'" if c else '') + (f", as: '{a}'" if a else '') + ' },' for p, c, a in rows], '];', '']
 (ROOT / 'muay/js/files.js').write_text('\n'.join(out))
