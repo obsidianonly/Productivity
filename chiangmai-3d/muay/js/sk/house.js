@@ -127,8 +127,8 @@ export class House {
   }
   /** ชายคาคลุมหน้าร้าน: pent หลังคากระเบื้องต่อจากผนัง, cloth ผ้าใบ, zinc สังกะสี, slab แผ่นปูนมีค้ำยัน, eyebrow แผ่นปูนบาง */
   cover(B) {
-    const { a, b, h1, w } = this, z = h1 - .05, up = [0, 1, 0], dn = [0, -1, 0]; if (this.cv === 'none') return; const slope = (u0, u1, zt, zb, v, l, c, under, edge, eh) => { this.flat(B, u0, v, zb, u1, .02, zt, l, c, up); this.flat(B, u0, v, zb - .05, u1, .02, zt - .05, 'k_wood', under, dn, 4); this.q(B, [u0, v], [u1, v], zb - eh, zb + .01, [0, 0, (u1 - u0) / 4, .05], this.P, edge); };
-    if (this.cv === 'pent') { const tl = this.roof.k === 'tile' ? this.roof.c : hex(pick(CLAY, this.r(7)), this.seed & 255), v = 1.15; slope(a, b, z + .28, z - .30, v, 'r_china', tl, hex(0x9a8068), mul(tl, .7), .10); this.box(B, 0, .07, z + .24, w, .12, .14, tl, 17); this.struts(B, w > 4.6 ? 4 : 3, z - .34, v - .12, .62); if (this.fire) for (const i of [0, 1]) if (this.open(i) || i === 0) this.box(B, i ? b - .12 : a + .12, v / 2, z - .30, .22, .62, v + .12, this.tc, 27); }
+    const { a, b, h1, w } = this, z = h1 - .05, up = [0, 1, 0], dn = [0, -1, 0]; if (this.cv === 'none') return; const slope = (u0, u1, zt, zb, v, l, c, under, edge, eh) => { this.flat(B, u0, v, zb, u1, .02, zt, l, c, up); this.flat(B, u0, v, zb - .05, u1, .02, zt - .05, 'k_wood', under, dn, 4); this.q(B, [u0, v], [u1, v], zb - eh, zb + .01, [0, 0, (u1 - u0) / 4, .05], this.P, edge); this.q(B, [u1, v - .01], [u0, v - .01], zb - eh, zb - .04, [0, 0, (u1 - u0) / 4, .05], this.P, mul(edge, .82)); };
+    if (this.cv === 'pent') { const tl = this.roof.k === 'tile' ? this.roof.c : hex(pick(CLAY, this.r(7)), this.seed & 255), v = 1.15; slope(a, b, z + .28, z - .30, v, 'r_china', tl, hex(0x9a8068), mul(tl, .7), .10); this.box(B, 0, .07, z + .24, w, .12, .14, tl, 17); this.struts(B, w > 5.2 ? 3 : 2, z - .34, v - .12, .62); if (this.fire) for (const i of [0, 1]) if (this.open(i) || i === 0) this.box(B, i ? b - .12 : a + .12, v / 2, z - .30, .22, .62, v + .12, this.tc, 27); }
     else if (this.cv === 'cloth' || this.cv === 'zinc') {
       const cl = this.cv === 'cloth', c = hex(cl ? pick(CLOTH, this.r(14)) : pick(RUST, this.r(14)), this.seed & 255), v = 1.25 + .35 * this.r(15), zt = min(3.35, z - .06), zb = zt - (cl ? .52 : .30); slope(a + .06, b - .06, zt, zb, v, cl ? this.P : 'r_metal', c, mul(c, .8), mul(c, .92), cl ? .24 : .06); const F = this.F, K = this.K;
       if (cl) for (const [u, s] of [[a + .06, -1], [b - .06, 1]]) for (const f of [1, -1]) { const o = F.P(s * f, 0, 0), e = F.P(0, 0, 0); K.face(B, F.P(u, .02, zt), F.P(u, v, zb), F.P(u, v, zb - .22), F.P(u, .02, zb - .22), [0, 0, .5, .2], this.P, mul(c, .86), [o[0] - e[0], 0, o[2] - e[2]]); }
@@ -136,7 +136,7 @@ export class House {
     } else { const slab = this.cv === 'slab', v = slab ? 1.10 : 1.25, t = slab ? .16 : .11; this.box(B, 0, v / 2, z - .02, w, t, v, slab ? this.tc : mul(this.wc, .98), 1 | 16 | 32 | (this.open(1) ? 2 : 0) | (this.open(0) ? 8 : 0), this.L('f_conc')); if (slab) { this.box(B, 0, v - .05, z + t - .02, w, .07, .14, this.tc, 59); for (const u of w > 5 ? [a + .3, 0, b - .3] : [a + .3, b - .3]) this.scroll(B, u, z - .02, .78, .62); } }
   }
   /** ค้ำยันไม้เฉียงใต้ชายคา */
-  struts(B, n, z, v, h, c = TEAK) { const F = this.F; for (let i = 0; i < n; i++) { const u = this.a + .2 + (this.w - .4) * i / (n - 1); this.K.tube(B, [F.P(u, .02, z - h), F.P(u, v, z)], .035, 4, this.P, c); } }
+  struts(B, n, z, v, h, c = TEAK) { const F = this.F; for (let i = 0; i < n; i++) { const u = this.a + .2 + (this.w - .4) * i / (n - 1); this.K.tube(B, [F.P(u, .02, z - h), F.P(u, .02 + (v - .02) * .52, z - h * .40), F.P(u, v, z)], .026, 4, this.P, c); } }
   /** ค้ำยันปูนม้วนลาย */
   scroll(B, u, z, d, h, c = this.tc) { const F = this.F, K = this.K, q = [[0, 0], [d, 0], [d, -.14], [d * .72, -.20], [d * .46, -h * .52], [d * .22, -h * .70], [.12, -h], [0, -h]]; K.blade(B, F, u, .01, z, 0, 1, q, .16, this.P, c); }
   /** ตึกจีนผสมฝรั่ง: เสาอิง บัว ลายปูนปั้น ลูกกรงหรือจั่วตรา */
@@ -164,7 +164,7 @@ export class House {
   }
   /** ชายคาหลังคาจั่ว: ค้ำยัน สันหลังคา ผนังกันไฟ ช่องลมไม้ระแนง */
   eaves(B) {
-    const { a, b, w, H, roof: R, D1, zr, K, F } = this, tan = R.tan, c = this.tc, tile = R.k === 'tile'; this.struts(B, w > 4.6 ? 4 : 3, H - tan * (R.ov - .12) - .10, R.ov - .12, this.fl > 1 ? .55 : .42, this.st === 'W' ? hex(0xb9b2a2) : TEAK);
+    const { a, b, w, H, roof: R, D1, zr, K, F } = this, tan = R.tan, c = this.tc, tile = R.k === 'tile'; if (this.up1 !== 'plas' || !this.clean && this.r(18) < .5) this.struts(B, w > 5.2 ? 3 : 2, H - tan * (R.ov - .12) - .10, R.ov - .12, this.fl > 1 ? .62 : .42, this.st === 'W' ? hex(0xcfc9ba) : mul(TEAK, 1.15));
     if (this.D.vent) this.cut(B, a + .1, b - .1, H - .46, H - .12, [0, .05, round(w * 1.4), .45], c, .04, 'x_bal', 2); const rc = tile ? this.fire ? c : mul(R.c, .82) : mul(R.c, .85); this.box(B, 0, -D1 / 2, zr - .05, w, tile ? .24 : .08, tile ? .24 : .34, rc, 21);
     if (this.fire && tile) for (const i of [0, 1]) {                                     // กำแพงกันไฟระหว่างคูหา สูงพ้นหลังคา
       const n = this.nb[i]; if (n && (i || n.H > H + .2)) continue; const u = i ? b : a, g = .13, up = [0, 1, 0], top = .30, o = F.P(1, 0, 0), e = F.P(0, 0, 0), sd = s => [(o[0] - e[0]) * s, 0, (o[2] - e[2]) * s], pt = (v, z) => s => F.P(u + s * g, v, z), run = (v0, z0, v1, z1) => { const A = pt(v0, z0), C = pt(v1, z1); K.face(B, A(-1), A(1), C(1), C(-1), [0, 0, .1, 1], this.P, c, up); for (const s of [1, -1]) { const dn = p => [p[0], p[1] - top - .06, p[2]]; K.face(B, dn(A(s)), dn(C(s)), C(s), A(s), [0, 0, 1, .1], this.P, mul(c, .96), sd(s)); } };
