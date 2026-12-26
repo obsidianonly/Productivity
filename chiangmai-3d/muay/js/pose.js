@@ -51,12 +51,12 @@ export function untwist(r, o, l, i, kind, s, keep) {
 
 export class Rig {
   /** ข้อมูลโครงของตัวละครหนึ่งแบบ (จากไฟล์ cast-*.bin) */
-  constructor(m) { Object.assign(this, { o: Float64Array.from(m.o), J: Float64Array.from(m.J), Bq: Float64Array.from(m.B), stand: m.stand, leg: m.leg, sole: m.sole, ball: m.ball, height: m.height, tip: m.tip, arm: m.arm, toon: m.toon || null, pts: m.pts || null }); const u = this.o; for (const [k, g] of [['L', 1], ['R', -1]]) { const a = unit(...m.tip['t1' + k]), b = unit(...m.tip['t2' + k]), d1 = unit(-g * .52, -.78, .30), d2 = unit(-g * .30, -.42, -.85), q = turn(new Float64Array(4), 0, ...a, ...d1), c = unrot([0, 0, 0], 0, q, 0, ...d2); this['th' + k] = [q, turn(new Float64Array(4), 0, ...b, ...c)]; } this.L = { thigh: Math.hypot(u[45], u[46], u[47]), shin: Math.hypot(u[48], u[49], u[50]), arm: Math.hypot(u[24], u[25], u[26]), fore: Math.hypot(u[27], u[28], u[29]) }; }
+  constructor(m) { Object.assign(this, { o: Float64Array.from(m.o), J: Float64Array.from(m.J), Bq: Float64Array.from(m.B), stand: m.stand, leg: m.leg, sole: m.sole, ball: m.ball, height: m.height, tip: m.tip, arm: m.arm, toon: m.toon || null, ape: m.ape || null, pts: m.pts || null }); const u = this.o; for (const [k, g] of [['L', 1], ['R', -1]]) { const a = unit(...m.tip['t1' + k]), b = unit(...m.tip['t2' + k]), d1 = unit(-g * .52, -.78, .30), d2 = unit(-g * .30, -.42, -.85), q = turn(new Float64Array(4), 0, ...a, ...d1), c = unrot([0, 0, 0], 0, q, 0, ...d2); this['th' + k] = [q, turn(new Float64Array(4), 0, ...b, ...c)]; } this.L = { thigh: Math.hypot(u[45], u[46], u[47]), shin: Math.hypot(u[48], u[49], u[50]), arm: Math.hypot(u[24], u[25], u[26]), fore: Math.hypot(u[27], u[28], u[29]) }; }
 }
 
 /** ท่าของตัวละครหนึ่งตัว: มุมเทียบข้อแม่ q, มุมโลก w, ตำแหน่งข้อโลก p */
 export class Body {
-  constructor(rig) { this.rig = rig; this.q = new Float64Array(NB * 4); this.w = new Float64Array(NS * 4); this.p = new Float64Array(NS * 3); this.root = [0, 0, 0]; this.spring = new Float64Array(12 * 4); for (let i = 0; i < NB; i++) this.q[i * 4 + 3] = 1; for (let i = 0; i < 12; i++) this.spring[i * 4 + 3] = 1; this.grip = [1, 1]; this.k = 1; this.chains = rig.toon ? chains(rig) : null; }
+  constructor(rig) { this.rig = rig; this.q = new Float64Array(NB * 4); this.w = new Float64Array(NS * 4); this.p = new Float64Array(NS * 3); this.root = [0, 0, 0]; this.spring = new Float64Array(12 * 4); for (let i = 0; i < NB; i++) this.q[i * 4 + 3] = 1; for (let i = 0; i < 12; i++) this.spring[i * 4 + 3] = 1; this.grip = [1, 1]; this.k = 1; this.jaw = 0; this.chains = rig.toon || rig.ape ? chains(rig) : null; }
   /** คำนวณมุมและตำแหน่งโลกจากมุมข้อต่อ; k = ขนาดตัว */
   fk() {
     const { q, w, p, rig: { o }, k } = this; for (let j = 0; j < 4; j++) w[j] = q[j]; p[0] = this.root[0]; p[1] = this.root[1]; p[2] = this.root[2];
@@ -77,11 +77,12 @@ export class Body {
       // นิ้วมือ: 0 = แบผ่อนคลาย, 1 = กำหมัด, ลบ = เหยียดตรง
       const F = FING + 5 * s, H0 = h / 4, G = this.grip[s], u = G > 0 ? [.12 + 1.18 * G, .10 + 1.42 * G, .05 + .72 * G] : [.12 + .3 * G, .1 + .25 * G, .05]; let par = H0;
       for (let k = 0; k < 3; k++) { this.kid(F + k, par); exp(C, 0, 0, 0, -g * u[k]); mul(w, (F + k) * 4, w, par * 4, C, 0); par = F + k; }
-      const v = Math.max(0, G), th = rig[s ? 'thR' : 'thL']; this.kid(F + 3, H0); mix(C, 0, ONE, 0, th[0], 0, v); mul(w, (F + 3) * 4, w, h, C, 0); this.kid(F + 4, F + 3); mix(C, 0, ONE, 0, th[1], 0, v); mul(w, (F + 4) * 4, w, (F + 3) * 4, C, 0);
+      const v = Math.max(0, G), th = rig[s ? 'thR' : 'thL']; this.kid(F + 3, H0); mix(C, 0, ONE, 0, th[0], 0, v); mul(w, (F + 3) * 4, w, h, C, 0); this.kid(F + 4, F + 3); mix(C, 0, ONE, 0, th[1], 0, v); mul(w, (F + 4) * 4, w, (F + 3) * 4, C, 0); if (rig.ape) continue;
       for (let k = 0; k < 3; k++) { const i = SPR + 3 * s + k; at(i, t / 4); mul(w, i * 4, this.spring, (3 * s + k) * 4, w, t); }
       const i = SPR + 9 + s; this.kid(i, A); mul(w, i * 4, this.spring, (9 + s) * 4, w, a);
     }
     if (rig.toon) { for (const c of this.chains) c.write(this); return; }
+    if (rig.ape) { for (const c of this.chains) c.write(this); const j = rig.ape.jaw; this.kid(j, B.head); exp(C, 0, this.jaw, 0, 0); mul(w, j * 4, w, B.head * 4, C, 0); for (let i = j + 1; i < NS; i++) { this.kid(i, B.head); for (let k = 0; k < 4; k++) w[i * 4 + k] = w[B.head * 4 + k]; } return; }     // ลิง: หางและขากรรไกรล่าง
     let par = B.head; for (let k = 0; k < 3; k++) { const i = SPR + 6 + k; this.kid(i, par); mul(w, i * 4, this.spring, (6 + k) * 4, w, B.head * 4); par = i; }
     this.kid(SPR + 11, B.head); for (let j = 0; j < 4; j++) w[(SPR + 11) * 4 + j] = w[B.head * 4 + j];
   }

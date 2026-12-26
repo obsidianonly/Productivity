@@ -3,7 +3,7 @@ const MM = 1 / 4000, NQ = 66;
 
 class Clip {
   constructor(lib, name, m) {
-    Object.assign(this, { lib, name, n: m.n, T: m.T, bodies: m.b, o: m.o, loop: !!m.loop, v: m.v || 0, end: m.end, at: m.at, st: m.st, ev: m.ev || [], th: m.th || '' });
+    Object.assign(this, { lib, name, n: m.n, T: m.T, bodies: m.b, o: m.o, loop: !!m.loop, v: m.v || 0, end: m.end, at: m.at, st: m.st, ev: m.ev || [], th: m.th || '', ch: m.ch || null });
     this.main = this.ev.find(e => e.heavy) || this.ev.find(e => e.k !== 'parry' && e.k !== 'block' && e.k !== 'grab') || null;
   }
   /** เขียนมุมข้อต่อ 22 ชิ้นลง q และตำแหน่งสะโพกลง root (หน่วยเมตรของคนสูง 1.72) */

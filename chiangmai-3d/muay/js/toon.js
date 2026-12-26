@@ -16,12 +16,12 @@ class Chain {
     const { c, n, x, s, w } = this, k = b.k; this.root(b); let ax = V[0], ay = V[1], az = V[2]; const far = !(abs(ax - this.at[0]) + abs(ay - this.at[1]) + abs(az - this.at[2]) < 1.2), h = min(dt, 1 / 30); this.t += h;
     for (let i = 0; i < 3; i++) this.go[i] = far || h <= 0 ? 0 : max(-9, min(9, (V[i] - this.at[i]) / h)); this.at[0] = ax; this.at[1] = ay; this.at[2] = az; let P = R0, o = 0; const e = Math.exp(-c.d * h), ride = c.lag ? .72 : .5;
     for (let i = 0; i < n; i++) {
-      let [vx, vy, vz] = this.v[i]; if (c.lag && sway) { const a = sway * .13 * sin(this.t * 1.9 - i * .7), ca = Math.cos(a), sa = sin(a); [vx, vz] = [vx * ca + vz * sa, vz * ca - vx * sa]; }
+      let [vx, vy, vz] = this.v[i]; if (this.bend) { const [b0, b1, b2] = this.bend, a = i ? b1 / (n - 1) : b0, ca = Math.cos(a), sa = sin(a), y = (i ? .6 / (n - 1) : .4) * b2, cy = Math.cos(y), sy = sin(y); [vy, vz] = [vy * ca - vz * sa, vz * ca + vy * sa]; [vx, vz] = [vx * cy + vz * sy, vz * cy - vx * sy]; } if (c.lag && sway) { const a = sway * .13 * sin(this.t * 1.9 - i * .7), ca = Math.cos(a), sa = sin(a); [vx, vz] = [vx * ca + vz * sa, vz * ca - vx * sa]; }
       rot(V, 0, P, o, vx * k, vy * k, vz * k); const L = this.L[i] * k, j = i * 3, tx = V[0], ty = V[1], tz = V[2]; if (far || !(x[j] === x[j])) { x[j] = ax + tx; x[j + 1] = ay + ty; x[j + 2] = az + tz; s[j] = this.go[0]; s[j + 1] = this.go[1]; s[j + 2] = this.go[2]; }
       let X = x[j], Y = x[j + 1], Z = x[j + 2]; const G = this.go; s[j] = G[0] * ride + (s[j] - G[0] * ride) * e + c.k * (ax + tx - X) * h; s[j + 1] = G[1] * ride + (s[j + 1] - G[1] * ride) * e + (c.k * (ay + ty - Y) - c.g * 3) * h; s[j + 2] = G[2] * ride + (s[j + 2] - G[2] * ride) * e + c.k * (az + tz - Z) * h; const X0 = X, Y0 = Y, Z0 = Z; X += s[j] * h; Y += s[j + 1] * h; Z += s[j + 2] * h;
-      if (c.lag && !c.p) { const H = b.w; unrot(Q, 12, H, 0, X - b.p[0], Y - b.p[1], Z - b.p[2]); const lim = -(.15 + i * .05) * k; if (Q[14] > lim) { const u = lim - Q[14]; rot(Q, 12, H, 0, 0, 0, u); X += Q[12]; Y += Q[13]; Z += Q[14]; } }
+      if (c.lag && !c.p && !c.free) { const H = b.w; unrot(Q, 12, H, 0, X - b.p[0], Y - b.p[1], Z - b.p[2]); const lim = -(.15 + i * .05) * k; if (Q[14] > lim) { const u = lim - Q[14]; rot(Q, 12, H, 0, 0, 0, u); X += Q[12]; Y += Q[13]; Z += Q[14]; } }
       if (keep && c.r) { const r = keep(X, Y, Z, c.r * k); if (r) { X = r[0]; Y = r[1]; Z = r[2]; } }
-      let dx = X - ax, dy = Y - ay, dz = Z - az, m = 1 / (hypot(dx, dy, dz) || 1e-4); dx *= m; dy *= m; dz *= m; const q = 1 / L, d = (dx * tx + dy * ty + dz * tz) * q, lim = c.lag ? .86 : .62; if (d < lim) { const ex = dx - tx * q * d, ey = dy - ty * q * d, ez = dz - tz * q * d, n = hypot(ex, ey, ez) || 1, u = sqrt(1 - lim * lim) / n; dx = tx * q * lim + ex * u; dy = ty * q * lim + ey * u; dz = tz * q * lim + ez * u; m = 1 / hypot(dx, dy, dz); dx *= m; dy *= m; dz *= m; }
+      let dx = X - ax, dy = Y - ay, dz = Z - az, m = 1 / (hypot(dx, dy, dz) || 1e-4); dx *= m; dy *= m; dz *= m; const q = 1 / L, d = (dx * tx + dy * ty + dz * tz) * q, lim = c.free || (c.lag ? .86 : .62); if (d < lim) { const ex = dx - tx * q * d, ey = dy - ty * q * d, ez = dz - tz * q * d, n = hypot(ex, ey, ez) || 1, u = sqrt(1 - lim * lim) / n; dx = tx * q * lim + ex * u; dy = ty * q * lim + ey * u; dz = tz * q * lim + ez * u; m = 1 / hypot(dx, dy, dz); dx *= m; dy *= m; dz *= m; }
       X = ax + dx * L; Y = ay + dy * L; Z = az + dz * L; if (h > 0) { s[j] = max(-12, min(12, (X - X0) / h)); s[j + 1] = max(-12, min(12, (Y - Y0) / h)); s[j + 2] = max(-12, min(12, (Z - Z0) / h)); } x[j] = X; x[j + 1] = Y; x[j + 2] = Z;
       turn(Q, 4, tx * q, ty * q, tz * q, dx, dy, dz); Q[8] = P[o]; Q[9] = P[o + 1]; Q[10] = P[o + 2]; Q[11] = P[o + 3]; mul(w, i * 4, Q, 4, Q, 8); P = w; o = i * 4; ax = X; ay = Y; az = Z;
     }
@@ -33,7 +33,7 @@ class Chain {
     for (let i = 0; i < this.n; i++) { const g = this.c.b[i], W = this.live ? this.w : R0, o = this.live ? i * 4 : 0; for (let j = 0; j < 4; j++) b.w[g * 4 + j] = W[o + j]; b.p[g * 3] = ax; b.p[g * 3 + 1] = ay; b.p[g * 3 + 2] = az; const v = this.v[i]; rot(V, 0, W, o, v[0] * k, v[1] * k, v[2] * k); ax += V[0]; ay += V[1]; az += V[2]; }
   }
 }
-export const chains = rig => rig.toon.chains.map(c => new Chain(rig, c));
+export const chains = rig => (rig.toon || rig.ape).chains.map(c => new Chain(rig, c));
 
 // ---------------------------------------------------------------- แปลงท่า
 const HIPS = 0, SP1 = 1, SP2 = 2, CHEST = 3, NECK = 4, HEAD = 5, ARM = 7, THIGH = 14, PAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
