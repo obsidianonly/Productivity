@@ -3,6 +3,7 @@
 ใช้:  CM3D_CITY=songkhla python 24_songkhla_shops.py        ผล: muay/sk/data/shops.json
 แหล่ง: OpenStreetMap และ Overture Maps Places (ดาวน์โหลดโดย 01_fetch_data.py)
 """
+import json
 import re
 from importlib import import_module
 
@@ -46,6 +47,32 @@ class Bays(M.Bays):
             self.named[n] = (shapely.union_all([g for g, s in every if not re.search(r"ซอย|soi|\d", s, re.I)]), shapely.union_all([g for g, _ in every]))
 
 
+    def free(self, j):
+        """ตึกแถวเมืองเก่ามีป้ายจากตารางร้านจริงใน 36_songkhla_rows.py แล้ว: ไม่ติดป้ายซ้ำ"""
+        return j not in self.used and self.bay[j][0] not in LOTS
+
+
+ROWS = json.loads((C.HERE / "muay" / "js" / "sk" / "rows.js").read_text(encoding="utf-8").split("export const ROWS = ")[1].split(";\n")[0])
+LOTS, merge = {r[0] for r in ROWS}, M.merge
+
+
+def outside(osm, ov):
+    """ตัดร้านที่อยู่ตรงแปลงตึกแถวเมืองเก่าออก (ตารางร้านจริงมีครบแล้ว)"""
+    import numpy as np
+    from shapely import STRtree
+    from shapely.geometry import Polygon
+    g = []
+    for _, x, y, deg, w, d, *_ in ROWS:
+        a = np.radians(deg)
+        v, u = (np.cos(a), np.sin(a)), (-np.sin(a), np.cos(a))
+        g.append(Polygon([(x + u[0] * p + v[0] * q, y + u[1] * p + v[1] * q) for p, q in ((-w / 2, 0), (w / 2, 0), (w / 2, -d), (-w / 2, -d))]))
+    t, n = STRtree(g), len(osm) + len(ov)
+    osm, ov = ([q for q in L if not len(t.query(q["p"], predicate="dwithin", distance=8))] for L in (osm, ov))
+    print("ตัดรายการที่อยู่ในแปลงตึกแถวเมืองเก่า", n - len(osm) - len(ov))
+    return merge(osm, ov)
+
+
+M.merge = outside
 M.Bays, ROADS = Bays, M.ROADS
 if __name__ == "__main__":
     b = Bays()

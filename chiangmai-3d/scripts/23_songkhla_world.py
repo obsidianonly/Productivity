@@ -26,6 +26,7 @@ from geo import load_osm, polygons, to_local
 
 assert C.CITY == "songkhla", "ต้องตั้ง CM3D_CITY=songkhla"
 W = import_module("06_game_world")
+ROW = import_module("36_songkhla_rows")
 say, fix, big, rnd = W.say, W.fix, W.big, W.rnd
 OUT, TEX = C.HERE / "muay" / "sk" / "data", C.HERE / "muay" / "sk" / "tex"
 SEA, STEP = -1.6, 4                                     # ระดับน้ำ (ม. เทียบถนน) และความละเอียดความสูงพื้น
@@ -370,6 +371,10 @@ def stage1():
     say("ผิวพื้น", {k: round(sum(p.area for t in S.values() for p in t.get(k, []))) for k in ("major", "asph", "conc", "pave", "dirt", "walk", "plaza", "foot", "water")})
     blds = osm + fill(osm, ml, [p.buffer(0.2) for t in S.values() for k, v in t.items() if k != "water" for p in v])
     blds = W.passages(blds, rows)
+    pickle.dump((blds, rows, LAKE), open(C.BUILD / "s0.pkl", "wb"))    # ให้ 36_songkhla_rows.py ดูผังโดยไม่ต้องเริ่มใหม่
+    ROW.name_roads(rows)                                 # เมืองเก่า: ตึกแถวชิดถนนแทนผังเดิม แล้วปูทางเท้าใหม่ให้พอดีหน้าตึก
+    blds, _, sites = ROW.rebuild(blds, rows, LAKE)
+    S = W.surfaces([r for r in rows if not any(r is q for q in own)], [b for b in blds if b["src"] == "osm"] + list(sites.values()), water)
     w = wats()
     say("วัด", [q["name"] for q in w])
     at = lambda xy: min((b for b in blds if b["g"].distance(shapely.Point(xy)) < 6), key=lambda b: (b["g"].distance(shapely.Point(xy)), b["g"].area), default=None)
@@ -385,6 +390,9 @@ def stage1():
     for b in blds:                                       # ความสูงจาก Overture ถ้ามี และเจดีย์ใช้ความสูงที่วัดได้
         if (b.get("role") or {}).get("k") == "chedi" and not b["role"]["h"]:
             b["role"]["h"] = max(14.0, b["H"])
+    for b in blds:                                       # แปลงตึกแถว: ความสูงตามที่ออกแบบ ตัวเกมปั้นหน้าตาเอง (muay/js/sk/town.js)
+        if b.get("lot"):
+            b.update(H=b["lot"]["h"] + 1.5, fl=b["lot"]["fl"], st=W.SHOP, roof=W.FLATROOF, rects=[], tan=0.0, wall=b["lot"]["h"])
     extra_ground(S, lanes(rows))
     say("แบบอาคาร", np.bincount([b["st"] for b in blds if b["inside"]]), "ในพื้นที่เล่น", sum(b["inside"] for b in blds))
     return blds, rows, S, w, pois, z, path
@@ -506,6 +514,10 @@ def export(D):
     np.savez_compressed(C.BUILD / "height.npz", z=q, at=[GX0, GY0, STEP, NX, NY], sea=SEA)      # 25_songkhla_far.py ห่อเป็น height.bin
     C.BUILD.joinpath("shore.wkb").write_bytes(shapely.to_wkb(shapely.GeometryCollection([OCEAN, LAKE])))
     blds, key = D["blds"], {}
+    if any(b["id"].startswith("void/") for b in blds):   # ลำดับที่ว่างลงเพราะตึกเดิมถูกแทน
+        q = rd("buildings.json")
+        W.dump("buildings.json", [0 if b["id"].startswith("void/") else r for r, b in zip(q, blds)])
+    ROW.write(blds)
     for k, xy in MARK.items():
         c = shapely.Point(xy)
         hit = min(((b["g"].distance(c), b["g"].area, i) for i, b in enumerate(blds) if b["g"].distance(c) < 14), default=None)
