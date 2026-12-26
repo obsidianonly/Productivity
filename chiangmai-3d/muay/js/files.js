@@ -107,7 +107,7 @@ export const FILES = [
   { path: 'muay/sk/data/net.json', bytes: 92845, city: 'sk', as: 'game/data/net.json' },
   { path: 'muay/sk/data/places.json', bytes: 3, city: 'sk', as: 'game/data/places.json' },
   { path: 'muay/sk/data/props.json', bytes: 453817, city: 'sk', as: 'game/data/props.json' },
-  { path: 'muay/sk/data/reach.bin', bytes: 218368, city: 'sk', as: 'muay/data/reach.bin' },
+  { path: 'muay/sk/data/reach.bin', bytes: 218387, city: 'sk', as: 'muay/data/reach.bin' },
   { path: 'muay/sk/data/sculpt.bin', bytes: 865807, city: 'sk', as: 'muay/data/sculpt.bin' },
   { path: 'muay/sk/data/shops.json', bytes: 27308, city: 'sk', as: 'muay/data/shops.json' },
   { path: 'muay/sk/data/temples.json', bytes: 1846, city: 'sk', as: 'game/data/temples.json' },

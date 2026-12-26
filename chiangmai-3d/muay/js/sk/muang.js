@@ -10,6 +10,7 @@ import { heritage } from './old.js';
 import { LOT } from './town.js';
 import { putFine } from './flow.js';
 import { Plates } from './plates.js';
+import { paved, pave } from './street.js';
 
 const { floor, ceil, min, max, hypot, round, abs } = Math, WHITE = [204, 204, 204, 0];
 /** ตัดรูป (จุด = [แกนตัด, ...ค่าอื่น]) ด้วย f(จุด) >= 0 */
@@ -51,7 +52,7 @@ export class Muang extends Wiang {
   }
   /** ผิวพื้นของเมืองชายทะเล วาดต่ำกว่าถนนเล็กน้อย */
   ground(t, B, L) {
-    super.ground(t, B, L); const ox = X0 + t.i * TILE, oy = Y0 + t.j * TILE, g = t.g || {};
+    const own = paved(t), g = t.g || {}, ox = X0 + t.i * TILE, oy = Y0 + t.j * TILE; if (own) t.g = { ...g, walk: [] }; super.ground(t, B, L); t.g = g; if (own) pave(this, t, B, L);   // เมืองเก่า: ขอบทางและทางเท้าของย่าน
     const each = (k, lay, col, dy = -.042, bias = -6, u = 2) => { for (const p of g[k] || []) this.poly(B, p.map(d => undelta(d, .01, ox, oy)), dy, lay, col, bias, u); };
     each('wood', L('f_dirt'), hex(0x9a9468)); each('grass', L('f_grass'), WHITE); each('sand', L('f_sand'), hex(0xe6dcc4), -.050, -7, 3); each('bed', L('k_flow'), WHITE, -.030, -5);
     each('pitch', L('f_grass'), hex(0xa9c46a), -.030, -5, 3); each('track', L('plain'), hex(0xa8493a), -.030, -5); each('court', L('plain'), hex(0x4f7d6b), -.030, -5);

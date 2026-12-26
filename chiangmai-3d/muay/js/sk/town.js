@@ -5,6 +5,8 @@ import { Star, fences } from './star.js';
 import { signs, near } from './front.js';
 import { at, slab, local } from './kit.js';
 import { ROADS, near as far } from './lane.js';
+import { MURAL } from './street.js';
+import { hex } from '../../../game/js/buf.js';
 
 /** ลำดับอาคารในแผนที่ -> แถวในผัง: ตัวก่อเมืองทั่วไปต้องข้ามอาคารเหล่านี้ */
 export const LOT = new Map(ROWS.map(r => [r[0], r]));
@@ -28,6 +30,6 @@ const OWN = [
 ];
 export const solid = [...OWN.flatMap(([r]) => slab(at(r[1], r[2], r[3]), -r[4] / 2, -r[5], r[4] / 2, 0, r[9])), ...fences(ROWS)];
 export function town(K) {
-  const all = [...ROWS.map(r => new (/[0-9A-Z]/.test(r[6]) && !'ABWDE'.includes(r[6]) ? Star : House)(K, r, SHOPS[r[17]])), ...OWN.map(([r, s]) => new House(K, r, s))]; link(all);
+  const all = [...ROWS.map(r => new (/[0-9A-Z]/.test(r[6]) && !'ABWDE'.includes(r[6]) ? Star : House)(K, r, SHOPS[r[17]])), ...OWN.map(([r, s]) => new House(K, r, s))]; link(all); const mural = all.find(h => h.k === MURAL); if (mural) mural.sc = hex(0xfffdf4);   // ผนังข้างสีขาวสำหรับภาพวาด
   return all.map(h => ({ x: h.x, y: h.y, st: h.st, big: B => h.big(B), far: B => h.far(B), plates: signs(h), fine: B => near(h, B) }));
 }

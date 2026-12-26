@@ -2,6 +2,7 @@
 // แนวทาง สนาม อาคาร ศาลา และแปลงดอกไม้อยู่ตามแผนที่จริง ส่วนหน้าตาเครื่องเล่น อาคาร และป้าย ทำตามคำบรรยายของผู้ไปเที่ยว ไม่ได้วัดจากของจริง
 import { hex } from '../../../game/js/buf.js';
 import { at, line, slab, local, inside, WHITE } from './kit.js';
+import { stroke, letters } from './letters.js';
 import { PARK } from './keys.js';
 import * as fun from './fun.js';
 
@@ -93,18 +94,9 @@ export function tools(K) {
   T.bench = (B, F, u, v, w = 1.6, back = false) => { for (const s of [-1, 1]) F.box(B, u + s * (w / 2 - .22), v, 0, .12, .40, .38, P, GREY, 2, 31); for (let i = 0; i < 4; i++) F.box(B, u, v - .165 + i * .11, .40, w, .045, .095, P, WOOD, 2, 63); if (back) { for (const s of [-1, 1]) F.box(B, u + s * (w / 2 - .22), v - .24, .3, .06, .55, .05, P, IRON, 2, 63); for (const z of [.58, .72]) F.box(B, u, v - .22, z, w, .10, .035, P, WOOD, 2, 63); } };
   /** พุ่มแผ่นไขว้: ไม้ดอก k = 0 แดง 1 เหลือง 2 ขาว 3 ชมพู ไม้ใบ (leaf) 0 เขียวสด 1 เหลืองทอง 2 เขียวเข้ม 3 โกสน */
   const X = [K.L('x_flow'), K.L('x_bush')]; T.flower = (B, x, y, s, k, z = 0, leaf = 0) => { const X0 = X[leaf], tone = hex([0xcccccc, 0xb9bab2, 0xc6c2b4][abs(round(x * 31 + y * 17)) % 3]); const u0 = (k & 1) * .5 + .004, v0 = k < 2 ? .504 : .004, uv = [u0, v0, u0 + .492, v0 + .492]; for (const a of [x * 1.7 + y, x * 1.7 + y + PI / 2]) { const dx = cos(a) * s * .6, dy = sin(a) * s * .6, p = [x - dx, z - .04, -(y - dy)], q = [x + dx, z - .04, -(y + dy)], r = [q[0], z + s, q[2]], t = [p[0], z + s, p[2]], n = [-dy * .5, .9, -dx * .5]; B.quad(p, q, r, t, uv, X0, tone, 0, n); B.quad(q, p, t, r, [uv[2], uv[1], uv[0], uv[3]], X0, tone, 0, n); } };
-  /** ลายเส้นหนาแบบตัวอักษรตั้ง: จุดบนระนาบ (u, z) กว้าง w หนา d */
-  T.stroke = (B, F, p, v, w, d, c, shut = false) => {
-    const n = p.length, m = shut ? n : n - 1, dir = i => { const a = p[(i + n) % n], b = p[(i + 1 + n) % n], L = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }, E = p.map((q, i) => { const a = shut || i ? dir(i - 1) : dir(0), b = shut || i < n - 1 ? dir(i) : dir(n - 2), x = a[0] + b[0], y = a[1] + b[1], L = hypot(x, y) || 1, k = min(1.6, 1 / max(.3, (x * a[0] + y * a[1]) / L)) * w / 2; return [-y / L * k, x / L * k]; });
-    for (let i = 0; i < m; i++) { const j = (i + 1) % n, q = (k, s, y) => F.P(p[k][0] + E[k][0] * s, y, p[k][1] + E[k][1] * s), o = F.P(0, 0, 0); for (const s of [1, -1]) { K.face(B, q(i, -1, v + s * d / 2), q(j, -1, v + s * d / 2), q(j, 1, v + s * d / 2), q(i, 1, v + s * d / 2), [0, 0, .5, .1], P, c, sub3(F.P(0, s, 0), o)); K.face(B, q(i, s, v - d / 2), q(j, s, v - d / 2), q(j, s, v + d / 2), q(i, s, v + d / 2), [0, 0, .5, .1], P, c, sub3(F.P(E[i][0] * s, 0, E[i][1] * s), o)); } }
-    if (!shut) for (const [i, s] of [[0, -1], [n - 1, 1]]) { const t = dir(s < 0 ? 0 : n - 2), q = (k, y) => F.P(p[i][0] + E[i][0] * k, y, p[i][1] + E[i][1] * k); K.face(B, q(-1, v - d / 2), q(1, v - d / 2), q(1, v + d / 2), q(-1, v + d / 2), [0, 0, .1, .1], P, c, sub3(F.P(t[0] * s, 0, t[1] * s), F.P(0, 0, 0))); }
-  };
+  T.stroke = (B, ...a) => stroke(K, B, ...a);
   return T;
 }
-const GLYPH = {
-  S: [[[.62, .75], [.52, .87], [.36, .9], [.2, .86], [.11, .72], [.17, .58], [.36, .5], [.55, .42], [.61, .28], [.52, .14], [.36, .1], [.2, .13], [.1, .25]]], O: 'ring', N: [[[.1, 0], [.1, 1]], [[.1, .92], [.62, .08]], [[.62, 0], [.62, 1]]], G: [[[.62, .75], [.52, .87], [.36, .9], [.2, .83], [.11, .66], [.11, .34], [.2, .17], [.36, .1], [.52, .14], [.61, .28], [.61, .47], [.4, .47]]],
-  K: [[[.1, 0], [.1, 1]], [[.62, .96], [.14, .45]], [[.27, .58], [.64, .04]]], H: [[[.1, 0], [.1, 1]], [[.62, 0], [.62, 1]], [[.1, .5], [.62, .5]]], L: [[[.1, 0], [.1, 1]], [[.1, .1], [.62, .1]]], A: [[[.06, 0], [.36, .96]], [[.36, .96], [.66, 0]], [[.2, .32], [.52, .32]]],
-};
 const TINT = [0xe4572e, 0xf2a33a, 0xf0cf3c, 0x4fae5b, 0x2f9fb8, 0x3b6fc4, 0x7d5bb5, 0xd9508a];
 
 /** ผังสวนบนป้าย วาดจากแนวทางและแปลงจริง */
@@ -205,7 +197,7 @@ export function park(K) {
   put(...FIT.o(0, 0), { far: B => { T.flat(B, FIT, -8, -4.6, 8, 4.6, .012, rub, hex(0x5f8f72)); for (const u of [-3.7, 0, 3.7]) T.flat(B, FIT, u - 1.4, -4.3, u + 1.4, 4.3, .018, rub, hex(0x86ab7d)); T.strip(B, FIT, T.box(-8, -4.6, 8, 4.6), .14, .022, GREY); for (const [u, v, k] of FITS) M[k](B, K.turn(FIT, u, v, v > 0 ? PI : 0)); for (const s of [-1, 1]) FIT.box(B, 7.2 + s * .55, -4.9, 0, .08, 2.2, .08, P, IRON); }, plates: [{ F: at(...FIT.o(7.2, -4.84), 199), u: 0, v: 0, z: 1.1, w: 1.3, h: 1.0, bg: '#2f6f5a', fg: '#fff', t: [['ลานออกกำลังกาย', .20, .20, , 700], ['ยืดเหยียดก่อนเล่น 5–10 นาที', .12, .46], ['เด็กต้องมีผู้ใหญ่ดูแล', .12, .64], ['ใช้เสร็จแล้วแบ่งให้คนต่อไป', .12, .82]] }] });
   // ---------------------------------------------------------------- ลานกลม: พื้นลายวง เวที ป้าย SONGKHLA เนินสเกต เสาธง
   const oval = (B, a, b, z, l, c, k = 2, n = 72) => { for (let i = 0; i < n; i++) { const t0 = i / n * 2 * PI, t1 = (i + 1) / n * 2 * PI, q = (s, t) => { const u = cos(t) * 46.2 * s, v = sin(t) * 33.2 * s; return [F1.P(u, v, z), u / k, v / k]; }, F1 = OVAL, A = q(a, t0), D = q(a, t1), E = q(b, t1), G = q(b, t0), i0 = B.n; B.need(4, 6); for (const [p, u, v] of [A, D, E, G]) B.v(...p, 0, 1, 0, u, v, l, c, 9); B.tri(i0, i0 + 1, i0 + 2); B.tri(i0, i0 + 2, i0 + 3); } };
-  const word = (B, F, text, s, z, v, d) => { const w = .80 * s, u0 = -(text.length * w - .08 * s) / 2; [...text].forEach((ch, i) => { const c = hex(TINT[i % 8]), o = u0 + i * w, q = p => p.map(([a, b]) => [o + a * s, z + b * s]); if (GLYPH[ch] === 'ring') T.stroke(B, F, Array.from({ length: 20 }, (_, k) => [o + (.36 + cos(k * PI / 10) * .26) * s, z + (.5 + sin(k * PI / 10) * .4) * s]), v, .2 * s, d, c, true); else for (const p of GLYPH[ch]) T.stroke(B, F, q(p), v, .2 * s, d, c); }); };
+  const word = (B, F, text, s, z, v, d) => letters(K, B, F, text, s, z, v, d, i => hex(TINT[i % 8]));
   put(623.8, 104.5, {
     big: B => {
       const pv = L('k_pave'), st = L('f_stone'); oval(B, 0, .10, .034, st, hex(0x2f6f9a), 1.6); oval(B, .10, .13, .034, pv, hex(0xe9e2d2), 1.2); oval(B, .13, .42, .032, pv, hex(0xdccdb2), 1.6); oval(B, .42, .47, .034, st, hex(0x8c9aa0), 1.6); oval(B, .47, .74, .032, pv, hex(0xe6dcc6), 1.6); oval(B, .74, .78, .034, st, hex(0x4a86a8), 1.6); oval(B, .78, .955, .032, pv, hex(0xd3c3a6), 1.6); oval(B, .955, 1, .034, st, hex(0x7f8a8c), 1.6);
